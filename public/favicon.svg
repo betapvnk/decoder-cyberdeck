@@ -1,5 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" fill="#000"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 837 924">
+  <rect width="837" height="924" fill="#000"/>
   <!-- Locked geometric D logo -->
-  <path fill="#39ff14" d="M7 5h11.2L25 12.2v7.6L18.2 27H7V5zm3.2 3.2v15.6h6.6L21.8 19v-6L16.8 8.2h-6.6z"/>
+  <g stroke="#39ff14" stroke-width="40" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8" fill="none">
+    <path d="M102 374V78H596L744 226V374"/>
+    <path d="M102 452V688H436"/>
+    <path d="M744 452V712L594 862H421"/>
+    <path d="M209 862H358"/>
+    <path d="M246 532V260H552L592 300V603"/>
+  </g>
+  <polygon points="465,710 521,710 612,619 612,603 572,603" fill="#39ff14"/>
+  <polygon points="370,524 458,524 458,446" fill="#39ff14"/>
+  <polygon points="72,888 122,888 122,838 116,832 72,832" fill="#39ff14"/>
 </svg>
