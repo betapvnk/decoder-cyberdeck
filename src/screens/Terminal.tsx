@@ -10,7 +10,8 @@ import {
   usePersistentState,
 } from '../hooks/usePersistentState'
 import { hashText } from '../lib/hashText'
-import { formatTerminalSpread, pullSpread } from '../lib/oracleSpread'
+import { pickConsultStatus } from '../lib/oracleConsult'
+import { formatTerminalSpread, hashSpread, pullSpread } from '../lib/oracleSpread'
 import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
 import { getTelemetry } from '../lib/telemetry'
 import { toBase64, fromBase64 } from '../lib/textCodec'
@@ -273,8 +274,18 @@ export function Terminal() {
         enqueue(await hashText(args, 'SHA-256'))
         return
       case 'oracle': {
-        const q = args
-        enqueue(formatTerminalSpread(pullSpread(q)))
+        const spread = pullSpread(args)
+        const seed = hashSpread([
+          spread.cards.PAST.id,
+          spread.cards.PRESENT.id,
+          spread.cards.FUTURE.id,
+          spread.question,
+        ])
+        if (reduced) {
+          enqueue(formatTerminalSpread(spread))
+          return
+        }
+        enqueue([...pickConsultStatus(seed), '', ...formatTerminalSpread(spread)])
         return
       }
       case 'open': {

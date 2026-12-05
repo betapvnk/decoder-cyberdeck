@@ -464,3 +464,114 @@
   font-size: 11px;
   color: var(--phosphor-dim);
 }
+
+.oracle-slot.is-consulting {
+  position: relative;
+  overflow: hidden;
+}
+
+.oracle-slot.is-consulting::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  top: 10%;
+  background: var(--phosphor);
+  box-shadow: 0 0 8px var(--phosphor), 0 0 16px rgba(var(--phosphor-rgb) / 0.6);
+  opacity: 0.9;
+  pointer-events: none;
+  animation: oracle-sweep 0.95s linear infinite;
+}
+
+.oracle-slot.is-consulting:nth-child(2)::after {
+  animation-delay: 0.18s;
+}
+
+.oracle-slot.is-consulting:nth-child(3)::after {
+  animation-delay: 0.36s;
+}
+
+.oracle-scan {
+  display: block;
+  width: 48px;
+  height: 48px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(var(--phosphor-rgb) / 0.2) 0 1px,
+      transparent 1px 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(var(--phosphor-rgb) / 0.08) 0 2px,
+      transparent 2px 5px
+    );
+  animation: oracle-static 0.14s steps(2, end) infinite;
+}
+
+.oracle-slot.is-resolving .oracle-symbol {
+  animation: oracle-flicker-in 0.28s steps(3, end);
+}
+
+.oracle-read-block.is-in,
+.oracle-transmission.is-in,
+.oracle-vibecheck.is-in {
+  animation: oracle-fade-in 0.28s ease-out;
+}
+
+.oracle-status {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  min-height: 6.5em;
+}
+
+.oracle-status-line {
+  margin: 0 0 6px;
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+}
+
+.oracle-status-line:last-child {
+  margin-bottom: 0;
+}
+
+@keyframes oracle-sweep {
+  from { top: 8%; }
+  to { top: 90%; }
+}
+
+@keyframes oracle-static {
+  0% { opacity: 0.35; filter: none; }
+  50% { opacity: 0.85; filter: contrast(1.4); }
+  100% { opacity: 0.45; filter: none; }
+}
+
+@keyframes oracle-flicker-in {
+  0%, 18% { opacity: 0; }
+  19%, 38% { opacity: 1; }
+  39%, 52% { opacity: 0.15; }
+  53%, 74% { opacity: 1; }
+  75%, 88% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+
+@keyframes oracle-fade-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oracle-slot.is-consulting::after,
+  .oracle-scan,
+  .oracle-slot.is-resolving .oracle-symbol,
+  .oracle-read-block.is-in,
+  .oracle-transmission.is-in,
+  .oracle-vibecheck.is-in {
+    animation: none;
+  }
+
+  .oracle-scan {
+    opacity: 0.45;
+  }
+}

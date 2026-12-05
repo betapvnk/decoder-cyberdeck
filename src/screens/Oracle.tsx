@@ -16,9 +16,17 @@ import {
   usePersistentState,
 } from '../hooks/usePersistentState'
 import {
+  consultDuration,
+  glyphStagger,
+  pickConsultStatus,
+  REDUCED_CONSULT_MS,
+  TEXT_STAGGER_MS,
+} from '../lib/oracleConsult'
+import {
   formatVibeLine,
   formatVibeTip,
   getFragment,
+  hashSpread,
   pullSpread,
   recoverTransmission,
   recoverVibe,
@@ -106,17 +114,6 @@ function bumpConsultSeq(rows: Consult[]) {
 
 let consultSeq = 1
 
-function randomIds(): Record<OracleEra, FragmentId> {
-  const used = new Set<string>()
-  const one = (): FragmentId => {
-    const pool = CORE_FRAGMENTS.filter((s) => !used.has(s.id))
-    const pick = pool[Math.floor(Math.random() * pool.length)] ?? CORE_FRAGMENTS[0]
-    used.add(pick.id)
-    return pick.id
-  }
-  return { PAST: one(), PRESENT: one(), FUTURE: one() }
-}
-
 function cardVibe(draw: Draw): string | undefined {
   return draw.vibe ?? getFragment(draw.id)?.vibe
 }
@@ -128,6 +125,12 @@ function consultTransmission(consult: Consult): string | null {
 
 function consultVibe(consult: Consult): VibeCheck | null {
   return consult.vibe ?? recoverVibe(idsFrom(consult), consult.question)
+}
+
+const EMPTY_RESOLVED: Record<OracleEra, boolean> = {
+  PAST: false,
+  PRESENT: false,
+  FUTURE: false,
 }
 
 export function Oracle() {
@@ -146,11 +149,38 @@ export function Oracle() {
   const [shown, setShown] = useState<Record<OracleEra, FragmentId> | null>(() =>
     history[0] ? shownFrom(history[0]) : null,
   )
-  const timerRef = useRef<number | null>(null)
+  const [resolved, setResolved] = useState<Record<OracleEra, boolean>>(() =>
+    history[0] ? { PAST: true, PRESENT: true, FUTURE: true } : { ...EMPTY_RESOLVED },
+  )
+  const [flickerEra, setFlickerEra] = useState<OracleEra | null>(null)
+  const [statusLines, setStatusLines] = useState<string[]>([])
+  const [statusPartial, setStatusPartial] = useState('')
+  const [textReveal, setTextReveal] = useState(history[0] ? 5 : 0)
+  const [pending, setPending] = useState<Consult | null>(null)
+  const timersRef = useRef<number[]>([])
+  const aliveRef = useRef(true)
   const focusedFragment = focused ? getFragment(focused) : null
 
-  useEffect(() => () => {
-    if (timerRef.current !== null) window.clearInterval(timerRef.current)
+  const clearTimers = () => {
+    for (const id of timersRef.current) window.clearTimeout(id)
+    timersRef.current = []
+  }
+
+  const later = (ms: number, fn: () => void) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((item) => item !== id)
+      if (!aliveRef.current) return
+      fn()
+    }, ms)
+    timersRef.current.push(id)
+  }
+
+  useEffect(() => {
+    aliveRef.current = true
+    return () => {
+      aliveRef.current = false
+      clearTimers()
+    }
   }, [])
 
   const makeConsult = (): Consult => {
@@ -189,35 +219,106 @@ export function Oracle() {
     }
   }
 
-  const consult = () => {
-    if (busy) return
-    const result = makeConsult()
-    if (reduced) {
-      setShown(shownFrom(result))
-      setCurrent(result)
-      setHistory((prev) => [result, ...prev].slice(0, STORAGE_CAPS.oracleHistory))
-      return
-    }
-    setBusy(true)
-    setCurrent(null)
-    let ticks = 0
-    if (timerRef.current !== null) window.clearInterval(timerRef.current)
-    timerRef.current = window.setInterval(() => {
-      ticks += 1
-      setShown(randomIds())
-      if (ticks >= 14) {
-        if (timerRef.current !== null) window.clearInterval(timerRef.current)
-        timerRef.current = null
-        setShown(shownFrom(result))
-        setCurrent(result)
-        setHistory((prev) => [result, ...prev].slice(0, STORAGE_CAPS.oracleHistory))
-        setBusy(false)
-      }
-    }, 70)
+  const finishConsult = (result: Consult) => {
+    setCurrent(result)
+    setShown(shownFrom(result))
+    setResolved({ PAST: true, PRESENT: true, FUTURE: true })
+    setFlickerEra(null)
+    setTextReveal(5)
+    setStatusLines([])
+    setStatusPartial('')
+    setPending(null)
+    setHistory((prev) => {
+      if (prev.some((row) => row.id === result.id)) return prev
+      return [result, ...prev].slice(0, STORAGE_CAPS.oracleHistory)
+    })
+    setBusy(false)
   }
 
-  const transmission = current && !busy ? consultTransmission(current) : null
-  const vibe = current && !busy ? consultVibe(current) : null
+  const revealText = (result: Consult) => {
+    setCurrent(result)
+    setShown(shownFrom(result))
+    SAMPLE_ORACLE_ERAS.forEach((_, index) => {
+      later(TEXT_STAGGER_MS * (index + 1), () => setTextReveal(index + 1))
+    })
+    later(TEXT_STAGGER_MS * 4, () => setTextReveal(4))
+    later(TEXT_STAGGER_MS * 5, () => finishConsult(result))
+  }
+
+  const typeStatus = (lines: string[], budgetMs: number) => {
+    const chars = lines.reduce((sum, line) => sum + line.length, 0)
+    const pauses = lines.length * 70
+    const charMs = Math.max(10, Math.min(20, Math.floor((Math.max(400, budgetMs - 180) - pauses) / Math.max(1, chars))))
+    let t = 0
+    lines.forEach((line) => {
+      for (let i = 1; i <= line.length; i += 1) {
+        const slice = line.slice(0, i)
+        later(t, () => setStatusPartial(slice))
+        t += charMs
+      }
+      later(t, () => {
+        setStatusLines((prev) => [...prev, line])
+        setStatusPartial('')
+      })
+      t += 70
+    })
+  }
+
+  const consult = () => {
+    if (busy) return
+    clearTimers()
+    const result = makeConsult()
+    const seed = hashSpread([
+      result.draws.PAST.id,
+      result.draws.PRESENT.id,
+      result.draws.FUTURE.id,
+      result.question,
+    ])
+    const lines = pickConsultStatus(seed)
+
+    setBusy(true)
+    setPending(result)
+    setCurrent(null)
+    setShown(null)
+    setResolved({ ...EMPTY_RESOLVED })
+    setFlickerEra(null)
+    setStatusLines(reduced ? lines : [])
+    setStatusPartial('')
+    setTextReveal(0)
+
+    if (reduced) {
+      later(REDUCED_CONSULT_MS, () => finishConsult(result))
+      return
+    }
+
+    const delay = consultDuration()
+    typeStatus(lines, delay)
+    later(delay, () => {
+      const gap = glyphStagger()
+      const reveal = (era: OracleEra) => {
+        setFlickerEra(era)
+        setResolved((prev) => ({ ...prev, [era]: true }))
+        setShown((prev) => ({
+          PAST: prev?.PAST ?? result.draws.PAST.id,
+          PRESENT: prev?.PRESENT ?? result.draws.PRESENT.id,
+          FUTURE: prev?.FUTURE ?? result.draws.FUTURE.id,
+          [era]: result.draws[era].id,
+        }))
+        later(280, () => setFlickerEra((cur) => (cur === era ? null : cur)))
+      }
+      reveal('PAST')
+      later(gap, () => reveal('PRESENT'))
+      later(gap * 2, () => {
+        reveal('FUTURE')
+        later(280, () => revealText(result))
+      })
+    })
+  }
+
+  const live = current ?? pending
+  const transmission = live && textReveal >= 4 ? consultTransmission(live) : null
+  const vibe = live && textReveal >= 5 ? consultVibe(live) : null
+  const consulting = busy && textReveal === 0
 
   return (
     <section className="screen screen-oracle">
@@ -277,49 +378,79 @@ export function Oracle() {
           />
           <div className="oracle-slots">
             {SAMPLE_ORACLE_ERAS.map((era) => {
-              const id = shown?.[era]
+              const scanning = consulting && !resolved[era]
+              const id = resolved[era] ? shown?.[era] : undefined
               const fragment = id ? getFragment(id) : null
-              const settled = current && !busy ? current.draws[era] : null
+              const settled = resolved[era] && live ? live.draws[era] : null
               const vibeTag = settled ? cardVibe(settled) : null
+              const slotClass = [
+                'oracle-slot',
+                scanning ? 'is-consulting' : '',
+                flickerEra === era ? 'is-resolving' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')
               return (
-                <article key={era} className={busy ? 'oracle-slot is-scanning' : 'oracle-slot'}>
+                <article key={era} className={slotClass}>
                   <span className="oracle-era">{era}</span>
                   <div className="oracle-symbol">
-                    {fragment ? <OracleGlyph id={fragment.id} size={48} /> : <span className="oracle-empty">—</span>}
+                    {fragment ? (
+                      <OracleGlyph id={fragment.id} size={48} />
+                    ) : scanning ? (
+                      <span className="oracle-scan" aria-hidden="true" />
+                    ) : (
+                      <span className="oracle-empty">—</span>
+                    )}
                   </div>
-                  <span className="oracle-name">{settled?.name ?? (busy ? '····' : 'READY')}</span>
+                  <span className="oracle-name">{settled?.name ?? (scanning ? '····' : 'READY')}</span>
                   {vibeTag ? <span className="oracle-vibe">{vibeTag}</span> : null}
                 </article>
               )
             })}
           </div>
           <Button className="oracle-consult" onClick={consult} disabled={busy}>
-            {busy ? 'DECODING...' : 'CONSULT'}
+            {busy ? 'CONSULTING…' : 'CONSULT'}
           </Button>
-          {current && !busy ? (
+          {consulting ? (
+            <div className="oracle-reading oracle-status" aria-live="polite">
+              {statusLines.map((line) => (
+                <p key={line} className="oracle-status-line">
+                  {line}
+                </p>
+              ))}
+              {statusPartial ? (
+                <p className="oracle-status-line">
+                  {statusPartial}
+                  <span className="term-cursor blink" aria-hidden="true" />
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {live && textReveal > 0 ? (
             <div className="oracle-reading">
-              {SAMPLE_ORACLE_ERAS.map((era) => {
-                const draw = current.draws[era]
+              {SAMPLE_ORACLE_ERAS.map((era, index) => {
+                if (textReveal < index + 1) return null
+                const draw = live.draws[era]
                 const tag = cardVibe(draw)
                 return (
-                  <article key={era} className="oracle-read-block">
+                  <article key={era} className="oracle-read-block is-in">
                     <header className="oracle-read-head">
                       <span className="oracle-era">{era}</span>
                       <span className="oracle-name">{draw.name}</span>
                       {tag ? <span className="oracle-vibe">{tag}</span> : null}
                     </header>
-                    <p>{current.readings[era]}</p>
+                    <p>{live.readings[era]}</p>
                   </article>
                 )
               })}
               {transmission ? (
-                <section className="oracle-transmission">
+                <section className="oracle-transmission is-in">
                   <h2 className="ui-label">TRANSMISSION</h2>
                   <p>{transmission}</p>
                 </section>
               ) : null}
               {vibe ? (
-                <section className="oracle-vibecheck">
+                <section className="oracle-vibecheck is-in">
                   <h2 className="ui-label">VIBE CHECK</h2>
                   <p>{formatVibeLine(vibe)}</p>
                   <p>{formatVibeTip(vibe)}</p>
@@ -335,9 +466,17 @@ export function Oracle() {
                   variant="ghost"
                   compact
                   onClick={() => {
+                    clearTimers()
                     setHistory([])
                     setCurrent(null)
                     setShown(null)
+                    setResolved({ ...EMPTY_RESOLVED })
+                    setFlickerEra(null)
+                    setStatusLines([])
+                    setStatusPartial('')
+                    setTextReveal(0)
+                    setPending(null)
+                    setBusy(false)
                   }}
                 >
                   CLEAR
