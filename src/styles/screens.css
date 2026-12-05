@@ -287,3 +287,80 @@
 .spec-frame canvas {
   height: 200px;
 }
+
+
+.oracle-slot {
+  min-height: 118px;
+  gap: 5px;
+  padding: 8px 6px 6px;
+}
+
+.oracle-vibe {
+  display: block;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--phosphor-dim);
+  text-shadow: none;
+  max-width: 100%;
+}
+
+.oracle-read-block {
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--phosphor) 14%, black);
+}
+
+.oracle-read-block:last-of-type {
+  margin-bottom: 4px;
+}
+
+.oracle-read-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+
+.oracle-read-head .oracle-name {
+  min-height: 0;
+}
+
+.oracle-read-head .oracle-vibe {
+  text-align: left;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.oracle-reading {
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 10px 12px 12px;
+}
+
+.oracle-reading p {
+  margin: 0;
+}
+
+.oracle-transmission,
+.oracle-vibecheck {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--phosphor) 14%, black);
+}
+
+.oracle-transmission p,
+.oracle-vibecheck p {
+  margin: 0 0 6px;
+}
+
+.oracle-transmission p:last-child,
+.oracle-vibecheck p:last-child {
+  margin-bottom: 0;
+}
+
+.oracle-vibecheck p {
+  color: color-mix(in srgb, var(--phosphor) 88%, white);
+}

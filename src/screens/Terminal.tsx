@@ -10,6 +10,7 @@ import {
   usePersistentState,
 } from '../hooks/usePersistentState'
 import { hashText } from '../lib/hashText'
+import { formatTerminalSpread, pullSpread } from '../lib/oracleSpread'
 import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
 import { getTelemetry } from '../lib/telemetry'
 import { toBase64, fromBase64 } from '../lib/textCodec'
@@ -47,7 +48,7 @@ const HELP_LINES = [
   '  decode <text>        base64 decode',
   '  encode <text>        base64 encode',
   '  hash <text>          SHA-256 digest',
-  '  oracle               one-line lattice peek',
+  '  oracle               horoscope-style three-card pull',
   '  ping                 uplink echo',
   '  uptime               time since this session boot',
   '  date                 local clock',
@@ -272,9 +273,8 @@ export function Terminal() {
         enqueue(await hashText(args, 'SHA-256'))
         return
       case 'oracle': {
-        const ids = ['SOL', 'TRIAD', 'HEX', 'GATE', 'VOID', 'SPIRE', 'COIL', 'NODE', 'PRISM', 'RIFT']
-        const pick = () => ids[Math.floor(Math.random() * ids.length)]
-        enqueue(`lattice peek  PAST:${pick()}  PRESENT:${pick()}  FUTURE:${pick()}  — open ORACLE for a full consult`)
+        const q = args
+        enqueue(formatTerminalSpread(pullSpread(q)))
         return
       }
       case 'open': {

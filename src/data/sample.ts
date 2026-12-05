@@ -113,54 +113,14 @@ export const SAMPLE_BLACKBOX_NOTES = [
   'node ping',
 ] as const
 
-export const SAMPLE_ORACLE_ERAS = ['PAST', 'PRESENT', 'FUTURE'] as const
-export type OracleEra = (typeof SAMPLE_ORACLE_ERAS)[number]
-
-/**
- * SAMPLE: sixteen geometric glyphs with a short meaning.
- * Shapes are drawn in src/components/OracleGlyph.tsx, not as unicode.
- */
-export const SAMPLE_ORACLE_SYMBOLS = [
-  { id: 'sol', name: 'SOL', meaning: 'A source that still burns after the cut.' },
-  { id: 'triad', name: 'TRIAD', meaning: 'Three paths, one of them already taken.' },
-  { id: 'hex', name: 'HEX', meaning: 'A sealed pattern waiting to be broken.' },
-  { id: 'gate', name: 'GATE', meaning: 'A threshold that opens only once.' },
-  { id: 'void', name: 'VOID', meaning: 'What was removed is still the shape of it.' },
-  { id: 'spire', name: 'SPIRE', meaning: 'A signal aimed higher than the receiver.' },
-  { id: 'coil', name: 'COIL', meaning: 'Energy stored, not yet spent.' },
-  { id: 'node', name: 'NODE', meaning: 'A junction that will reroute the rest.' },
-  { id: 'prism', name: 'PRISM', meaning: 'One beam split into its true colors.' },
-  { id: 'rift', name: 'RIFT', meaning: 'A break that cannot be patched cleanly.' },
-  { id: 'occlude', name: 'OCCLUDE', meaning: 'Something is in the way of the reading.' },
-  { id: 'vector', name: 'VECTOR', meaning: 'Direction is clearer than destination.' },
-  { id: 'axiom', name: 'AXIOM', meaning: 'A rule that holds even if it is unkind.' },
-  { id: 'lumen', name: 'LUMEN', meaning: 'A brief clear look through the noise.' },
-  { id: 'shard', name: 'SHARD', meaning: 'A fragment that still remembers the whole.' },
-  { id: 'helix', name: 'HELIX', meaning: 'The pattern repeats, but never quite the same.' },
-] as const
-
-export type OracleSymbolId = (typeof SAMPLE_ORACLE_SYMBOLS)[number]['id']
-
-export const SAMPLE_ORACLE_READINGS: Record<OracleEra, string[]> = {
-  PAST: [
-    'The lattice still holds the imprint of this mark.',
-    'This was the last clean handshake before the drop.',
-    'You already paid this cost; the residue is only proof.',
-    'A closed cycle. Do not reopen it unless you must.',
-  ],
-  PRESENT: [
-    'The deck is listening. Do not rush the lock.',
-    'Stand in the interference and read through it.',
-    'This is the active channel. Stay until it settles.',
-    'The question is already inside the waveform.',
-  ],
-  FUTURE: [
-    'A later sweep will confirm what you only suspect.',
-    'Leave a key for the operator who comes after.',
-    'The next packet arrives under a different name.',
-    'Hold the line; the pattern completes off-screen.',
-  ],
-}
+export {
+  SAMPLE_ORACLE_ERAS,
+  SAMPLE_ORACLE_SYMBOLS,
+  type OracleEra,
+  type OracleGlyphBook,
+  type OracleSymbol,
+  type OracleSymbolId,
+} from './oracle'
 
 export const SAMPLE_LOG_CHANNELS = ['SYS', 'RF', 'ORCL', 'NET', 'BUS'] as const
 export type SampleLogChannel = (typeof SAMPLE_LOG_CHANNELS)[number]

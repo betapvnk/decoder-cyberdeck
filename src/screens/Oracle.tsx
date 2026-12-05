@@ -4,11 +4,10 @@ import { Button } from '../components/ui/Button'
 import { Field } from '../components/ui/Field'
 import {
   SAMPLE_ORACLE_ERAS,
-  SAMPLE_ORACLE_READINGS,
   SAMPLE_ORACLE_SYMBOLS,
   type OracleEra,
   type OracleSymbolId,
-} from '../data/sample'
+} from '../data/oracle'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import {
   STORAGE_CAPS,
@@ -16,12 +15,22 @@ import {
   capStart,
   usePersistentState,
 } from '../hooks/usePersistentState'
+import {
+  formatVibeLine,
+  formatVibeTip,
+  getOracleSymbol,
+  pullSpread,
+  recoverTransmission,
+  recoverVibe,
+  type VibeCheck,
+} from '../lib/oracleSpread'
 import { formatClock } from '../lib/session'
 
 type Draw = {
   id: OracleSymbolId
   name: string
   meaning: string
+  vibe?: string
 }
 
 type Consult = {
@@ -30,9 +39,11 @@ type Consult = {
   question: string
   draws: Record<OracleEra, Draw>
   readings: Record<OracleEra, string>
+  transmission?: string
+  vibe?: VibeCheck
 }
 
-const SYMBOL_IDS = new Set(SAMPLE_ORACLE_SYMBOLS.map((s) => s.id))
+const SYMBOL_IDS = new Set<string>(SAMPLE_ORACLE_SYMBOLS.map((s) => s.id))
 
 function isDraw(value: unknown): value is Draw {
   if (value === null || typeof value !== 'object') return false
@@ -41,7 +52,20 @@ function isDraw(value: unknown): value is Draw {
     typeof draw.id === 'string' &&
     SYMBOL_IDS.has(draw.id) &&
     typeof draw.name === 'string' &&
-    typeof draw.meaning === 'string'
+    typeof draw.meaning === 'string' &&
+    (draw.vibe === undefined || typeof draw.vibe === 'string')
+  )
+}
+
+function isVibeCheck(value: unknown): value is VibeCheck {
+  if (value === null || typeof value !== 'object') return false
+  const vibe = value as VibeCheck
+  return (
+    typeof vibe.number === 'number' &&
+    typeof vibe.hour === 'string' &&
+    typeof vibe.color === 'string' &&
+    typeof vibe.do === 'string' &&
+    typeof vibe.dont === 'string'
   )
 }
 
@@ -52,6 +76,8 @@ function isConsult(value: unknown): value is Consult {
     return false
   }
   if (!row.draws || !row.readings) return false
+  if (row.transmission !== undefined && typeof row.transmission !== 'string') return false
+  if (row.vibe !== undefined && !isVibeCheck(row.vibe)) return false
   return SAMPLE_ORACLE_ERAS.every(
     (era) => isDraw(row.draws[era]) && typeof row.readings[era] === 'string',
   )
@@ -69,6 +95,10 @@ function shownFrom(consult: Consult): Record<OracleEra, OracleSymbolId> {
   }
 }
 
+function idsFrom(consult: Consult): Record<OracleEra, string> {
+  return shownFrom(consult)
+}
+
 function bumpConsultSeq(rows: Consult[]) {
   const maxId = rows.reduce((max, row) => Math.max(max, row.id), 0)
   if (maxId >= consultSeq) consultSeq = maxId + 1
@@ -76,31 +106,28 @@ function bumpConsultSeq(rows: Consult[]) {
 
 let consultSeq = 1
 
-function pickDraw(except: Set<string>): Draw {
-  const pool = SAMPLE_ORACLE_SYMBOLS.filter((s) => !except.has(s.id))
-  const pick = pool[Math.floor(Math.random() * pool.length)] ?? SAMPLE_ORACLE_SYMBOLS[0]
-  except.add(pick.id)
-  return { id: pick.id, name: pick.name, meaning: pick.meaning }
-}
-
-function pickReading(era: OracleEra): string {
-  const list = SAMPLE_ORACLE_READINGS[era]
-  return list[Math.floor(Math.random() * list.length)]!
-}
-
-function randomDraws(): Record<OracleEra, Draw> {
-  const used = new Set<string>()
-  return {
-    PAST: pickDraw(used),
-    PRESENT: pickDraw(used),
-    FUTURE: pickDraw(used),
-  }
-}
-
 function randomIds(): Record<OracleEra, OracleSymbolId> {
   const used = new Set<string>()
-  const one = () => pickDraw(used).id
+  const one = (): OracleSymbolId => {
+    const pool = SAMPLE_ORACLE_SYMBOLS.filter((s) => !used.has(s.id))
+    const pick = pool[Math.floor(Math.random() * pool.length)] ?? SAMPLE_ORACLE_SYMBOLS[0]
+    used.add(pick.id)
+    return pick.id
+  }
   return { PAST: one(), PRESENT: one(), FUTURE: one() }
+}
+
+function cardVibe(draw: Draw): string | undefined {
+  return draw.vibe ?? getOracleSymbol(draw.id)?.vibe
+}
+
+function consultTransmission(consult: Consult): string | null {
+  if (consult.transmission) return consult.transmission
+  return recoverTransmission(idsFrom(consult), consult.question)
+}
+
+function consultVibe(consult: Consult): VibeCheck | null {
+  return consult.vibe ?? recoverVibe(idsFrom(consult), consult.question)
 }
 
 export function Oracle() {
@@ -123,25 +150,47 @@ export function Oracle() {
     if (timerRef.current !== null) window.clearInterval(timerRef.current)
   }, [])
 
-  const consult = () => {
-    if (busy) return
-    const result: Consult = {
+  const makeConsult = (): Consult => {
+    const spread = pullSpread(question)
+    return {
       id: consultSeq++,
       t: formatClock(),
-      question: question.trim(),
-      draws: randomDraws(),
-      readings: {
-        PAST: pickReading('PAST'),
-        PRESENT: pickReading('PRESENT'),
-        FUTURE: pickReading('FUTURE'),
+      question: spread.question,
+      draws: {
+        PAST: {
+          id: spread.cards.PAST.id,
+          name: spread.cards.PAST.name,
+          meaning: spread.cards.PAST.meaning,
+          vibe: spread.cards.PAST.vibe,
+        },
+        PRESENT: {
+          id: spread.cards.PRESENT.id,
+          name: spread.cards.PRESENT.name,
+          meaning: spread.cards.PRESENT.meaning,
+          vibe: spread.cards.PRESENT.vibe,
+        },
+        FUTURE: {
+          id: spread.cards.FUTURE.id,
+          name: spread.cards.FUTURE.name,
+          meaning: spread.cards.FUTURE.meaning,
+          vibe: spread.cards.FUTURE.vibe,
+        },
       },
+      readings: {
+        PAST: spread.cards.PAST.reading,
+        PRESENT: spread.cards.PRESENT.reading,
+        FUTURE: spread.cards.FUTURE.reading,
+      },
+      transmission: spread.transmission,
+      vibe: spread.vibe,
     }
+  }
+
+  const consult = () => {
+    if (busy) return
+    const result = makeConsult()
     if (reduced) {
-      setShown({
-        PAST: result.draws.PAST.id,
-        PRESENT: result.draws.PRESENT.id,
-        FUTURE: result.draws.FUTURE.id,
-      })
+      setShown(shownFrom(result))
       setCurrent(result)
       setHistory((prev) => [result, ...prev].slice(0, STORAGE_CAPS.oracleHistory))
       return
@@ -156,11 +205,7 @@ export function Oracle() {
       if (ticks >= 14) {
         if (timerRef.current !== null) window.clearInterval(timerRef.current)
         timerRef.current = null
-        setShown({
-          PAST: result.draws.PAST.id,
-          PRESENT: result.draws.PRESENT.id,
-          FUTURE: result.draws.FUTURE.id,
-        })
+        setShown(shownFrom(result))
         setCurrent(result)
         setHistory((prev) => [result, ...prev].slice(0, STORAGE_CAPS.oracleHistory))
         setBusy(false)
@@ -168,16 +213,19 @@ export function Oracle() {
     }, 70)
   }
 
+  const transmission = current && !busy ? consultTransmission(current) : null
+  const vibe = current && !busy ? consultVibe(current) : null
+
   return (
     <section className="screen screen-oracle">
       <header className="screen-title">
-        ORACLE <span className="tag">LATTICE</span>
+        ORACLE <span className="tag">DAILY PULL</span>
       </header>
       <Field
         label="QUESTION  ·  optional"
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
-        placeholder="ask the lattice..."
+        placeholder="love, work, energy… what's on your heart?"
         autoComplete="off"
         maxLength={120}
       />
@@ -186,13 +234,15 @@ export function Oracle() {
           const id = shown?.[era]
           const symbol = id ? SAMPLE_ORACLE_SYMBOLS.find((s) => s.id === id) : null
           const settled = current && !busy ? current.draws[era] : null
+          const vibeTag = settled ? cardVibe(settled) : null
           return (
             <article key={era} className={busy ? 'oracle-slot is-scanning' : 'oracle-slot'}>
               <span className="oracle-era">{era}</span>
               <div className="oracle-symbol">
-                {symbol ? <OracleGlyph id={symbol.id} size={52} /> : <span className="oracle-empty">—</span>}
+                {symbol ? <OracleGlyph id={symbol.id} size={48} /> : <span className="oracle-empty">—</span>}
               </div>
               <span className="oracle-name">{settled?.name ?? (busy ? '····' : 'READY')}</span>
+              {vibeTag ? <span className="oracle-vibe">{vibeTag}</span> : null}
             </article>
           )
         })}
@@ -202,13 +252,33 @@ export function Oracle() {
       </Button>
       {current && !busy ? (
         <div className="oracle-reading">
-          {current.question ? <p className="oracle-q">Q: {current.question}</p> : null}
-          {SAMPLE_ORACLE_ERAS.map((era) => (
-            <p key={era}>
-              <strong>{era} · {current.draws[era].name}.</strong>{' '}
-              {current.draws[era].meaning} {current.readings[era]}
-            </p>
-          ))}
+          {SAMPLE_ORACLE_ERAS.map((era) => {
+            const draw = current.draws[era]
+            const tag = cardVibe(draw)
+            return (
+              <article key={era} className="oracle-read-block">
+                <header className="oracle-read-head">
+                  <span className="oracle-era">{era}</span>
+                  <span className="oracle-name">{draw.name}</span>
+                  {tag ? <span className="oracle-vibe">{tag}</span> : null}
+                </header>
+                <p>{current.readings[era]}</p>
+              </article>
+            )
+          })}
+          {transmission ? (
+            <section className="oracle-transmission">
+              <h2 className="ui-label">TRANSMISSION</h2>
+              <p>{transmission}</p>
+            </section>
+          ) : null}
+          {vibe ? (
+            <section className="oracle-vibecheck">
+              <h2 className="ui-label">VIBE CHECK</h2>
+              <p>{formatVibeLine(vibe)}</p>
+              <p>{formatVibeTip(vibe)}</p>
+            </section>
+          ) : null}
         </div>
       ) : null}
       {history.length > 0 ? (

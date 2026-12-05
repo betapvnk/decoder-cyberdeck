@@ -1,0 +1,204 @@
+/** Assemble a three-card Oracle spread from the sample glyph book. */
+import {
+  SAMPLE_ORACLE_ERAS,
+  SAMPLE_ORACLE_SYMBOLS,
+  SAMPLE_ORACLE_VIBE_COLORS,
+  SAMPLE_ORACLE_VIBE_HOURS,
+  SAMPLE_ORACLE_VIBE_NUMBERS,
+  SAMPLE_ORACLE_VIBE_TIPS,
+  type OracleEra,
+  type OracleSymbol,
+  type OracleSymbolId,
+} from '../data/oracle'
+
+export type SpreadCard = {
+  era: OracleEra
+  id: OracleSymbolId
+  name: string
+  vibe: string
+  meaning: string
+  reading: string
+  theme: string
+}
+
+export type VibeCheck = {
+  number: number
+  hour: string
+  color: string
+  do: string
+  dont: string
+}
+
+export type OracleSpread = {
+  cards: Record<OracleEra, SpreadCard>
+  question: string
+  transmission: string
+  vibe: VibeCheck
+}
+
+const ERA_FIELD: Record<OracleEra, 'past' | 'present' | 'future'> = {
+  PAST: 'past',
+  PRESENT: 'present',
+  FUTURE: 'future',
+}
+
+export function getOracleSymbol(id: string): OracleSymbol | undefined {
+  return SAMPLE_ORACLE_SYMBOLS.find((s) => s.id === id)
+}
+
+function pickUnique(count: number, rand: () => number): OracleSymbol[] {
+  const pool = [...SAMPLE_ORACLE_SYMBOLS]
+  const out: OracleSymbol[] = []
+  while (out.length < count && pool.length) {
+    const i = Math.floor(rand() * pool.length)
+    out.push(pool.splice(i, 1)[0]!)
+  }
+  return out
+}
+
+export function hashSpread(ids: string[]): number {
+  const s = ids.join('|')
+  let h = 2166136261
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+function cardFrom(symbol: OracleSymbol, era: OracleEra): SpreadCard {
+  const field = ERA_FIELD[era]
+  return {
+    era,
+    id: symbol.id,
+    name: symbol.name,
+    vibe: symbol.vibe,
+    meaning: symbol.meaning,
+    reading: symbol[field],
+    theme: symbol.themes[field],
+  }
+}
+
+export function composeTransmission(
+  past: Pick<SpreadCard, 'theme'>,
+  present: Pick<SpreadCard, 'theme'>,
+  future: Pick<SpreadCard, 'theme'>,
+  question = '',
+  variant = 0,
+): string {
+  const p = past.theme
+  const n = present.theme
+  const f = future.theme
+  const cores = [
+    `Your past still holds ${p}. The present is asking for ${n}. Ahead, ${f}.`,
+    `You've already met ${p}. Today leans toward ${n}. What's downloading next is ${f}.`,
+    `From ${p}, into ${n}, toward ${f} — the signal is kinder than the noise.`,
+    `If yesterday was about ${p}, today is about ${n}. Give tomorrow — ${f} — a little room to arrive.`,
+  ]
+  const core = cores[Math.abs(variant) % cores.length]!
+  const q = question.trim()
+  if (!q) return core
+  return `About "${q}": ${core}`
+}
+
+export function composeVibeCheck(seed: number): VibeCheck {
+  const nums = SAMPLE_ORACLE_VIBE_NUMBERS
+  const hours = SAMPLE_ORACLE_VIBE_HOURS
+  const colors = SAMPLE_ORACLE_VIBE_COLORS
+  const tips = SAMPLE_ORACLE_VIBE_TIPS
+  const tip = tips[seed % tips.length]!
+  return {
+    number: nums[seed % nums.length]!,
+    hour: hours[(seed >>> 3) % hours.length]!,
+    color: colors[(seed >>> 6) % colors.length]!,
+    do: tip.do,
+    dont: tip.dont,
+  }
+}
+
+export function formatVibeLine(vibe: VibeCheck): string {
+  return `Lucky ${vibe.number} · Power hour ${vibe.hour} · Mood color: ${vibe.color}`
+}
+
+export function formatVibeTip(vibe: VibeCheck): string {
+  const d = vibe.do.replace(/\.+$/, '')
+  const n = vibe.dont.replace(/\.+$/, '')
+  return `Do: ${d}. Don't: ${n}.`
+}
+
+
+export function spreadFromIds(
+  ids: Record<OracleEra, OracleSymbolId>,
+  question = '',
+): OracleSpread | null {
+  const past = getOracleSymbol(ids.PAST)
+  const present = getOracleSymbol(ids.PRESENT)
+  const future = getOracleSymbol(ids.FUTURE)
+  if (!past || !present || !future) return null
+  const cards = {
+    PAST: cardFrom(past, 'PAST'),
+    PRESENT: cardFrom(present, 'PRESENT'),
+    FUTURE: cardFrom(future, 'FUTURE'),
+  }
+  const seed = hashSpread([past.id, present.id, future.id, question.trim()])
+  return {
+    cards,
+    question: question.trim(),
+    transmission: composeTransmission(cards.PAST, cards.PRESENT, cards.FUTURE, question, seed),
+    vibe: composeVibeCheck(seed),
+  }
+}
+
+export function pullSpread(question = '', rand: () => number = Math.random): OracleSpread {
+  const [past, present, future] = pickUnique(3, rand)
+  if (!past || !present || !future) {
+    throw new Error('oracle book is empty')
+  }
+  const cards = {
+    PAST: cardFrom(past, 'PAST'),
+    PRESENT: cardFrom(present, 'PRESENT'),
+    FUTURE: cardFrom(future, 'FUTURE'),
+  }
+  const seed = hashSpread([past.id, present.id, future.id, question.trim()])
+  return {
+    cards,
+    question: question.trim(),
+    transmission: composeTransmission(cards.PAST, cards.PRESENT, cards.FUTURE, question, seed),
+    vibe: composeVibeCheck(seed),
+  }
+}
+
+export function formatTerminalSpread(spread: OracleSpread): string[] {
+  const lines = ['ORACLE PULL']
+  for (const era of SAMPLE_ORACLE_ERAS) {
+    const card = spread.cards[era]
+    lines.push(`${era.padEnd(8, ' ')} ${card.name}  ·  ${card.vibe}`)
+    lines.push(`  ${card.reading}`)
+  }
+  lines.push('TRANSMISSION')
+  lines.push(`  ${spread.transmission}`)
+  lines.push('VIBE CHECK')
+  lines.push(`  ${formatVibeLine(spread.vibe)}`)
+  lines.push(`  ${formatVibeTip(spread.vibe)}`)
+  lines.push('open ORACLE for the full card art')
+  return lines
+}
+
+/** Rebuild a stitched transmission for an older saved pull when possible. */
+export function recoverTransmission(
+  ids: Record<OracleEra, string>,
+  question = '',
+): string | null {
+  const past = getOracleSymbol(ids.PAST)
+  const present = getOracleSymbol(ids.PRESENT)
+  const future = getOracleSymbol(ids.FUTURE)
+  if (!past || !present || !future) return null
+  const seed = hashSpread([past.id, present.id, future.id, question.trim()])
+  return composeTransmission(cardFrom(past, 'PAST'), cardFrom(present, 'PRESENT'), cardFrom(future, 'FUTURE'), question, seed)
+}
+
+export function recoverVibe(ids: Record<OracleEra, string>, question = ''): VibeCheck | null {
+  if (!ids.PAST || !ids.PRESENT || !ids.FUTURE) return null
+  const seed = hashSpread([ids.PAST, ids.PRESENT, ids.FUTURE, question.trim()])
+  return composeVibeCheck(seed)
+}
