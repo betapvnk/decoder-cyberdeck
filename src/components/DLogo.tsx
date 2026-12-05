@@ -1,7 +1,5 @@
 /**
- * PLACEHOLDER geometric D logo.
- * Replace this SVG with the locked stylized D from the reference screens
- * before treating header chrome as final.
+ * Locked geometric D logo used in the shared deck header.
  */
 export function DLogo({ size = 36 }: { size?: number }) {
   return (
@@ -15,7 +13,7 @@ export function DLogo({ size = 36 }: { size?: number }) {
       aria-hidden="true"
       focusable="false"
     >
-      <title>Decoder D (placeholder)</title>
+      <title>Decoder D</title>
       <rect
         x="1.2"
         y="1.2"

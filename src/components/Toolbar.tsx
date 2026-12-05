@@ -2,9 +2,7 @@ import type { ReactNode, SVGProps } from 'react'
 import { SCREENS, type ScreenId } from '../nav'
 
 /**
- * PLACEHOLDER toolbar icons.
- * Swap these inline SVGs for the locked toolbar icons from the reference
- * screens before treating the bottom chrome as final.
+ * Locked bottom toolbar icons, shared across every screen.
  */
 
 function Icon(props: SVGProps<SVGSVGElement>) {

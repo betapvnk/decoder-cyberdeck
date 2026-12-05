@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { SAMPLE_SCOPE } from '../data/sample'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
 export function Scope() {
@@ -72,14 +73,14 @@ export function Scope() {
   return (
     <section className="screen">
       <h1 className="screen-title">
-        SCOPE <span className="tag">CH-A  /  10ms</span>
+        SCOPE <span className="tag">{SAMPLE_SCOPE.channel}  /  {SAMPLE_SCOPE.window}</span>
       </h1>
       <div className="scope-frame">
         <canvas ref={canvasRef} aria-label="Oscilloscope waveform" />
       </div>
       <p className="todo-note">
         TODO: feed the trace from a real sample buffer (audio, radio, or probe
-        ADC). The waveform and sweep are synthetic.
+        ADC). The waveform and sweep are synthetic sample data.
       </p>
     </section>
   )

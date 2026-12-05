@@ -1,53 +1,9 @@
 import { useState } from 'react'
-
-const TOOLS = [
-  {
-    id: 'signal',
-    name: 'SIGNAL',
-    blurb: 'Sweep RF / link channels and flag anomalies.',
-  },
-  {
-    id: 'key',
-    name: 'KEY',
-    blurb: 'Keystore and session token locker.',
-  },
-  {
-    id: 'pulse',
-    name: 'PULSE',
-    blurb: 'Emit a timed ping burst across the uplink.',
-  },
-  {
-    id: 'ghost',
-    name: 'GHOST',
-    blurb: 'Mask operator signature on the local bus.',
-  },
-  {
-    id: 'residue',
-    name: 'RESIDUE',
-    blurb: 'Inspect leftover packets after a drop.',
-  },
-  {
-    id: 'blackbox',
-    name: 'BLACKBOX',
-    blurb: 'Flight recorder dump from the last cycle.',
-  },
-  {
-    id: 'cipher',
-    name: 'CIPHER',
-    blurb: 'Encode / decode payloads with deck ciphers.',
-  },
-  {
-    id: 'hash',
-    name: 'HASH',
-    blurb: 'Digest and compare hashes of captured data.',
-  },
-] as const
-
-type ToolId = (typeof TOOLS)[number]['id']
+import { SAMPLE_TOOLS, type SampleToolId } from '../data/sample'
 
 export function Tools() {
-  const [active, setActive] = useState<ToolId>('signal')
-  const tool = TOOLS.find((t) => t.id === active) ?? TOOLS[0]
+  const [active, setActive] = useState<SampleToolId>('signal')
+  const tool = SAMPLE_TOOLS.find((t) => t.id === active) ?? SAMPLE_TOOLS[0]
 
   return (
     <section className="screen">
@@ -55,7 +11,7 @@ export function Tools() {
         TOOLS <span className="tag">BAY / 8</span>
       </h1>
       <div className="tool-grid" role="tablist" aria-label="Decoder tools">
-        {TOOLS.map((item) => (
+        {SAMPLE_TOOLS.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -73,15 +29,15 @@ export function Tools() {
         <h2>{tool.name}</h2>
         <p>{tool.blurb}</p>
         <p className="todo-note" style={{ marginTop: 10 }}>
-          TODO: implement the {tool.name} workspace. This panel is a layout
-          stub only — no live capture, crypto, or network calls yet.
+          TODO: implement the {tool.name} workspace. Panel copy is sample
+          data — no live capture, crypto, or network calls yet.
         </p>
       </div>
     </section>
   )
 }
 
-function ToolGlyph({ id }: { id: ToolId }) {
+function ToolGlyph({ id }: { id: SampleToolId }) {
   return (
     <svg
       className="tool-glyph"

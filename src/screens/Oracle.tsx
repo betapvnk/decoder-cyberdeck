@@ -1,31 +1,22 @@
 import { useState } from 'react'
+import {
+  SAMPLE_ORACLE_ERAS,
+  SAMPLE_ORACLE_INITIAL,
+  SAMPLE_ORACLE_SYMBOLS,
+  type SampleOracleSymbol,
+} from '../data/sample'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
-
-const ERAS = ['PAST', 'PRESENT', 'FUTURE'] as const
-
-const SYMBOLS = [
-  { id: 'sol', name: 'SOL' },
-  { id: 'triad', name: 'TRIAD' },
-  { id: 'hex', name: 'HEX' },
-  { id: 'gate', name: 'GATE' },
-  { id: 'void', name: 'VOID' },
-  { id: 'spire', name: 'SPIRE' },
-  { id: 'coil', name: 'COIL' },
-  { id: 'node', name: 'NODE' },
-] as const
-
-type SymbolDef = (typeof SYMBOLS)[number]
-
-const INITIAL: SymbolDef[] = [SYMBOLS[0], SYMBOLS[1], SYMBOLS[2]]
 
 export function Oracle() {
   const reduced = usePrefersReducedMotion()
-  const [drawn, setDrawn] = useState<SymbolDef[]>(INITIAL)
+  const [drawn, setDrawn] = useState<SampleOracleSymbol[]>([
+    ...SAMPLE_ORACLE_INITIAL,
+  ])
   const [scanning, setScanning] = useState(false)
 
   function consult() {
     if (scanning) return
-    const next = ERAS.map((_, era) => pick(era, Date.now()))
+    const next = SAMPLE_ORACLE_ERAS.map((_, era) => pick(era, Date.now()))
     if (reduced) {
       setDrawn(next)
       return
@@ -34,7 +25,7 @@ export function Oracle() {
     let ticks = 0
     const id = window.setInterval(() => {
       ticks += 1
-      setDrawn(ERAS.map((_, era) => pick(era, Date.now() + ticks * 17)))
+      setDrawn(SAMPLE_ORACLE_ERAS.map((_, era) => pick(era, Date.now() + ticks * 17)))
       if (ticks >= 8) {
         window.clearInterval(id)
         setDrawn(next)
@@ -49,8 +40,8 @@ export function Oracle() {
         ORACLE <span className="tag">LATTICE</span>
       </h1>
       <div className="oracle-slots">
-        {ERAS.map((era, i) => {
-          const symbol = drawn[i] ?? SYMBOLS[0]
+        {SAMPLE_ORACLE_ERAS.map((era, i) => {
+          const symbol = drawn[i] ?? SAMPLE_ORACLE_SYMBOLS[0]
           return (
             <div
               key={era}
@@ -72,18 +63,18 @@ export function Oracle() {
         {scanning ? 'CONSULTING' : 'CONSULT'}
       </button>
       <p className="todo-note">
-        TODO: replace mock glyphs with the locked Oracle symbol set and hook
-        consultation to a real reading table (seed, spread, interpretation).
+        TODO: hook consultation to a real reading table (seed, spread,
+        interpretation). Current glyphs and names are sample data.
       </p>
     </section>
   )
 }
 
-function pick(era: number, salt: number): SymbolDef {
-  return SYMBOLS[(salt + era * 3) % SYMBOLS.length]
+function pick(era: number, salt: number): SampleOracleSymbol {
+  return SAMPLE_ORACLE_SYMBOLS[(salt + era * 3) % SAMPLE_ORACLE_SYMBOLS.length]
 }
 
-function OracleGlyph({ id }: { id: SymbolDef['id'] }) {
+function OracleGlyph({ id }: { id: SampleOracleSymbol['id'] }) {
   return (
     <svg
       className="oracle-symbol"

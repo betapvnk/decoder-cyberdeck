@@ -1,3 +1,4 @@
+/* Shared app shell: locked header and toolbar are rendered once here. */
 import type { ComponentType } from 'react'
 import { Header } from './components/Header'
 import { Toolbar } from './components/Toolbar'

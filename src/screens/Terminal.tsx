@@ -1,16 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-
-const BOOT_LINES = [
-  'DECODER BIOS 2.7.1  —  NODE 07',
-  'phosphor matrix ............. OK',
-  'uplink handshake ............. OK',
-  'oracle lattice ............... STANDBY',
-  'ready.',
-  '',
-]
+import {
+  SAMPLE_TERMINAL_BOOT_LINES,
+  SAMPLE_TERMINAL_REPLIES,
+} from '../data/sample'
 
 export function Terminal() {
-  const [lines, setLines] = useState<string[]>(BOOT_LINES)
+  const [lines, setLines] = useState<string[]>([...SAMPLE_TERMINAL_BOOT_LINES])
   const [input, setInput] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
@@ -77,8 +72,8 @@ export function Terminal() {
         </form>
       </div>
       <p className="todo-note">
-        TODO: wire command parser, history, and live uplink I/O. Current
-        responses are mock stubs. Try help, status, whoami, clear.
+        TODO: wire command parser, history, and live uplink I/O. Boot lines
+        and replies come from sample data. Try help, status, whoami, clear.
       </p>
     </section>
   )
@@ -86,8 +81,5 @@ export function Terminal() {
 
 function respond(cmd: string): string {
   const key = cmd.toLowerCase()
-  if (key === 'help') return 'AVAILABLE (stub): help, clear, status, whoami'
-  if (key === 'status') return 'NODE 07  UPLINK OK  CORE NOMINAL'
-  if (key === 'whoami') return 'operator@decoder  uid=07  shell=phosphor'
-  return `COMMAND NOT BOUND: ${cmd}`
+  return SAMPLE_TERMINAL_REPLIES[key] ?? `COMMAND NOT BOUND: ${cmd}`
 }

@@ -6,7 +6,7 @@ The visual language is a portrait, phone-like deck (~430px wide, centered on lar
 
 ## Screens
 
-- **Terminal** — command prompt with blinking cursor and mock output.
+- **Terminal** — command prompt with blinking cursor and sample output.
 - **Tools** — eight utilities, each opening a stub panel:
   - Signal
   - Key
@@ -29,9 +29,8 @@ Palette, typography, and CRT treatment live in `src/styles/theme.css` as CSS var
 - **Palette:** pure black background (`#000000`) and lime phosphor (`#39ff14`) with dim/faint variants and a soft glow via `text-shadow` / `box-shadow`.
 - **Typography:** monospace (`Share Tech Mono`, system mono fallbacks).
 - **CRT treatment:** heavy scanlines (`repeating-linear-gradient` overlay), vignette, subtle flicker, and a slight curved-glass inset. Animations, flicker, and blinks respect `prefers-reduced-motion`.
-- **Header and toolbar are locked from the reference screens.** The stylized geometric **D** logo and the bottom toolbar icons currently in the repo are **placeholders**. Replace `src/components/DLogo.tsx` and the inline SVGs in `src/components/Toolbar.tsx` with the locked artwork before calling the chrome final.
-- Persistent header: D logo, `DECODER CYBERDECK v2.7.1`, and node / uplink status (mock data).
-- Persistent bottom toolbar: icon buttons for all seven screens.
+- **Header and toolbar are locked** and are rendered once in the shared app shell (`src/App.tsx`), with fixed heights, so they stay identical on every screen. Header: stylized geometric **D** logo, `DECODER CYBERDECK v2.7.1`, and node / uplink status. Bottom toolbar: icon buttons for all seven screens. Only the active-tab highlight changes as you move between menus.
+- **Screen interiors use sample data** for now (readings, logs, terminal output, oracle draws, tool blurbs, and synthetic scope/spectrum traces). That content lives in `src/data/sample.ts` and is meant to be replaced with live data as each screen is wired up.
 
 ## Run
 
@@ -51,17 +50,19 @@ npm run preview  # serve the production build
 
 ```
 src/
-  App.tsx                 # deck chrome + hash-based screen routing
+  App.tsx                 # shared shell (locked header + toolbar) and hash routing
   main.tsx
   index.css               # reset; imports theme
   nav.ts                  # screen ids and labels
+  data/
+    sample.ts             # sample / placeholder screen data
   hooks/
     useHashRoute.ts
     usePrefersReducedMotion.ts
   components/
-    DLogo.tsx             # PLACEHOLDER logo
-    Header.tsx
-    Toolbar.tsx           # PLACEHOLDER toolbar icons
+    DLogo.tsx             # locked header logo
+    Header.tsx            # locked shared header
+    Toolbar.tsx           # locked shared toolbar
     Meter.tsx
   screens/
     Terminal.tsx
@@ -79,4 +80,4 @@ Navigation uses a tiny hash router (`#/terminal`, `#/sys`, …) so tabs are shar
 
 ## Status
 
-Layout and navigation first. Screen bodies are stubs with representative mock content and TODO notes for the next iteration.
+Layout and navigation first. Header and toolbar are locked. Screen bodies still use sample data and TODO notes for the next iteration.

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { SAMPLE_SPECTRUM } from '../data/sample'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
-const BAR_COUNT = 28
+const BAR_COUNT = SAMPLE_SPECTRUM.barCount
 
 function band(i: number, t: number): number {
   const u = i / (BAR_COUNT - 1)
@@ -49,16 +50,14 @@ export function Spectrum() {
           ))}
         </div>
         <div className="spec-labels">
-          <span>0</span>
-          <span>2k</span>
-          <span>4k</span>
-          <span>6k</span>
-          <span>8k</span>
+          {SAMPLE_SPECTRUM.labels.map((label) => (
+            <span key={label}>{label}</span>
+          ))}
         </div>
       </div>
       <p className="todo-note">
         TODO: drive bars from a real FFT / analyzer node. Heights are animated
-        mock energy, frozen when reduced motion is requested.
+        sample energy, frozen when reduced motion is requested.
       </p>
     </section>
   )

@@ -1,35 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { Meter } from '../components/Meter'
+import { SAMPLE_SYS } from '../data/sample'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
-
-const BOOT_OFFSET_MS = 13 * 3600_000 + 7 * 60_000 + 42_000
-const TEMP_BASE = 41.8
-const VOLT_BASE = 12.04
-const MEM_USED = 348
-const MEM_TOTAL = 512
-const LINK = 0.84
 
 export function Sys() {
   const reduced = usePrefersReducedMotion()
-  const origin = useRef(Date.now() - BOOT_OFFSET_MS)
+  const origin = useRef(Date.now() - SAMPLE_SYS.bootOffsetMs)
   const [now, setNow] = useState(Date.now())
-  const [temp, setTemp] = useState(TEMP_BASE)
-  const [volt, setVolt] = useState(VOLT_BASE)
+  const [temp, setTemp] = useState<number>(SAMPLE_SYS.tempBaseC)
+  const [volt, setVolt] = useState<number>(SAMPLE_SYS.voltBase)
 
   useEffect(() => {
     const id = window.setInterval(() => {
       setNow(Date.now())
       if (!reduced) {
-        setTemp(TEMP_BASE + Math.sin(Date.now() / 4000) * 0.4)
-        setVolt(VOLT_BASE + Math.sin(Date.now() / 5500) * 0.03)
+        setTemp(SAMPLE_SYS.tempBaseC + Math.sin(Date.now() / 4000) * 0.4)
+        setVolt(SAMPLE_SYS.voltBase + Math.sin(Date.now() / 5500) * 0.03)
       }
     }, 1000)
     return () => window.clearInterval(id)
   }, [reduced])
 
   const uptime = formatUptime(now - origin.current)
-  const linkBars = 5
-  const linkOn = Math.round(LINK * linkBars)
+  const linkOn = Math.round(SAMPLE_SYS.link * SAMPLE_SYS.linkBars)
 
   return (
     <section className="screen">
@@ -40,12 +33,12 @@ export function Sys() {
         <Meter
           label="CORE TEMP"
           valueLabel={`${temp.toFixed(1)}°C`}
-          ratio={temp / 85}
+          ratio={temp / SAMPLE_SYS.tempMaxC}
         />
         <Meter
           label="VOLTAGE"
           valueLabel={`${volt.toFixed(2)} V`}
-          ratio={volt / 13.2}
+          ratio={volt / SAMPLE_SYS.voltMax}
         />
         <div className="sys-uptime" aria-live="polite">
           <span className="label">UPTIME</span>
@@ -53,20 +46,20 @@ export function Sys() {
         </div>
         <Meter
           label="MEMORY"
-          valueLabel={`${MEM_USED} / ${MEM_TOTAL} MB`}
-          ratio={MEM_USED / MEM_TOTAL}
+          valueLabel={`${SAMPLE_SYS.memUsedMb} / ${SAMPLE_SYS.memTotalMb} MB`}
+          ratio={SAMPLE_SYS.memUsedMb / SAMPLE_SYS.memTotalMb}
         />
         <div className="meter">
           <div className="row meter-head">
             <span className="meter-label">LINK STRENGTH</span>
-            <span className="meter-value">{Math.round(LINK * 100)}%</span>
+            <span className="meter-value">{Math.round(SAMPLE_SYS.link * 100)}%</span>
           </div>
           <div
             className="link-bars"
             role="img"
-            aria-label={`Link strength ${Math.round(LINK * 100)} percent`}
+            aria-label={`Link strength ${Math.round(SAMPLE_SYS.link * 100)} percent`}
           >
-            {Array.from({ length: linkBars }, (_, i) => (
+            {Array.from({ length: SAMPLE_SYS.linkBars }, (_, i) => (
               <span
                 key={i}
                 className={i < linkOn ? 'link-bar is-on' : 'link-bar'}
@@ -78,7 +71,7 @@ export function Sys() {
       </div>
       <p className="todo-note">
         TODO: bind meters to real telemetry (core temp, rail voltage, memory,
-        radio RSSI). Uptime currently ticks from a mock boot offset.
+        radio RSSI). Readings and the ticking uptime offset are sample data.
       </p>
     </section>
   )

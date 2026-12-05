@@ -266,7 +266,7 @@
   gap: 8px;
 }
 
-/* Header */
+/* Locked shared header — fixed height, identical on every screen */
 .deck-header {
   position: relative;
   z-index: 2;
@@ -274,7 +274,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  height: var(--header-h);
   min-height: var(--header-h);
+  max-height: var(--header-h);
+  flex: 0 0 var(--header-h);
   padding: 10px 14px 8px;
   border-bottom: var(--hairline);
   background: linear-gradient(
@@ -347,13 +350,16 @@
   background: var(--phosphor);
 }
 
-/* Toolbar */
+/* Locked shared toolbar — fixed height, identical on every screen */
 .deck-toolbar {
   position: relative;
   z-index: 2;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
+  height: var(--toolbar-h);
   min-height: var(--toolbar-h);
+  max-height: var(--toolbar-h);
+  flex: 0 0 var(--toolbar-h);
   padding: 6px 4px 10px;
   border-top: var(--hairline);
   background: linear-gradient(
