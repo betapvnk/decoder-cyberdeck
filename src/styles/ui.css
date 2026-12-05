@@ -61,6 +61,32 @@
   cursor: default;
 }
 
+.ui-btn.is-compact {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  width: auto;
+  flex: none;
+  align-self: auto;
+}
+
+.ui-output-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ui-output-head .ui-label {
+  margin: 0;
+}
+
+.ui-copy {
+  width: auto;
+  flex: none;
+}
+
 .ui-toggle {
   display: inline-flex;
   align-items: center;

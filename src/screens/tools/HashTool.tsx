@@ -37,10 +37,12 @@ export function HashTool() {
         autoCorrect="off"
       />
       <div className="ui-field">
-        <span className="ui-label">DIGEST</span>
+        <div className="ui-output-head">
+          <span className="ui-label">DIGEST</span>
+          <CopyButton compact text={digest} disabled={!digest} />
+        </div>
         <pre className="tool-output">{digest || ' '}</pre>
       </div>
-      <CopyButton text={digest} disabled={!digest} />
       <p className="ui-hint">Web Crypto  ·  {digest ? `${digest.length / 2} bytes` : 'idle'}</p>
     </div>
   )

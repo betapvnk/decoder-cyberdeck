@@ -62,6 +62,7 @@ Palette, typography, and CRT treatment live in `src/styles/theme.css` as CSS var
   Timing defaults in `CRT_MOTION`: grain re-offset every 70ms; a glitch every 4–8.5s, held for 90ms. Append `?glitch=1` to the URL (for example `/?glitch=1#/sys`) to hold a visible glitch frame for inspection. `prefers-reduced-motion` keeps static scanlines and static grain, and turns off glitches, the hum bar, grain animation, typewriter delay, and the Oracle scramble.
 - **Header and toolbar are locked** and are rendered once in the shared app shell (`src/App.tsx`), with fixed heights, so they stay identical on every screen. Header: stylized geometric **D** logo, `DECODER CYBERDECK v2.7.1`, and node / uplink status. Bottom toolbar: icon buttons for all seven screens. Only the active-tab highlight changes as you move between menus.
 - **Screen interiors use sample data** for readings, log templates, oracle glyphs/meanings, tool blurbs, passphrase words, and synthetic analyzer traces. That content is centralized in `src/data/sample.ts` (clearly marked SAMPLE) and is meant to be replaced with live data later. Real work already in the deck: text codecs, Web Crypto hashes, `getRandomValues` keys, and optional microphone input.
+- **Persistence:** Terminal command history and scrollback, Blackbox recordings, and Oracle consultation history are saved in `localStorage` under `decoder:v1:*` keys (via `src/hooks/usePersistentState.ts`) and survive a refresh. Clear actions wipe the matching stored data.
 
 ## Run
 
@@ -97,6 +98,7 @@ src/
     clipboard.ts
   hooks/
     useDeckRoute.ts       # hash route, including #/tools/<id>
+    usePersistentState.ts # namespaced localStorage for history
     usePrefersReducedMotion.ts
     useMicAnalyser.ts     # optional getUserMedia analyser
   components/

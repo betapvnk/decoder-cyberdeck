@@ -1,17 +1,47 @@
 import { useEffect, useRef, useState } from 'react'
-import { SAMPLE_BLACKBOX_NOTES } from '../../data/sample'
 import { Button } from '../../components/ui/Button'
+import { SAMPLE_BLACKBOX_NOTES } from '../../data/sample'
+import {
+  STORAGE_CAPS,
+  STORAGE_KEYS,
+  capEnd,
+  usePersistentState,
+} from '../../hooks/usePersistentState'
 import { formatStamp } from '../../lib/session'
 
 type Entry = { id: number; t: string; msg: string }
 
+function isEntries(value: unknown): value is Entry[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        item !== null &&
+        typeof item === 'object' &&
+        typeof (item as Entry).id === 'number' &&
+        typeof (item as Entry).t === 'string' &&
+        typeof (item as Entry).msg === 'string',
+    )
+  )
+}
+
 let boxSeq = 1
+
+function bumpBoxSeq(entries: Entry[]) {
+  const maxId = entries.reduce((max, entry) => Math.max(max, entry.id), 0)
+  if (maxId >= boxSeq) boxSeq = maxId + 1
+}
 
 export function BlackboxTool() {
   const [recording, setRecording] = useState(false)
-  const [entries, setEntries] = useState<Entry[]>([])
+  const [entries, setEntries] = usePersistentState<Entry[]>(
+    STORAGE_KEYS.blackboxEntries,
+    [],
+    { validate: isEntries, cap: capEnd(STORAGE_CAPS.blackboxEntries) },
+  )
   const recRef = useRef(false)
   recRef.current = recording
+  bumpBoxSeq(entries)
 
   useEffect(() => {
     if (!recording) return
@@ -22,11 +52,16 @@ export function BlackboxTool() {
       setEntries((prev) => [...prev, { id: boxSeq++, t: formatStamp(), msg }])
     }, 1600)
     return () => window.clearInterval(id)
-  }, [recording])
+  }, [recording, setEntries])
 
   const stop = () => {
     setRecording(false)
     setEntries((prev) => [...prev, { id: boxSeq++, t: formatStamp(), msg: 'REC stop' }])
+  }
+
+  const clear = () => {
+    setRecording(false)
+    setEntries([])
   }
 
   return (
@@ -42,14 +77,7 @@ export function BlackboxTool() {
         ) : (
           <Button onClick={() => setRecording(true)}>RECORD</Button>
         )}
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setRecording(false)
-            setEntries([])
-          }}
-          disabled={!entries.length && !recording}
-        >
+        <Button variant="ghost" onClick={clear} disabled={!entries.length && !recording}>
           CLEAR
         </Button>
       </div>

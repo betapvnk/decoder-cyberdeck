@@ -58,10 +58,12 @@ export function CipherTool() {
         autoCorrect="off"
       />
       <div className="ui-field">
-        <span className="ui-label">OUTPUT</span>
+        <div className="ui-output-head">
+          <span className="ui-label">OUTPUT</span>
+          <CopyButton compact text={error ? '' : output} disabled={!!error || !output} />
+        </div>
         <pre className="tool-output">{error ?? (output || ' ')}</pre>
       </div>
-      <CopyButton text={error ? '' : output} disabled={!!error || !output} />
     </div>
   )
 }

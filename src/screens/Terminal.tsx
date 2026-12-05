@@ -2,6 +2,13 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SAMPLE_TERMINAL_BOOT_LINES, isToolId, type SampleToolId } from '../data/sample'
 import { useDeckRoute } from '../hooks/useDeckRoute'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import {
+  STORAGE_CAPS,
+  STORAGE_KEYS,
+  capEnd,
+  isStringArray,
+  usePersistentState,
+} from '../hooks/usePersistentState'
 import { hashText } from '../lib/hashText'
 import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
 import { getTelemetry } from '../lib/telemetry'
@@ -9,6 +16,25 @@ import { toBase64, fromBase64 } from '../lib/textCodec'
 import { SCREENS, isScreenId, type ScreenId } from '../nav'
 
 type Line = { id: number; kind: 'in' | 'out'; text: string }
+
+function isTermLines(value: unknown): value is Line[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) =>
+        item !== null &&
+        typeof item === 'object' &&
+        typeof (item as Line).id === 'number' &&
+        ((item as Line).kind === 'in' || (item as Line).kind === 'out') &&
+        typeof (item as Line).text === 'string',
+    )
+  )
+}
+
+function bumpLineSeq(lines: Line[]) {
+  const maxId = lines.reduce((max, line) => Math.max(max, line.id), 0)
+  if (maxId >= lineSeq) lineSeq = maxId + 1
+}
 
 let lineSeq = 1
 let hasBooted = false
@@ -59,11 +85,21 @@ function openTargets(): string {
 export function Terminal() {
   const { navigate } = useDeckRoute()
   const reduced = usePrefersReducedMotion()
-  const [lines, setLines] = useState<Line[]>([])
+  const [lines, setLines] = usePersistentState<Line[]>(
+    STORAGE_KEYS.terminalScrollback,
+    [],
+    { validate: isTermLines, cap: capEnd(STORAGE_CAPS.terminalScrollback) },
+  )
+  const [cmdHistory, setCmdHistory] = usePersistentState<string[]>(
+    STORAGE_KEYS.terminalHistory,
+    [],
+    { validate: isStringArray, cap: capEnd(STORAGE_CAPS.terminalHistory) },
+  )
   const [partial, setPartial] = useState<string | null>(null)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const historyRef = useRef<string[]>([])
+  const historyRef = useRef<string[]>(cmdHistory)
+  historyRef.current = cmdHistory
   const histIdx = useRef(-1)
   const draftRef = useRef('')
   const queueRef = useRef<string[]>([])
@@ -121,9 +157,14 @@ export function Terminal() {
   }
 
   useEffect(() => {
+    bumpLineSeq(lines)
     if (hasBooted) return
     hasBooted = true
-    enqueue([...SAMPLE_TERMINAL_BOOT_LINES])
+    if (lines.length > 0) {
+      enqueue('session restored.')
+    } else {
+      enqueue([...SAMPLE_TERMINAL_BOOT_LINES])
+    }
     // enqueue is stable enough for first mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -136,7 +177,9 @@ export function Terminal() {
   const run = async (raw: string) => {
     const trimmed = raw.replace(/\s+/g, ' ').trim()
     if (!trimmed) return
-    historyRef.current = [...historyRef.current, trimmed]
+    const nextHist = [...historyRef.current, trimmed].slice(-STORAGE_CAPS.terminalHistory)
+    historyRef.current = nextHist
+    setCmdHistory(nextHist)
     histIdx.current = -1
     draftRef.current = ''
     setLines((prev) => [...prev, { id: lineSeq++, kind: 'in', text: trimmed }])
