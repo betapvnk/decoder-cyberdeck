@@ -1,118 +1,177 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { OracleGlyph } from '../components/OracleGlyph'
+import { Button } from '../components/ui/Button'
+import { Field } from '../components/ui/Field'
 import {
   SAMPLE_ORACLE_ERAS,
-  SAMPLE_ORACLE_INITIAL,
+  SAMPLE_ORACLE_READINGS,
   SAMPLE_ORACLE_SYMBOLS,
-  type SampleOracleSymbol,
+  type OracleEra,
+  type OracleSymbolId,
 } from '../data/sample'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import { formatClock } from '../lib/session'
+
+type Draw = {
+  id: OracleSymbolId
+  name: string
+  meaning: string
+}
+
+type Consult = {
+  id: number
+  t: string
+  question: string
+  draws: Record<OracleEra, Draw>
+  readings: Record<OracleEra, string>
+}
+
+let consultSeq = 1
+
+function pickDraw(except: Set<string>): Draw {
+  const pool = SAMPLE_ORACLE_SYMBOLS.filter((s) => !except.has(s.id))
+  const pick = pool[Math.floor(Math.random() * pool.length)] ?? SAMPLE_ORACLE_SYMBOLS[0]
+  except.add(pick.id)
+  return { id: pick.id, name: pick.name, meaning: pick.meaning }
+}
+
+function pickReading(era: OracleEra): string {
+  const list = SAMPLE_ORACLE_READINGS[era]
+  return list[Math.floor(Math.random() * list.length)]!
+}
+
+function randomDraws(): Record<OracleEra, Draw> {
+  const used = new Set<string>()
+  return {
+    PAST: pickDraw(used),
+    PRESENT: pickDraw(used),
+    FUTURE: pickDraw(used),
+  }
+}
+
+function randomIds(): Record<OracleEra, OracleSymbolId> {
+  const used = new Set<string>()
+  const one = () => pickDraw(used).id
+  return { PAST: one(), PRESENT: one(), FUTURE: one() }
+}
 
 export function Oracle() {
   const reduced = usePrefersReducedMotion()
-  const [drawn, setDrawn] = useState<SampleOracleSymbol[]>([
-    ...SAMPLE_ORACLE_INITIAL,
-  ])
-  const [scanning, setScanning] = useState(false)
+  const [question, setQuestion] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [shown, setShown] = useState<Record<OracleEra, OracleSymbolId> | null>(null)
+  const [current, setCurrent] = useState<Consult | null>(null)
+  const [history, setHistory] = useState<Consult[]>([])
+  const timerRef = useRef<number | null>(null)
 
-  function consult() {
-    if (scanning) return
-    const next = SAMPLE_ORACLE_ERAS.map((_, era) => pick(era, Date.now()))
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearInterval(timerRef.current)
+  }, [])
+
+  const consult = () => {
+    if (busy) return
+    const result: Consult = {
+      id: consultSeq++,
+      t: formatClock(),
+      question: question.trim(),
+      draws: randomDraws(),
+      readings: {
+        PAST: pickReading('PAST'),
+        PRESENT: pickReading('PRESENT'),
+        FUTURE: pickReading('FUTURE'),
+      },
+    }
     if (reduced) {
-      setDrawn(next)
+      setShown({
+        PAST: result.draws.PAST.id,
+        PRESENT: result.draws.PRESENT.id,
+        FUTURE: result.draws.FUTURE.id,
+      })
+      setCurrent(result)
+      setHistory((prev) => [result, ...prev].slice(0, 8))
       return
     }
-    setScanning(true)
+    setBusy(true)
+    setCurrent(null)
     let ticks = 0
-    const id = window.setInterval(() => {
+    if (timerRef.current !== null) window.clearInterval(timerRef.current)
+    timerRef.current = window.setInterval(() => {
       ticks += 1
-      setDrawn(SAMPLE_ORACLE_ERAS.map((_, era) => pick(era, Date.now() + ticks * 17)))
-      if (ticks >= 8) {
-        window.clearInterval(id)
-        setDrawn(next)
-        setScanning(false)
+      setShown(randomIds())
+      if (ticks >= 14) {
+        if (timerRef.current !== null) window.clearInterval(timerRef.current)
+        timerRef.current = null
+        setShown({
+          PAST: result.draws.PAST.id,
+          PRESENT: result.draws.PRESENT.id,
+          FUTURE: result.draws.FUTURE.id,
+        })
+        setCurrent(result)
+        setHistory((prev) => [result, ...prev].slice(0, 8))
+        setBusy(false)
       }
     }, 70)
   }
 
   return (
-    <section className="screen">
-      <h1 className="screen-title">
+    <section className="screen screen-oracle">
+      <header className="screen-title">
         ORACLE <span className="tag">LATTICE</span>
-      </h1>
+      </header>
+      <Field
+        label="QUESTION  ·  optional"
+        value={question}
+        onChange={(e) => setQuestion(e.target.value)}
+        placeholder="ask the lattice..."
+        autoComplete="off"
+        maxLength={120}
+      />
       <div className="oracle-slots">
-        {SAMPLE_ORACLE_ERAS.map((era, i) => {
-          const symbol = drawn[i] ?? SAMPLE_ORACLE_SYMBOLS[0]
+        {SAMPLE_ORACLE_ERAS.map((era) => {
+          const id = shown?.[era]
+          const symbol = id ? SAMPLE_ORACLE_SYMBOLS.find((s) => s.id === id) : null
+          const settled = current && !busy ? current.draws[era] : null
           return (
-            <div
-              key={era}
-              className={scanning ? 'oracle-slot is-scanning' : 'oracle-slot'}
-            >
-              <div className="oracle-era">{era}</div>
-              <OracleGlyph id={symbol.id} />
-              <div className="oracle-name">{scanning ? '••••' : symbol.name}</div>
-            </div>
+            <article key={era} className={busy ? 'oracle-slot is-scanning' : 'oracle-slot'}>
+              <span className="oracle-era">{era}</span>
+              <div className="oracle-symbol">
+                {symbol ? <OracleGlyph id={symbol.id} size={52} /> : <span className="oracle-empty">—</span>}
+              </div>
+              <span className="oracle-name">{settled?.name ?? (busy ? '····' : 'READY')}</span>
+            </article>
           )
         })}
       </div>
-      <button
-        type="button"
-        className="oracle-consult"
-        onClick={consult}
-        disabled={scanning}
-      >
-        {scanning ? 'CONSULTING' : 'CONSULT'}
-      </button>
-      <p className="todo-note">
-        TODO: hook consultation to a real reading table (seed, spread,
-        interpretation). Current glyphs and names are sample data.
-      </p>
+      <Button className="oracle-consult" onClick={consult} disabled={busy}>
+        {busy ? 'DECODING...' : 'CONSULT'}
+      </Button>
+      {current && !busy ? (
+        <div className="oracle-reading">
+          {current.question ? <p className="oracle-q">Q: {current.question}</p> : null}
+          {SAMPLE_ORACLE_ERAS.map((era) => (
+            <p key={era}>
+              <strong>{era} · {current.draws[era].name}.</strong>{' '}
+              {current.draws[era].meaning} {current.readings[era]}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {history.length > 0 ? (
+        <div className="oracle-history">
+          <h2 className="ui-label">HISTORY</h2>
+          <ul>
+            {history.map((h) => (
+              <li key={h.id}>
+                <span className="log-time">{h.t}</span>
+                <span>
+                  {SAMPLE_ORACLE_ERAS.map((era) => h.draws[era].name).join(' · ')}
+                  {h.question ? ` — ${h.question}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
-  )
-}
-
-function pick(era: number, salt: number): SampleOracleSymbol {
-  return SAMPLE_ORACLE_SYMBOLS[(salt + era * 3) % SAMPLE_ORACLE_SYMBOLS.length]
-}
-
-function OracleGlyph({ id }: { id: SampleOracleSymbol['id'] }) {
-  return (
-    <svg
-      className="oracle-symbol"
-      viewBox="0 0 64 64"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-    >
-      {id === 'sol' && (
-        <>
-          <circle cx="32" cy="32" r="10" />
-          <path d="M32 8v8M32 48v8M8 32h8M48 32h8M14 14l6 6M44 44l6 6M14 50l6-6M44 20l6-6" />
-        </>
-      )}
-      {id === 'triad' && <path d="M32 10L54 50H10L32 10z" />}
-      {id === 'hex' && (
-        <path d="M32 8l18 10v20L32 56 14 38V18L32 8z" />
-      )}
-      {id === 'gate' && (
-        <path d="M12 52V20l20-10 20 10v32M12 52h40M22 52V32h20v20" />
-      )}
-      {id === 'void' && (
-        <>
-          <circle cx="32" cy="32" r="18" />
-          <circle cx="32" cy="32" r="4" fill="currentColor" stroke="none" />
-        </>
-      )}
-      {id === 'spire' && <path d="M32 8v48M20 20l12-8 12 8M20 44l12 8 12-8" />}
-      {id === 'coil' && (
-        <path d="M20 16c20 0 20 10 0 10s-16 10 8 10 24 10 0 16" />
-      )}
-      {id === 'node' && (
-        <>
-          <rect x="24" y="24" width="16" height="16" />
-          <path d="M32 8v16M32 40v16M8 32h16M40 32h16" />
-        </>
-      )}
-    </svg>
   )
 }

@@ -1,0 +1,289 @@
+/* Screen interiors. Header, toolbar, CRT, and deck geometry stay in theme.css. */
+
+.screen {
+  min-height: 100%;
+}
+
+.screen-terminal {
+  height: 100%;
+}
+
+.term-input-row {
+  position: relative;
+  flex: none;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: var(--hairline);
+}
+
+.term-input {
+  font-size: 16px;
+  caret-color: var(--phosphor);
+  caret-shape: block;
+}
+
+.term-cursor {
+  position: static;
+  display: inline-block;
+  vertical-align: text-bottom;
+  margin-left: 1px;
+}
+
+.term-scroll {
+  min-height: 0;
+}
+
+/* Tools: two-column tiles so blurbs stay readable at 430px */
+.tool-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.tool-tile {
+  min-height: 96px;
+  align-items: flex-start;
+  padding: 12px 10px 10px;
+  text-align: left;
+}
+
+.tool-tile:hover,
+.tool-tile:focus-visible {
+  color: var(--phosphor);
+  background: color-mix(in srgb, var(--phosphor) 10%, black);
+  outline: none;
+}
+
+.tool-glyph {
+  width: auto;
+  height: auto;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--phosphor-dim);
+}
+
+.tool-name {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+}
+
+.tool-blurb {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  color: var(--phosphor-dim);
+  text-shadow: none;
+}
+
+.tool-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tool-output {
+  margin: 0;
+  padding: 10px;
+  border: var(--hairline);
+  background: #000;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-all;
+  text-shadow: var(--glow-text);
+  min-height: 3.2em;
+}
+
+.tool-status {
+  margin: 2px 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--phosphor-dim);
+}
+
+.tool-status.is-lock {
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+}
+
+.tool-canvas {
+  display: block;
+  width: 100%;
+  height: 120px;
+  border: var(--hairline);
+  background: #000;
+}
+
+.tool-readout {
+  margin: 4px 0;
+  text-align: center;
+  letter-spacing: 0.16em;
+}
+
+.tool-readout-num {
+  font-size: 32px;
+  letter-spacing: 0.08em;
+  text-shadow: var(--glow-text);
+}
+
+.tool-event-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 11px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.tool-event-list li {
+  display: grid;
+  grid-template-columns: 6.2em 1fr auto;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--phosphor) 12%, black);
+}
+
+.tool-event-lvl {
+  color: var(--phosphor-dim);
+}
+
+.residue-grid {
+  display: grid;
+  gap: 3px;
+  border: var(--hairline);
+  padding: 8px;
+  background: #000;
+}
+
+.residue-cell {
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--phosphor) 8%, black);
+}
+
+.residue-cell.is-peak {
+  outline: 1px solid var(--phosphor);
+  outline-offset: 0;
+}
+
+/* Oracle */
+.oracle-symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.oracle-empty {
+  color: var(--phosphor-dim);
+  font-size: 22px;
+}
+
+.oracle-reading {
+  margin-top: 14px;
+  border: var(--hairline);
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--phosphor) 4%, black);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.oracle-reading p {
+  margin: 0 0 8px;
+}
+
+.oracle-reading p:last-child {
+  margin-bottom: 0;
+}
+
+.oracle-q {
+  color: var(--phosphor-dim);
+}
+
+.oracle-history {
+  margin-top: 16px;
+}
+
+.oracle-history ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 11px;
+}
+
+.oracle-history li {
+  display: grid;
+  grid-template-columns: 5.2em 1fr;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--phosphor) 12%, black);
+}
+
+/* Logs */
+.screen-logs {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.log-filters {
+  flex: none;
+  margin-bottom: 8px;
+}
+
+.log-controls {
+  margin-top: 4px;
+}
+
+.log-list {
+  flex: 1;
+  min-height: 200px;
+  max-height: calc(var(--deck-height) - var(--header-h) - var(--toolbar-h) - 220px);
+  overflow: auto;
+}
+
+.log-item {
+  grid-template-columns: 6.4em 3.6em 1fr;
+  align-items: start;
+}
+
+.log-msg {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.log-ch.is-info {
+  color: var(--phosphor);
+}
+
+/* SYS */
+.sys-stack {
+  gap: 12px;
+}
+
+.sys-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.sys-uptime {
+  margin-bottom: 14px;
+}
+
+/* Scope / Spectrum */
+.scope-meas {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  padding: 8px 2px 4px;
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+}
+
+.scope-frame canvas,
+.spec-frame canvas {
+  height: 200px;
+}

@@ -3,7 +3,7 @@ import type { ComponentType } from 'react'
 import { CrtFilter } from './components/CrtFilter'
 import { Header } from './components/Header'
 import { Toolbar } from './components/Toolbar'
-import { useHashRoute } from './hooks/useHashRoute'
+import { DeckRouteProvider, useDeckRoute } from './hooks/useDeckRoute'
 import { Logs } from './screens/Logs'
 import { Oracle } from './screens/Oracle'
 import { Scope } from './screens/Scope'
@@ -23,8 +23,8 @@ const SCREENS: Record<ScreenId, ComponentType> = {
   spectrum: Spectrum,
 }
 
-export default function App() {
-  const [screen, navigate] = useHashRoute()
+function Deck() {
+  const { screen, navigate } = useDeckRoute()
   const Screen = SCREENS[screen]
 
   return (
@@ -38,5 +38,13 @@ export default function App() {
         <CrtFilter />
       </div>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <DeckRouteProvider>
+      <Deck />
+    </DeckRouteProvider>
   )
 }

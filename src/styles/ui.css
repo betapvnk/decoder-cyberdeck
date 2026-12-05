@@ -1,0 +1,348 @@
+/* Shared screen primitives. Do not style locked header/toolbar/CRT here. */
+
+.ui-label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--phosphor-dim);
+  text-shadow: none;
+}
+
+.ui-hint {
+  margin: 4px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--phosphor-dim);
+  line-height: 1.4;
+}
+
+.ui-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: var(--hairline);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--phosphor) 8%, black);
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+}
+
+.ui-btn.is-ghost {
+  background: transparent;
+}
+
+.ui-btn.is-danger {
+  border-color: color-mix(in srgb, var(--danger) 55%, black);
+  color: var(--danger);
+  text-shadow: 0 0 6px rgba(255, 59, 59, 0.45);
+  background: color-mix(in srgb, var(--danger) 10%, black);
+}
+
+.ui-btn:hover,
+.ui-btn:focus-visible {
+  background: color-mix(in srgb, var(--phosphor) 16%, black);
+  outline: none;
+}
+
+.ui-btn.is-danger:hover,
+.ui-btn.is-danger:focus-visible {
+  background: color-mix(in srgb, var(--danger) 18%, black);
+}
+
+.ui-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ui-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 6px;
+  letter-spacing: 0.14em;
+  color: var(--phosphor);
+}
+
+.ui-toggle-track {
+  width: 36px;
+  height: 20px;
+  border: var(--hairline);
+  position: relative;
+  background: color-mix(in srgb, var(--phosphor) 8%, black);
+  flex: none;
+}
+
+.ui-toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  background: var(--phosphor-dim);
+  transition: left 0.12s linear, background 0.12s linear;
+}
+
+.ui-toggle.is-on .ui-toggle-knob {
+  left: 18px;
+  background: var(--phosphor);
+  box-shadow: 0 0 8px rgba(var(--phosphor-rgb) / 0.55);
+}
+
+.ui-toggle-label {
+  font-size: 11px;
+}
+
+.ui-slider-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0 8px;
+}
+
+.ui-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ui-slider-value {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-shadow: var(--glow-text);
+}
+
+.ui-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  margin: 0;
+}
+
+.ui-slider:focus-visible {
+  outline: none;
+}
+
+.ui-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  background: color-mix(in srgb, var(--phosphor) 22%, black);
+}
+
+.ui-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  background: var(--phosphor);
+  box-shadow: 0 0 8px rgba(var(--phosphor-rgb) / 0.55);
+  border: 0;
+  border-radius: 0;
+}
+
+.ui-slider::-moz-range-track {
+  height: 4px;
+  background: color-mix(in srgb, var(--phosphor) 22%, black);
+  border: 0;
+}
+
+.ui-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  background: var(--phosphor);
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 8px rgba(var(--phosphor-rgb) / 0.55);
+}
+
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.ui-input,
+.ui-textarea {
+  width: 100%;
+  background: #000;
+  border: var(--hairline);
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+  padding: 10px 10px;
+  font-size: 16px;
+  line-height: 1.35;
+  border-radius: 0;
+  outline: none;
+  resize: vertical;
+}
+
+.ui-input:focus,
+.ui-textarea:focus {
+  box-shadow: var(--glow-box);
+}
+
+.ui-textarea {
+  min-height: 72px;
+}
+
+.ui-seg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.ui-seg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ui-seg-btn {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: var(--hairline);
+  letter-spacing: 0.1em;
+  font-size: 11px;
+  color: var(--phosphor-dim);
+  background: transparent;
+}
+
+.ui-seg-btn.is-on,
+.ui-seg-btn[aria-checked='true'] {
+  color: var(--phosphor);
+  background: color-mix(in srgb, var(--phosphor) 12%, black);
+  text-shadow: var(--glow-text);
+  box-shadow: var(--glow-box);
+}
+
+.ui-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ui-chip {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: var(--hairline);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--phosphor-dim);
+  background: transparent;
+}
+
+.ui-chip.is-on {
+  color: var(--phosphor);
+  background: color-mix(in srgb, var(--phosphor) 12%, black);
+  text-shadow: var(--glow-text);
+}
+
+.ui-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ui-panel-title {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-shadow: var(--glow-text);
+}
+
+.ui-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  border-bottom: var(--hairline);
+  padding-bottom: 8px;
+}
+
+.ui-back-btn {
+  min-height: 44px;
+  padding: 0 8px 0 0;
+  letter-spacing: 0.16em;
+  font-size: 11px;
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+  flex: none;
+}
+
+.ui-back-title {
+  margin-left: auto;
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  text-shadow: var(--glow-text);
+}
+
+.ui-spark {
+  display: block;
+  flex: none;
+  color: var(--phosphor);
+  overflow: visible;
+}
+
+.ui-spark.is-warn {
+  color: var(--warn);
+}
+
+.ui-spark.is-alert {
+  color: var(--danger);
+}
+
+.meter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.meter.is-warn .meter-tick.is-on,
+.meter.is-warn .meter-value {
+  background: var(--warn);
+  color: var(--warn);
+  box-shadow: 0 0 8px rgba(255, 225, 74, 0.45);
+}
+
+.meter.is-warn .meter-value {
+  background: none;
+  text-shadow: 0 0 6px rgba(255, 225, 74, 0.45);
+}
+
+.meter.is-alert .meter-tick.is-on {
+  background: var(--danger);
+  box-shadow: 0 0 8px rgba(255, 59, 59, 0.45);
+}
+
+.meter.is-alert .meter-value {
+  color: var(--danger);
+  text-shadow: 0 0 6px rgba(255, 59, 59, 0.45);
+  animation: blink 1.15s step-end infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-toggle-knob {
+    transition: none;
+  }
+
+  .meter.is-alert .meter-value {
+    animation: none;
+    opacity: 1;
+  }
+}

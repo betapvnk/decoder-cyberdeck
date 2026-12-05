@@ -1,85 +1,340 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import {
-  SAMPLE_TERMINAL_BOOT_LINES,
-  SAMPLE_TERMINAL_REPLIES,
-} from '../data/sample'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { SAMPLE_TERMINAL_BOOT_LINES, isToolId, type SampleToolId } from '../data/sample'
+import { useDeckRoute } from '../hooks/useDeckRoute'
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import { hashText } from '../lib/hashText'
+import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
+import { getTelemetry } from '../lib/telemetry'
+import { toBase64, fromBase64 } from '../lib/textCodec'
+import { SCREENS, isScreenId, type ScreenId } from '../nav'
+
+type Line = { id: number; kind: 'in' | 'out'; text: string }
+
+let lineSeq = 1
+let hasBooted = false
+
+const HELP_LINES = [
+  'DECODER SHELL  —  commands',
+  '  help                 this list',
+  '  status               node / uplink / core snapshot',
+  '  scan                 sweep the sample RF band',
+  '  decode <text>        base64 decode',
+  '  encode <text>        base64 encode',
+  '  hash <text>          SHA-256 digest',
+  '  oracle               one-line lattice peek',
+  '  ping                 uplink echo',
+  '  uptime               time since this session boot',
+  '  date                 local clock',
+  '  whoami               operator identity',
+  '  history              commands this session',
+  '  open <screen>        jump to a deck screen or tool',
+  '  clear                wipe the buffer',
+]
+
+const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId }> = {
+  terminal: { screen: 'terminal' },
+  term: { screen: 'terminal' },
+  tools: { screen: 'tools' },
+  oracle: { screen: 'oracle' },
+  orcl: { screen: 'oracle' },
+  logs: { screen: 'logs' },
+  sys: { screen: 'sys' },
+  scope: { screen: 'scope' },
+  spectrum: { screen: 'spectrum' },
+  spec: { screen: 'spectrum' },
+  signal: { screen: 'tools', tool: 'signal' },
+  key: { screen: 'tools', tool: 'key' },
+  pulse: { screen: 'tools', tool: 'pulse' },
+  ghost: { screen: 'tools', tool: 'ghost' },
+  residue: { screen: 'tools', tool: 'residue' },
+  blackbox: { screen: 'tools', tool: 'blackbox' },
+  cipher: { screen: 'tools', tool: 'cipher' },
+  hash: { screen: 'tools', tool: 'hash' },
+}
+
+function openTargets(): string {
+  return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + Object.keys(OPEN_ALIASES).filter(isToolId).join(', ')
+}
 
 export function Terminal() {
-  const [lines, setLines] = useState<string[]>([...SAMPLE_TERMINAL_BOOT_LINES])
+  const { navigate } = useDeckRoute()
+  const reduced = usePrefersReducedMotion()
+  const [lines, setLines] = useState<Line[]>([])
+  const [partial, setPartial] = useState<string | null>(null)
   const [input, setInput] = useState('')
-  const scroller = useRef<HTMLDivElement>(null)
-  const field = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const historyRef = useRef<string[]>([])
+  const histIdx = useRef(-1)
+  const draftRef = useRef('')
+  const queueRef = useRef<string[]>([])
+  const typingRef = useRef(false)
+  const reducedRef = useRef(reduced)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  reducedRef.current = reduced
 
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
-  }, [lines])
-
-  function submit(event?: FormEvent) {
-    event?.preventDefault()
-    const cmd = input.trim()
-    if (cmd.toLowerCase() === 'clear') {
-      setLines([])
-      setInput('')
+  const flushQueue = () => {
+    if (typingRef.current) return
+    if (queueRef.current.length === 0) {
+      setBusy(false)
       return
     }
-    const next = [...lines, `> ${cmd || ''}`]
-    if (cmd) next.push(respond(cmd), '')
-    setLines(next)
-    setInput('')
+    if (reducedRef.current) {
+      const dump = queueRef.current.splice(0)
+      setLines((prev) => [...prev, ...dump.map((text) => ({ id: lineSeq++, kind: 'out' as const, text }))])
+      setPartial(null)
+      setBusy(false)
+      return
+    }
+    const next = queueRef.current.shift() ?? ''
+    typingRef.current = true
+    setBusy(true)
+    setPartial('')
+    let i = 0
+    const tick = () => {
+      i += 1
+      if (i >= next.length) {
+        setLines((prev) => [...prev, { id: lineSeq++, kind: 'out', text: next }])
+        setPartial(null)
+        typingRef.current = false
+        flushQueue()
+        return
+      }
+      setPartial(next.slice(0, i))
+      window.setTimeout(tick, next.length > 80 ? 8 : 16)
+    }
+    if (next.length === 0) {
+      setLines((prev) => [...prev, { id: lineSeq++, kind: 'out', text: '' }])
+      setPartial(null)
+      typingRef.current = false
+      flushQueue()
+      return
+    }
+    window.setTimeout(tick, 16)
   }
 
-  function onKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'c' && event.ctrlKey) {
-      event.preventDefault()
-      setLines((prev) => [...prev, `> ${input}^C`, ''])
-      setInput('')
+  const enqueue = (text: string | string[]) => {
+    const chunks = (Array.isArray(text) ? text : text.split('\n')).map((s) => s.replace(/\s+$/g, ''))
+    queueRef.current.push(...chunks)
+    setBusy(true)
+    flushQueue()
+  }
+
+  useEffect(() => {
+    if (hasBooted) return
+    hasBooted = true
+    enqueue([...SAMPLE_TERMINAL_BOOT_LINES])
+    // enqueue is stable enough for first mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [lines, partial])
+
+  const run = async (raw: string) => {
+    const trimmed = raw.replace(/\s+/g, ' ').trim()
+    if (!trimmed) return
+    historyRef.current = [...historyRef.current, trimmed]
+    histIdx.current = -1
+    draftRef.current = ''
+    setLines((prev) => [...prev, { id: lineSeq++, kind: 'in', text: trimmed }])
+    setInput('')
+
+    const sp = trimmed.indexOf(' ')
+    const cmd = (sp < 0 ? trimmed : trimmed.slice(0, sp)).toLowerCase()
+    const args = sp < 0 ? '' : trimmed.slice(sp + 1).trim()
+
+    switch (cmd) {
+      case 'help':
+        enqueue(HELP_LINES)
+        return
+      case 'clear':
+        queueRef.current = []
+        typingRef.current = false
+        setPartial(null)
+        setLines([])
+        setBusy(false)
+        return
+      case 'status': {
+        const t = getTelemetry()
+        enqueue([
+          `NODE 07   UPLINK OK   CORE ${t.tempC.toFixed(1)}C`,
+          `volt ${t.volt.toFixed(2)}V   mem ${t.memPct.toFixed(0)}%   link ${t.linkPct.toFixed(0)}%`,
+          `cpu ${t.cpuPct.toFixed(0)}%   fan ${Math.round(t.fanRpm)} rpm   snr ${t.snrDb.toFixed(1)} dB`,
+          `uptime ${formatUptime(t.uptimeMs)}`,
+        ])
+        return
+      }
+      case 'whoami':
+        enqueue('operator@decoder  uid=07  shell=phosphor')
+        return
+      case 'date':
+        enqueue(formatStamp())
+        return
+      case 'uptime':
+        enqueue(`up ${formatUptime(getUptimeMs())}`)
+        return
+      case 'history':
+        enqueue(
+          historyRef.current.length
+            ? historyRef.current.map((c, i) => `${String(i + 1).padStart(3, ' ')}  ${c}`)
+            : '(empty)',
+        )
+        return
+      case 'ping':
+        enqueue([
+          'PING uplink.node07',
+          '64 bytes from uplink: time=18 ms',
+          '64 bytes from uplink: time=21 ms',
+          '64 bytes from uplink: time=17 ms',
+          '3 packets, 0 lost, rtt min/avg/max 17/18/21 ms',
+        ])
+        return
+      case 'scan':
+        enqueue([
+          'scanning band 80–980 ...',
+          '  118.0   idle',
+          '  220.4   hiss',
+          '  440.0   lock candidate',
+          '  612.1   idle',
+          '  804.6   noise',
+          'scan complete. 1 candidate near 440.0',
+        ])
+        return
+      case 'encode':
+        if (!args) {
+          enqueue('usage: encode <text>')
+          return
+        }
+        enqueue(toBase64(args))
+        return
+      case 'decode':
+        if (!args) {
+          enqueue('usage: decode <text>')
+          return
+        }
+        try {
+          enqueue(fromBase64(args))
+        } catch {
+          enqueue('decode failed: not valid base64')
+        }
+        return
+      case 'hash':
+        if (!args) {
+          enqueue('usage: hash <text>')
+          return
+        }
+        enqueue(await hashText(args, 'SHA-256'))
+        return
+      case 'oracle': {
+        const ids = ['SOL', 'TRIAD', 'HEX', 'GATE', 'VOID', 'SPIRE', 'COIL', 'NODE', 'PRISM', 'RIFT']
+        const pick = () => ids[Math.floor(Math.random() * ids.length)]
+        enqueue(`lattice peek  PAST:${pick()}  PRESENT:${pick()}  FUTURE:${pick()}  — open ORACLE for a full consult`)
+        return
+      }
+      case 'open': {
+        if (!args) {
+          enqueue(`usage: open <screen>    ${openTargets()}`)
+          return
+        }
+        const key = args.toLowerCase().replace(/^#\/?/, '')
+        const target = OPEN_ALIASES[key] ?? (isScreenId(key) ? { screen: key } : null)
+        if (!target) {
+          enqueue(`unknown target '${args}'. ${openTargets()}`)
+          return
+        }
+        enqueue(`opening ${target.tool ? `tools/${target.tool}` : target.screen} ...`)
+        window.setTimeout(() => navigate(target.screen, target.tool ?? null), reduced ? 0 : 280)
+        return
+      }
+      default:
+        enqueue(`${cmd}: command not found. type help`)
+    }
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      const hist = historyRef.current
+      if (!hist.length) return
+      if (histIdx.current < 0) draftRef.current = input
+      const next = histIdx.current < 0 ? hist.length - 1 : Math.max(0, histIdx.current - 1)
+      histIdx.current = next
+      setInput(hist[next] ?? '')
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      const hist = historyRef.current
+      if (histIdx.current < 0) return
+      const next = histIdx.current + 1
+      if (next >= hist.length) {
+        histIdx.current = -1
+        setInput(draftRef.current)
+      } else {
+        histIdx.current = next
+        setInput(hist[next] ?? '')
+      }
     }
   }
 
   return (
-    <section
-      className="screen screen-terminal"
-      onClick={() => field.current?.focus()}
-    >
-      <h1 className="screen-title">
-        TERMINAL <span className="tag">TTY-01</span>
-      </h1>
-      <div className="term-scroll" ref={scroller}>
-        {lines.map((line, i) => (
-          <pre key={i} className="term-line">
-            {line || ' '}
-          </pre>
-        ))}
-        <form className="term-prompt" onSubmit={submit}>
-          <span className="term-gt" aria-hidden="true">
-            &gt;
-          </span>
-          <input
-            ref={field}
-            className="term-input"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKey}
-            aria-label="Command line"
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-          />
-          {input.length === 0 && (
+    <section className="screen screen-terminal">
+      <header className="screen-title">
+        TERMINAL <span className="tag">SHELL</span>
+      </header>
+      <div
+        className="term-scroll"
+        ref={scrollRef}
+        onClick={() => inputRef.current?.focus()}
+      >
+        {lines.map((line) =>
+          line.kind === 'in' ? (
+            <p key={line.id} className="term-line">
+              <span className="term-prompt">
+                <span className="term-gt">›</span>
+                {line.text}
+              </span>
+            </p>
+          ) : (
+            <p key={line.id} className="term-line">
+              {line.text || '\u00a0'}
+            </p>
+          ),
+        )}
+        {partial !== null ? (
+          <p className="term-line">
+            {partial}
             <span className="term-cursor blink" aria-hidden="true" />
-          )}
-        </form>
+          </p>
+        ) : null}
       </div>
-      <p className="todo-note">
-        TODO: wire command parser, history, and live uplink I/O. Boot lines
-        and replies come from sample data. Try help, status, whoami, clear.
-      </p>
+      <form
+        className="term-prompt term-input-row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (busy && !reduced) {
+            // let typewriter finish; still accept input
+          }
+          void run(input)
+        }}
+      >
+        <span className="term-gt">›</span>
+        <input
+          ref={inputRef}
+          className="term-input"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={onKeyDown}
+          spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          enterKeyHint="send"
+          aria-label="Terminal command"
+          inputMode="text"
+        />
+      </form>
     </section>
   )
-}
-
-function respond(cmd: string): string {
-  const key = cmd.toLowerCase()
-  return SAMPLE_TERMINAL_REPLIES[key] ?? `COMMAND NOT BOUND: ${cmd}`
 }

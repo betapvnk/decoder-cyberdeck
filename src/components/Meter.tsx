@@ -1,33 +1,24 @@
-type MeterProps = {
+import type { MeterTone } from '../lib/telemetry'
+
+type Props = {
   label: string
-  valueLabel: string
+  value: string
   ratio: number
   ticks?: number
+  tone?: MeterTone
 }
 
-export function Meter({ label, valueLabel, ratio, ticks = 10 }: MeterProps) {
-  const clamped = Math.max(0, Math.min(1, ratio))
-  const filled = Math.round(clamped * ticks)
-
+export function Meter({ label, value, ratio, ticks = 20, tone = 'ok' }: Props) {
+  const filled = Math.round(Math.min(1, Math.max(0, ratio)) * ticks)
   return (
-    <div className="meter">
-      <div className="row meter-head">
+    <div className={`meter is-${tone}`}>
+      <div className="meter-head">
         <span className="meter-label">{label}</span>
-        <span className="meter-value">{valueLabel}</span>
+        <span className="meter-value">{value}</span>
       </div>
-      <div
-        className="meter-track"
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(clamped * 100)}
-      >
+      <div className="meter-track" aria-hidden="true">
         {Array.from({ length: ticks }, (_, i) => (
-          <span
-            key={i}
-            className={i < filled ? 'meter-tick is-on' : 'meter-tick'}
-          />
+          <span key={i} className={i < filled ? 'meter-tick is-on' : 'meter-tick'} />
         ))}
       </div>
     </div>

@@ -1,69 +1,60 @@
-import { useState } from 'react'
+import type { ComponentType } from 'react'
+import { BackBar } from '../components/ui/BackBar'
 import { SAMPLE_TOOLS, type SampleToolId } from '../data/sample'
+import { useDeckRoute } from '../hooks/useDeckRoute'
+import { BlackboxTool } from './tools/BlackboxTool'
+import { CipherTool } from './tools/CipherTool'
+import { GhostTool } from './tools/GhostTool'
+import { HashTool } from './tools/HashTool'
+import { KeyTool } from './tools/KeyTool'
+import { PulseTool } from './tools/PulseTool'
+import { ResidueTool } from './tools/ResidueTool'
+import { SignalTool } from './tools/SignalTool'
+
+const PANELS: Record<SampleToolId, ComponentType> = {
+  signal: SignalTool,
+  key: KeyTool,
+  pulse: PulseTool,
+  ghost: GhostTool,
+  residue: ResidueTool,
+  blackbox: BlackboxTool,
+  cipher: CipherTool,
+  hash: HashTool,
+}
 
 export function Tools() {
-  const [active, setActive] = useState<SampleToolId>('signal')
-  const tool = SAMPLE_TOOLS.find((t) => t.id === active) ?? SAMPLE_TOOLS[0]
+  const { tool, navigate } = useDeckRoute()
+  const active = SAMPLE_TOOLS.find((t) => t.id === tool)
+  const Panel = tool ? PANELS[tool] : null
+
+  if (Panel && active) {
+    return (
+      <section className="screen screen-tools">
+        <BackBar label={active.name} onBack={() => navigate('tools')} />
+        <Panel />
+      </section>
+    )
+  }
 
   return (
-    <section className="screen">
-      <h1 className="screen-title">
-        TOOLS <span className="tag">BAY / 8</span>
-      </h1>
-      <div className="tool-grid" role="tablist" aria-label="Decoder tools">
-        {SAMPLE_TOOLS.map((item) => (
+    <section className="screen screen-tools">
+      <header className="screen-title">
+        TOOLS <span className="tag">8 MODULES</span>
+      </header>
+      <div className="tool-grid">
+        {SAMPLE_TOOLS.map((item, i) => (
           <button
             key={item.id}
             type="button"
-            role="tab"
-            aria-selected={item.id === active}
-            className={item.id === active ? 'tool-tile is-active' : 'tool-tile'}
-            onClick={() => setActive(item.id)}
+            className="tool-tile"
+            onClick={() => navigate('tools', item.id)}
           >
-            <ToolGlyph id={item.id} />
+            <span className="tool-glyph">{String(i + 1).padStart(2, '0')}</span>
             <span className="tool-name">{item.name}</span>
+            <span className="tool-blurb">{item.blurb}</span>
           </button>
         ))}
       </div>
-      <div className="panel tool-panel" role="tabpanel">
-        <h2>{tool.name}</h2>
-        <p>{tool.blurb}</p>
-        <p className="todo-note" style={{ marginTop: 10 }}>
-          TODO: implement the {tool.name} workspace. Panel copy is sample
-          data — no live capture, crypto, or network calls yet.
-        </p>
-      </div>
     </section>
-  )
-}
-
-function ToolGlyph({ id }: { id: SampleToolId }) {
-  return (
-    <svg
-      className="tool-glyph"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="square"
-      aria-hidden="true"
-    >
-      {id === 'signal' && <path d="M4 14c2-6 4-6 6 0s4 6 6 0 4-6 6 0" />}
-      {id === 'key' && (
-        <path d="M13 12.5a4 4 0 1 0-2.5 1.5H19v2h-2v-2h-2v-2h-1.5" />
-      )}
-      {id === 'pulse' && <path d="M3 12h4l2-6 3 12 2-6h7" />}
-      {id === 'ghost' && (
-        <path d="M8 10a4 4 0 0 1 8 0v8l-2-1.5-2 1.5-2-1.5-2 1.5V10z" />
-      )}
-      {id === 'residue' && (
-        <path d="M7 7h10v10H7zM7 7l10 10M17 7L7 17" />
-      )}
-      {id === 'blackbox' && <path d="M5 7h14v12H5zM8 11h8M8 15h5" />}
-      {id === 'cipher' && (
-        <path d="M7 8l5-3 5 3v5c0 3-2.5 5.5-5 6.5C9.5 18.5 7 16 7 13V8z" />
-      )}
-      {id === 'hash' && <path d="M8 5v14M16 5v14M5 9h14M5 15h14" />}
-    </svg>
   )
 }

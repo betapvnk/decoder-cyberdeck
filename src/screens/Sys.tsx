@@ -1,86 +1,150 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Meter } from '../components/Meter'
+import { Sparkline } from '../components/ui/Sparkline'
 import { SAMPLE_SYS } from '../data/sample'
-import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import { formatUptime } from '../lib/session'
+import { getTelemetry, toneFor, type MeterTone, type Telemetry } from '../lib/telemetry'
 
-export function Sys() {
-  const reduced = usePrefersReducedMotion()
-  const origin = useRef(Date.now() - SAMPLE_SYS.bootOffsetMs)
-  const [now, setNow] = useState(Date.now())
-  const [temp, setTemp] = useState<number>(SAMPLE_SYS.tempBaseC)
-  const [volt, setVolt] = useState<number>(SAMPLE_SYS.voltBase)
+type History = Record<keyof Omit<Telemetry, 'uptimeMs'>, number[]>
 
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setNow(Date.now())
-      if (!reduced) {
-        setTemp(SAMPLE_SYS.tempBaseC + Math.sin(Date.now() / 4000) * 0.4)
-        setVolt(SAMPLE_SYS.voltBase + Math.sin(Date.now() / 5500) * 0.03)
-      }
-    }, 1000)
-    return () => window.clearInterval(id)
-  }, [reduced])
+const KEYS = ['tempC', 'volt', 'memPct', 'linkPct', 'cpuPct', 'fanRpm', 'snrDb'] as const
 
-  const uptime = formatUptime(now - origin.current)
-  const linkOn = Math.round(SAMPLE_SYS.link * SAMPLE_SYS.linkBars)
-
-  return (
-    <section className="screen">
-      <h1 className="screen-title">
-        SYS <span className="tag">NODE 07</span>
-      </h1>
-      <div className="sys-stack">
-        <Meter
-          label="CORE TEMP"
-          valueLabel={`${temp.toFixed(1)}°C`}
-          ratio={temp / SAMPLE_SYS.tempMaxC}
-        />
-        <Meter
-          label="VOLTAGE"
-          valueLabel={`${volt.toFixed(2)} V`}
-          ratio={volt / SAMPLE_SYS.voltMax}
-        />
-        <div className="sys-uptime" aria-live="polite">
-          <span className="label">UPTIME</span>
-          <span className="value">{uptime}</span>
-        </div>
-        <Meter
-          label="MEMORY"
-          valueLabel={`${SAMPLE_SYS.memUsedMb} / ${SAMPLE_SYS.memTotalMb} MB`}
-          ratio={SAMPLE_SYS.memUsedMb / SAMPLE_SYS.memTotalMb}
-        />
-        <div className="meter">
-          <div className="row meter-head">
-            <span className="meter-label">LINK STRENGTH</span>
-            <span className="meter-value">{Math.round(SAMPLE_SYS.link * 100)}%</span>
-          </div>
-          <div
-            className="link-bars"
-            role="img"
-            aria-label={`Link strength ${Math.round(SAMPLE_SYS.link * 100)} percent`}
-          >
-            {Array.from({ length: SAMPLE_SYS.linkBars }, (_, i) => (
-              <span
-                key={i}
-                className={i < linkOn ? 'link-bar is-on' : 'link-bar'}
-                style={{ height: `${40 + (i + 1) * 12}%` }}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-      <p className="todo-note">
-        TODO: bind meters to real telemetry (core temp, rail voltage, memory,
-        radio RSSI). Readings and the ticking uptime offset are sample data.
-      </p>
-    </section>
-  )
+function emptyHist(): History {
+  const h = {} as History
+  for (const k of KEYS) h[k] = []
+  return h
 }
 
-function formatUptime(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000))
-  const h = Math.floor(total / 3600)
-  const m = Math.floor((total % 3600) / 60)
-  const s = total % 60
-  return [h, m, s].map((n) => String(n).padStart(2, '0')).join(':')
+function seedHist(): History {
+  const h = emptyHist()
+  const now = Date.now()
+  for (let i = SAMPLE_SYS.sparkPoints; i >= 0; i -= 1) {
+    const snap = getTelemetry(now - i * 500)
+    for (const k of KEYS) h[k].push(snap[k])
+  }
+  return h
+}
+
+function push(hist: History, snap: Telemetry, cap: number): History {
+  const next = { ...hist }
+  for (const k of KEYS) {
+    next[k] = [...hist[k], snap[k]].slice(-cap)
+  }
+  return next
+}
+
+export function Sys() {
+  const [snap, setSnap] = useState<Telemetry>(() => getTelemetry())
+  const [hist, setHist] = useState<History>(seedHist)
+
+  useEffect(() => {
+    const tick = () => {
+      const next = getTelemetry()
+      setSnap(next)
+      setHist((prev) => push(prev, next, SAMPLE_SYS.sparkPoints))
+    }
+    tick()
+    const id = window.setInterval(tick, 500)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const rows: {
+    key: (typeof KEYS)[number]
+    label: string
+    value: string
+    ratio: number
+    tone: MeterTone
+    min: number
+    max: number
+  }[] = [
+    {
+      key: 'tempC',
+      label: 'CORE TEMP',
+      value: `${snap.tempC.toFixed(1)} C`,
+      ratio: snap.tempC / 100,
+      tone: toneFor(snap.tempC, SAMPLE_SYS.tempWarn, SAMPLE_SYS.tempAlert),
+      min: 30,
+      max: 90,
+    },
+    {
+      key: 'volt',
+      label: 'VOLTAGE',
+      value: `${snap.volt.toFixed(2)} V`,
+      ratio: (snap.volt - 4.5) / 0.8,
+      tone: toneFor(snap.volt, SAMPLE_SYS.voltWarnLow, SAMPLE_SYS.voltAlertLow, true),
+      min: 4.7,
+      max: 5.3,
+    },
+    {
+      key: 'memPct',
+      label: 'MEMORY',
+      value: `${snap.memPct.toFixed(0)}%`,
+      ratio: snap.memPct / 100,
+      tone: toneFor(snap.memPct, SAMPLE_SYS.memWarn, SAMPLE_SYS.memAlert),
+      min: 0,
+      max: 100,
+    },
+    {
+      key: 'linkPct',
+      label: 'LINK',
+      value: `${snap.linkPct.toFixed(0)}%`,
+      ratio: snap.linkPct / 100,
+      tone: toneFor(snap.linkPct, SAMPLE_SYS.linkWarn, SAMPLE_SYS.linkAlert, true),
+      min: 0,
+      max: 100,
+    },
+    {
+      key: 'cpuPct',
+      label: 'CPU LOAD',
+      value: `${snap.cpuPct.toFixed(0)}%`,
+      ratio: snap.cpuPct / 100,
+      tone: toneFor(snap.cpuPct, SAMPLE_SYS.cpuWarn, SAMPLE_SYS.cpuAlert),
+      min: 0,
+      max: 100,
+    },
+    {
+      key: 'fanRpm',
+      label: 'FAN',
+      value: `${Math.round(snap.fanRpm)} RPM`,
+      ratio: snap.fanRpm / 4200,
+      tone: toneFor(snap.fanRpm, SAMPLE_SYS.fanWarn, SAMPLE_SYS.fanAlert),
+      min: 800,
+      max: 4200,
+    },
+    {
+      key: 'snrDb',
+      label: 'SNR',
+      value: `${snap.snrDb.toFixed(1)} dB`,
+      ratio: snap.snrDb / 40,
+      tone: toneFor(snap.snrDb, SAMPLE_SYS.snrWarn, SAMPLE_SYS.snrAlert, true),
+      min: 4,
+      max: 40,
+    },
+  ]
+
+  return (
+    <section className="screen screen-sys">
+      <header className="screen-title">
+        SYS <span className="tag">NODE 07</span>
+      </header>
+      <div className="sys-uptime">
+        <span className="label">UPTIME</span>
+        <span className="value">{formatUptime(snap.uptimeMs)}</span>
+      </div>
+      <div className="sys-stack">
+        {rows.map((row) => (
+          <div key={row.key} className={`sys-row is-${row.tone}`}>
+            <Meter label={row.label} value={row.value} ratio={row.ratio} tone={row.tone} />
+            <Sparkline
+              values={hist[row.key]}
+              min={row.min}
+              max={row.max}
+              tone={row.tone}
+              label={`${row.label} history`}
+            />
+          </div>
+        ))}
+      </div>
+    </section>
+  )
 }

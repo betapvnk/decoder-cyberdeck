@@ -1,30 +1,47 @@
 # DECODER CYBERDECK v2.7.1
 
-Vertical CRT-style green phosphor cyberdeck interface. This repository holds the initial layout and navigation scaffold so individual screens can be iterated on next.
-
-The visual language is a portrait, phone-like deck (~430px wide, centered on larger viewports) with a pure black field, lime phosphor typography, and a subtle CRT filter (fine scanlines, grain, and occasional glitches).
+Vertical CRT-style green phosphor cyberdeck interface. A portrait, phone-like deck (~430px wide, centered on larger viewports) with a pure black field, lime phosphor typography, and a subtle CRT filter (fine scanlines, grain, and occasional glitches).
 
 ## Screens
 
-- **Terminal** — command prompt with blinking cursor and sample output.
-- **Tools** — eight utilities, each opening a stub panel:
-  - Signal
-  - Key
-  - Pulse
-  - Ghost
-  - Residue
-  - Blackbox
-  - Cipher
-  - Hash
-- **Oracle** — Past / Present / Future consultation with three symbol slots.
-- **Logs** — scrolling event log with timestamps.
-- **SYS** — system stats: core temp, voltage, uptime, memory, link strength.
-- **Scope** — oscilloscope-style waveform.
-- **Spectrum** — bar spectrum analyzer.
+- **Terminal** — working command line with typewriter output, command history (up/down), a blinking block cursor, and a boot banner on first load. Mobile-friendly input (16px type, `enterKeyHint=send`).
+- **Tools** — eight utilities in a grid. Tapping one opens its panel at `#/tools/<id>` with a back control.
+  - **Signal** — frequency tuner, strength meter, sweep, and lock-on near 440 MHz (simulated).
+  - **Key** — key generator from `crypto.getRandomValues` (hex, Base32, passphrase) with copy.
+  - **Pulse** — animated heartbeat trace, BPM readout, tap-to-sync.
+  - **Ghost** — EMF / anomaly detector with a sensitivity slider and spike event list (simulated).
+  - **Residue** — residual-energy heatmap with a row-by-row scan and peak readout (simulated).
+  - **Blackbox** — event recorder: record/stop, timestamped playback, clear (session-only).
+  - **Cipher** — real encode/decode for Caesar (shift), ROT13, Vigenère (key), Atbash, Base64, binary, and hex.
+  - **Hash** — live SHA-1 / SHA-256 / SHA-384 / SHA-512 of typed text via Web Crypto, with copy.
+- **Oracle** — Past / Present / Future consultation. Optional question, a consult action with a scramble animation, sixteen custom geometric glyphs (name + meaning), a written reading, and session history.
+- **Logs** — live sample stream (new entries every few seconds), filter chips by channel and level, pause/resume, clear, autoscroll, and an entry count.
+- **SYS** — live fluctuating sample stats: core temp, voltage, uptime, memory, link, CPU load, fan, and SNR, each with a meter, sparkline, and warn/alert thresholds.
+- **Scope** — canvas oscilloscope with a graticule, waveform selector (sine, square, saw, triangle, noise), frequency / amplitude / timebase, run/stop, and measurements. Optional **MIC** input via `getUserMedia` + Web Audio (falls back to the sample source if denied).
+- **Spectrum** — animated bar analyzer with peak-hold markers, frequency axis labels, band count and decay controls, sample source by default, and the same optional **MIC** toggle.
+
+### Terminal commands
+
+| Command | Action |
+| --- | --- |
+| `help` | List commands |
+| `status` | Node / uplink / core snapshot from the shared sample telemetry |
+| `scan` | Sweep the sample RF band |
+| `encode <text>` | Base64 encode |
+| `decode <text>` | Base64 decode |
+| `hash <text>` | SHA-256 digest |
+| `oracle` | One-line lattice peek |
+| `ping` | Uplink echo (sample RTTs) |
+| `uptime` | Time since this session boot |
+| `date` | Local clock |
+| `whoami` | Operator identity |
+| `history` | Commands entered this session |
+| `open <screen>` | Jump to a screen or tool (`open sys`, `open cipher`, …) |
+| `clear` | Wipe the buffer |
 
 ## Design notes
 
-Palette, typography, and CRT treatment live in `src/styles/theme.css` as CSS variables so later passes can retune the look in one place.
+Palette, typography, and CRT treatment live in `src/styles/theme.css` as CSS variables so later passes can retune the look in one place. Shared controls (buttons, toggles, sliders, fields, chips, sparklines) live in `src/components/ui/` and `src/styles/ui.css`.
 
 - **Palette:** pure black background (`#000000`) and lime phosphor (`#39ff14`) with dim/faint variants and a soft glow via `text-shadow` / `box-shadow`.
 - **Typography:** monospace (`Share Tech Mono`, system mono fallbacks).
@@ -42,9 +59,9 @@ Palette, typography, and CRT treatment live in `src/styles/theme.css` as CSS var
   | `--crt-vignette-strength` | `0.5` | Edge darkening |
   | `--crt-glitch-ghost` | `0.16` | Chromatic / phosphor ghost on a glitch slice |
 
-  Timing defaults in `CRT_MOTION`: grain re-offset every 70ms; a glitch every 4–8.5s, held for 90ms. Append `?glitch=1` to the URL (for example `/?glitch=1#/sys`) to hold a visible glitch frame for inspection. `prefers-reduced-motion` keeps static scanlines and static grain, and turns off glitches, the hum bar, and grain animation.
+  Timing defaults in `CRT_MOTION`: grain re-offset every 70ms; a glitch every 4–8.5s, held for 90ms. Append `?glitch=1` to the URL (for example `/?glitch=1#/sys`) to hold a visible glitch frame for inspection. `prefers-reduced-motion` keeps static scanlines and static grain, and turns off glitches, the hum bar, grain animation, typewriter delay, and the Oracle scramble.
 - **Header and toolbar are locked** and are rendered once in the shared app shell (`src/App.tsx`), with fixed heights, so they stay identical on every screen. Header: stylized geometric **D** logo, `DECODER CYBERDECK v2.7.1`, and node / uplink status. Bottom toolbar: icon buttons for all seven screens. Only the active-tab highlight changes as you move between menus.
-- **Screen interiors use sample data** for now (readings, logs, terminal output, oracle draws, tool blurbs, and synthetic scope/spectrum traces). That content lives in `src/data/sample.ts` and is meant to be replaced with live data as each screen is wired up.
+- **Screen interiors use sample data** for readings, log templates, oracle glyphs/meanings, tool blurbs, passphrase words, and synthetic analyzer traces. That content is centralized in `src/data/sample.ts` (clearly marked SAMPLE) and is meant to be replaced with live data later. Real work already in the deck: text codecs, Web Crypto hashes, `getRandomValues` keys, and optional microphone input.
 
 ## Run
 
@@ -66,33 +83,47 @@ npm run preview  # serve the production build
 src/
   App.tsx                 # shared shell (locked header + toolbar) and hash routing
   main.tsx
-  index.css               # reset; imports theme
+  index.css               # reset; imports theme + ui + screens
   nav.ts                  # screen ids and labels
+  crt.ts                  # CRT motion timing and grain/glitch helpers
   data/
     sample.ts             # sample / placeholder screen data
+  lib/
+    session.ts            # shared boot clock / uptime
+    telemetry.ts          # sample SYS generator
+    textCodec.ts          # Caesar, ROT13, Vigenère, Atbash, Base64, binary, hex
+    hashText.ts           # Web Crypto digests
+    keys.ts               # getRandomValues key material
+    clipboard.ts
   hooks/
-    useHashRoute.ts
+    useDeckRoute.ts       # hash route, including #/tools/<id>
     usePrefersReducedMotion.ts
+    useMicAnalyser.ts     # optional getUserMedia analyser
   components/
     DLogo.tsx             # locked header logo
     Header.tsx            # locked shared header
     Toolbar.tsx           # locked shared toolbar
     Meter.tsx
-    CrtFilter.tsx          # subtle scanlines, grain, hum bar, glitches
+    CrtFilter.tsx         # subtle scanlines, grain, hum bar, glitches
+    OracleGlyph.tsx       # sixteen custom geometric symbols
+    ui/                   # buttons, toggles, sliders, fields, chips, sparklines
   screens/
     Terminal.tsx
     Tools.tsx
+    tools/                # Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash
     Oracle.tsx
     Logs.tsx
     Sys.tsx
     Scope.tsx
     Spectrum.tsx
   styles/
-    theme.css             # design tokens, CRT tunables, layout
+    theme.css             # design tokens, CRT tunables, locked chrome
+    ui.css                # shared primitives
+    screens.css           # screen interiors
 ```
 
-Navigation uses a tiny hash router (`#/terminal`, `#/sys`, …) so tabs are shareable and survive a refresh.
+Navigation uses a tiny hash router (`#/terminal`, `#/sys`, `#/tools/cipher`, …) so tabs are shareable and survive a refresh.
 
 ## Status
 
-Layout and navigation first. Header and toolbar are locked. Screen bodies still use sample data and TODO notes for the next iteration.
+All seven screens are built out with working controls. Header, toolbar, and CRT filter remain locked. Screen bodies still use sample / placeholder data where live telemetry is not available.
