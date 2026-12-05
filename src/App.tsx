@@ -1,5 +1,6 @@
 /* Shared app shell: locked header and toolbar are rendered once here. */
 import type { ComponentType } from 'react'
+import { CrtFilter } from './components/CrtFilter'
 import { Header } from './components/Header'
 import { Toolbar } from './components/Toolbar'
 import { useHashRoute } from './hooks/useHashRoute'
@@ -34,8 +35,7 @@ export default function App() {
           <Screen />
         </main>
         <Toolbar active={screen} onNavigate={navigate} />
-        <div className="crt-overlay" aria-hidden="true" />
-        <div className="crt-raster" aria-hidden="true" />
+        <CrtFilter />
       </div>
     </div>
   )

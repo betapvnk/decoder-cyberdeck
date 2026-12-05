@@ -30,6 +30,17 @@
   --hairline: 1px solid color-mix(in srgb, var(--phosphor) 42%, black);
 
   --radius-glass: 22px;
+
+  /* CRT filter tunables — keep these low for a subtle, authentic look */
+  --crt-scanline-pitch: 2px;
+  --crt-scanline-opacity: 0.16;
+  --crt-scanline-highlight: 0.03;
+  --crt-grain-opacity: 0.06;
+  --crt-grain-size: 128px;
+  --crt-hum-opacity: 0.11;
+  --crt-hum-duration: 18s;
+  --crt-vignette-strength: 0.5;
+  --crt-glitch-ghost: 0.16;
 }
 
 .stage {
@@ -59,7 +70,6 @@
     var(--glow-box);
   overflow: hidden;
   isolation: isolate;
-  animation: phosphor-flicker 6s steps(2, end) infinite;
 }
 
 .deck-body {
@@ -81,8 +91,8 @@
   background: var(--phosphor-dim);
 }
 
-/* Heavy scanlines, vignette, and a slow raster sweep */
-.crt-overlay {
+/* Subtle CRT filter: fine scanlines, grain, hum bar, rare glitches */
+.crt {
   pointer-events: none;
   position: absolute;
   inset: 0;
@@ -91,82 +101,98 @@
   overflow: hidden;
 }
 
-.crt-overlay::before {
-  content: '';
+.crt-scanlines,
+.crt-vignette,
+.crt-hum,
+.crt-grain,
+.crt-glitch,
+.crt-glitch-slice {
+  pointer-events: none;
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0) 0px,
-    rgba(0, 0, 0, 0) 1px,
-    rgba(0, 0, 0, 0.42) 2px,
-    rgba(0, 0, 0, 0.58) 3px
-  );
-  opacity: 0.85;
-  mix-blend-mode: multiply;
 }
 
-.crt-overlay::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+.crt-scanlines {
   background:
-    radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.7) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(var(--phosphor-rgb) / var(--crt-scanline-highlight)) 0px,
+      transparent calc(var(--crt-scanline-pitch) * 0.35),
+      rgba(0, 0, 0, var(--crt-scanline-opacity)) calc(var(--crt-scanline-pitch) * 0.7),
+      rgba(0, 0, 0, calc(var(--crt-scanline-opacity) * 1.15)) calc(var(--crt-scanline-pitch) * 0.85),
+      rgba(var(--phosphor-rgb) / var(--crt-scanline-highlight)) var(--crt-scanline-pitch)
+    );
+}
+
+.crt-vignette {
+  background:
+    radial-gradient(
+      ellipse at center,
+      transparent 48%,
+      rgba(0, 0, 0, var(--crt-vignette-strength)) 100%
+    ),
     linear-gradient(
       to bottom,
-      rgba(var(--phosphor-rgb) / 0.06),
-      transparent 10%,
-      transparent 90%,
-      rgba(var(--phosphor-rgb) / 0.06)
+      rgba(var(--phosphor-rgb) / 0.035),
+      transparent 12%,
+      transparent 88%,
+      rgba(var(--phosphor-rgb) / 0.035)
     );
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.4);
 }
 
-.crt-raster {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9;
+.crt-hum {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(var(--phosphor-rgb) / 0.06) 48%,
-    rgba(255, 255, 255, 0.05) 50%,
-    rgba(var(--phosphor-rgb) / 0.06) 52%,
+    rgba(var(--phosphor-rgb) / 0.035) 46%,
+    rgba(255, 255, 255, 0.03) 50%,
+    rgba(var(--phosphor-rgb) / 0.035) 54%,
     transparent 100%
   );
-  background-size: 100% 220%;
-  animation: raster-sweep 7s linear infinite;
+  background-size: 100% 280%;
+  animation: crt-hum-sweep var(--crt-hum-duration) linear infinite;
+  opacity: var(--crt-hum-opacity);
+}
+
+.crt-grain {
+  opacity: var(--crt-grain-opacity);
+  mix-blend-mode: overlay;
+  background-repeat: repeat;
+  background-size: var(--crt-grain-size) var(--crt-grain-size);
+}
+
+.crt.is-glitching {
+  animation: crt-glitch-flicker 90ms step-end;
+}
+
+.crt-glitch-slice {
+  inset: auto 0 auto 0;
+  background: rgba(var(--phosphor-rgb) / 0.07);
+  box-shadow:
+    -3px 0 0 rgba(180, 40, 40, var(--crt-glitch-ghost)),
+    3px 0 0 rgba(var(--phosphor-rgb) / var(--crt-glitch-ghost));
   mix-blend-mode: screen;
-  opacity: 0.55;
 }
 
-@keyframes phosphor-flicker {
-  0%,
-  91%,
-  100% {
-    filter: none;
-  }
-  92% {
-    filter: brightness(0.96) contrast(1.04);
-  }
-  93% {
-    filter: none;
-  }
-  96% {
-    filter: brightness(1.04);
-  }
-  97% {
-    filter: none;
-  }
-}
-
-@keyframes raster-sweep {
+@keyframes crt-hum-sweep {
   from {
-    background-position: 0 -100%;
+    background-position: 0 -40%;
   }
   to {
-    background-position: 0 200%;
+    background-position: 0 140%;
+  }
+}
+
+@keyframes crt-glitch-flicker {
+  0% {
+    filter: brightness(1.06);
+  }
+  40% {
+    filter: brightness(0.97);
+  }
+  100% {
+    filter: none;
   }
 }
 
@@ -202,13 +228,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .deck,
-  .crt-raster,
+  .crt-hum,
+  .crt.is-glitching,
   .blink,
   .pulse-dot,
   .spec-bar {
     animation: none !important;
     filter: none !important;
+  }
+
+  .crt-hum {
+    opacity: 0;
   }
 
   .blink,
