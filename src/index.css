@@ -1,6 +1,16 @@
 @import './styles/theme.css';
 @import './styles/ui.css';
 @import './styles/screens.css';
+@import './styles/pwa.css';
+
+@font-face {
+  font-family: 'Share Tech Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/share-tech-mono.woff2') format('woff2');
+}
+
 
 *,
 *::before,

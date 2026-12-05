@@ -78,6 +78,30 @@ npm run build    # typecheck + production bundle to dist/
 npm run preview  # serve the production build
 ```
 
+
+## Live link
+
+The deck is published from `main` to GitHub Pages:
+
+**https://betapvnk.github.io/decoder-cyberdeck/**
+
+Production builds use the base path `/decoder-cyberdeck/`. Override it with the `VITE_BASE` env var (must be `/` or end with a trailing slash). Local `npm run dev` stays at `/`. `npm run build` reads `.env.production`, which sets `VITE_BASE=/decoder-cyberdeck/` so the production bundle matches Pages. Manifest `start_url` / `scope` and the service worker are relative (`./`), so they follow whatever base you set.
+
+Icons can be regenerated from the locked D logo with:
+
+```bash
+npm run icons
+```
+
+## Install on your phone
+
+The live site is an installable web app (PWA). After you open the link once on HTTPS, you can add it to your home screen and use it full-screen, including offline after that first load.
+
+- **iPhone / iPad (Safari):** open the live link → Share → Add to Home Screen. Open it from the home-screen icon for full-screen (standalone) mode.
+- **Android (Chrome):** open the live link → the install banner, or the menu → Install app / Add to Home screen.
+
+On a phone in standalone mode the deck fills the screen and respects the notch and home-indicator safe areas. In a regular browser (and on desktop) it stays in the centered 430×932 frame.
+
 ## Project structure
 
 ```

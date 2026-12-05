@@ -1,0 +1,104 @@
+/* Standalone / fullscreen PWA layout and safe areas.
+   Does not change the default (browser/desktop) header, toolbar, or deck frame. */
+
+html,
+body,
+#root {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+/* Installed app: fill the screen instead of the centered 430x932 frame. */
+html.is-standalone .stage {
+  padding: 0;
+  min-height: 100dvh;
+  min-height: 100svh;
+  background: var(--bg);
+}
+
+html.is-standalone .deck {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  height: 100svh;
+  border-radius: 0;
+  border-width: 0;
+}
+
+html.is-standalone .deck-header {
+  height: auto;
+  min-height: calc(var(--header-h) + env(safe-area-inset-top, 0px) + var(--sat, 0px));
+  max-height: none;
+  flex-basis: auto;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px) + var(--sat, 0px));
+}
+
+html.is-standalone .deck-toolbar {
+  height: auto;
+  min-height: calc(var(--toolbar-h) + env(safe-area-inset-bottom, 0px) + var(--sab, 0px));
+  max-height: none;
+  flex-basis: auto;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px) + var(--sab, 0px));
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .stage {
+    padding: 0;
+    min-height: 100dvh;
+    min-height: 100svh;
+    background: var(--bg);
+  }
+
+  .deck {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    height: 100svh;
+    border-radius: 0;
+    border-width: 0;
+  }
+
+  .deck-header {
+    height: auto;
+    min-height: calc(var(--header-h) + env(safe-area-inset-top, 0px) + var(--sat, 0px));
+    max-height: none;
+    flex-basis: auto;
+    padding-top: calc(10px + env(safe-area-inset-top, 0px) + var(--sat, 0px));
+  }
+
+  .deck-toolbar {
+    height: auto;
+    min-height: calc(var(--toolbar-h) + env(safe-area-inset-bottom, 0px) + var(--sab, 0px));
+    max-height: none;
+    flex-basis: auto;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px) + var(--sab, 0px));
+  }
+}
+
+.pwa-toast {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--toolbar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--sab, 0px));
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: var(--hairline);
+  background: color-mix(in srgb, var(--phosphor) 10%, black);
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  pointer-events: auto;
+}
+
+.pwa-toast button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: var(--hairline);
+  letter-spacing: 0.14em;
+  flex: none;
+}

@@ -1,6 +1,7 @@
 /* Shared app shell: locked header and toolbar are rendered once here. */
 import type { ComponentType } from 'react'
 import { CrtFilter } from './components/CrtFilter'
+import { UpdateNotice } from './components/UpdateNotice'
 import { Header } from './components/Header'
 import { Toolbar } from './components/Toolbar'
 import { DeckRouteProvider, useDeckRoute } from './hooks/useDeckRoute'
@@ -36,6 +37,7 @@ function Deck() {
         </main>
         <Toolbar active={screen} onNavigate={navigate} />
         <CrtFilter />
+        <UpdateNotice />
       </div>
     </div>
   )
