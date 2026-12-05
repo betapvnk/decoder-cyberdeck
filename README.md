@@ -14,7 +14,7 @@ Vertical CRT-style green phosphor cyberdeck interface. A portrait, phone-like de
   - **Blackbox** — event recorder: record/stop, timestamped playback, clear (session-only).
   - **Cipher** — real encode/decode for Caesar (shift), ROT13, Vigenère (key), Atbash, Base64, binary, and hex.
   - **Hash** — live SHA-1 / SHA-256 / SHA-384 / SHA-512 of typed text via Web Crypto, with copy.
-- **Oracle** — Past / Present / Future consultation in a warm horoscope voice with cyber metaphor (signal, reboot, firewall, and friends). Optional question, scramble animation, sixteen custom glyphs with vibe tags and position-specific readings, a stitched transmission, a vibe check, and session history.
+- **Oracle** — Past / Present / Future consultation in a warm horoscope voice with cyber metaphor (signal, reboot, firewall, and friends). Optional question, scramble animation, and a pull from the **12 Core Fragments** (Staff, Wing, Vein, Circle, Fracture, Triangle, Hum, Coil, Gate, Residue, Mirror, Mark) with vibe tags, position-specific horoscope readings, a stitched transmission, a vibe check, a Fragments index, and session history.
 - **Logs** — live sample stream (new entries every few seconds), filter chips by channel and level, pause/resume, clear, autoscroll, and an entry count.
 - **SYS** — live fluctuating sample stats: core temp, voltage, uptime, memory, link, CPU load, fan, and SNR, each with a meter, sparkline, and warn/alert thresholds.
 - **Scope** — canvas oscilloscope with a graticule, waveform selector (sine, square, saw, triangle, noise), frequency / amplitude / timebase, run/stop, and measurements. Optional **MIC** input via `getUserMedia` + Web Audio (falls back to the sample source if denied).
@@ -30,7 +30,7 @@ Vertical CRT-style green phosphor cyberdeck interface. A portrait, phone-like de
 | `encode <text>` | Base64 encode |
 | `decode <text>` | Base64 decode |
 | `hash <text>` | SHA-256 digest |
-| `oracle` | One-line lattice peek |
+| `oracle` | Horoscope pull from the 12 Core Fragments |
 | `ping` | Uplink echo (sample RTTs) |
 | `uptime` | Time since this session boot |
 | `date` | Local clock |
@@ -62,7 +62,7 @@ Palette, typography, and CRT treatment live in `src/styles/theme.css` as CSS var
   Timing defaults in `CRT_MOTION`: grain re-offset every 70ms; a glitch every 4–8.5s, held for 90ms. Append `?glitch=1` to the URL (for example `/?glitch=1#/sys`) to hold a visible glitch frame for inspection. `prefers-reduced-motion` keeps static scanlines and static grain, and turns off glitches, the hum bar, grain animation, typewriter delay, and the Oracle scramble.
 - **Header and toolbar are locked** and are rendered once in the shared app shell (`src/App.tsx`), with fixed heights, so they stay identical on every screen. Header: stylized geometric **D** logo, `DECODER CYBERDECK v2.7.1`, and node / uplink status. Bottom toolbar: icon buttons for all seven screens. Only the active-tab highlight changes as you move between menus.
 - **Screen interiors use sample data** for readings, log templates, oracle glyphs/meanings, tool blurbs, passphrase words, and synthetic analyzer traces. That content is centralized in `src/data/sample.ts` (clearly marked SAMPLE) and is meant to be replaced with live data later. Real work already in the deck: text codecs, Web Crypto hashes, `getRandomValues` keys, and optional microphone input.
-- **Persistence:** Terminal command history and scrollback, Blackbox recordings, and Oracle consultation history are saved in `localStorage` under `decoder:v1:*` keys (via `src/hooks/usePersistentState.ts`) and survive a refresh. Clear actions wipe the matching stored data.
+- **Persistence:** Terminal command history and scrollback, Blackbox recordings, and Oracle consultation history are saved in `localStorage` (via `src/hooks/usePersistentState.ts`) and survive a refresh. Terminal and Blackbox use `decoder:v1:*` keys; Oracle history uses `decoder:v2:oracle-history` so older 16-glyph pulls are left behind and cannot crash the new book. Clear actions wipe the matching stored data. Fragment copy lives in `src/data/fragments.ts` and is easy to extend.
 
 ## Run
 
@@ -113,6 +113,7 @@ src/
   crt.ts                  # CRT motion timing and grain/glitch helpers
   data/
     sample.ts             # sample / placeholder screen data
+    fragments.ts          # 12 Core Fragments (Oracle book)
   lib/
     session.ts            # shared boot clock / uptime
     telemetry.ts          # sample SYS generator
@@ -131,7 +132,7 @@ src/
     Toolbar.tsx           # locked shared toolbar
     Meter.tsx
     CrtFilter.tsx         # subtle scanlines, grain, hum bar, glitches
-    OracleGlyph.tsx       # sixteen custom geometric symbols
+    OracleGlyph.tsx       # 12 Core Fragment glyphs
     ui/                   # buttons, toggles, sliders, fields, chips, sparklines
   screens/
     Terminal.tsx

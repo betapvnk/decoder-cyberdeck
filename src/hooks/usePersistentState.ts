@@ -5,7 +5,7 @@ export const STORAGE_KEYS = {
   terminalHistory: 'decoder:v1:terminal-history',
   terminalScrollback: 'decoder:v1:terminal-scrollback',
   blackboxEntries: 'decoder:v1:blackbox-entries',
-  oracleHistory: 'decoder:v1:oracle-history',
+  oracleHistory: 'decoder:v2:oracle-history',
 } as const
 
 export const STORAGE_CAPS = {

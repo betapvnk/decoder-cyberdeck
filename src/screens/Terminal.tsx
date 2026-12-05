@@ -48,7 +48,7 @@ const HELP_LINES = [
   '  decode <text>        base64 decode',
   '  encode <text>        base64 encode',
   '  hash <text>          SHA-256 digest',
-  '  oracle               horoscope-style three-card pull',
+  '  oracle               horoscope pull from the 12 Core Fragments',
   '  ping                 uplink echo',
   '  uptime               time since this session boot',
   '  date                 local clock',

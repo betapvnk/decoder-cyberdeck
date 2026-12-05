@@ -12,6 +12,12 @@
   --phosphor-dim: #1c8c12;
   --phosphor-faint: #0a3d08;
   --phosphor-rgb: 57 255 20;
+  --phosphor-hot: #ff2a3c;
+  --phosphor-hot-rgb: 255 42 60;
+  /* Vein line + Fracture break only. Set to var(--phosphor) or add
+     data-oracle-accent="off" on <html> to render those marks in lime. */
+  --oracle-accent: var(--phosphor-hot);
+  --oracle-accent-rgb: var(--phosphor-hot-rgb);
   --danger: #ff3b3b;
   --warn: #ffe14a;
 

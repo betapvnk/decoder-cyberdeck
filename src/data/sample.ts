@@ -115,12 +115,15 @@ export const SAMPLE_BLACKBOX_NOTES = [
 
 export {
   SAMPLE_ORACLE_ERAS,
-  SAMPLE_ORACLE_SYMBOLS,
+  CORE_FRAGMENTS,
+  CORE_FRAGMENTS as SAMPLE_ORACLE_SYMBOLS,
   type OracleEra,
-  type OracleGlyphBook,
-  type OracleSymbol,
-  type OracleSymbolId,
-} from './oracle'
+  type CoreFragment,
+  type CoreFragment as OracleGlyphBook,
+  type Fragment as OracleSymbol,
+  type FragmentId,
+  type FragmentId as OracleSymbolId,
+} from './fragments'
 
 export const SAMPLE_LOG_CHANNELS = ['SYS', 'RF', 'ORCL', 'NET', 'BUS'] as const
 export type SampleLogChannel = (typeof SAMPLE_LOG_CHANNELS)[number]

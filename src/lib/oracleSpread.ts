@@ -1,19 +1,19 @@
-/** Assemble a three-card Oracle spread from the sample glyph book. */
+/** Assemble a three-card Oracle spread from the 12 Core Fragments. */
 import {
+  CORE_FRAGMENTS,
   SAMPLE_ORACLE_ERAS,
-  SAMPLE_ORACLE_SYMBOLS,
   SAMPLE_ORACLE_VIBE_COLORS,
   SAMPLE_ORACLE_VIBE_HOURS,
   SAMPLE_ORACLE_VIBE_NUMBERS,
   SAMPLE_ORACLE_VIBE_TIPS,
+  type Fragment,
+  type FragmentId,
   type OracleEra,
-  type OracleSymbol,
-  type OracleSymbolId,
-} from '../data/oracle'
+} from '../data/fragments'
 
 export type SpreadCard = {
   era: OracleEra
-  id: OracleSymbolId
+  id: FragmentId
   name: string
   vibe: string
   meaning: string
@@ -42,13 +42,16 @@ const ERA_FIELD: Record<OracleEra, 'past' | 'present' | 'future'> = {
   FUTURE: 'future',
 }
 
-export function getOracleSymbol(id: string): OracleSymbol | undefined {
-  return SAMPLE_ORACLE_SYMBOLS.find((s) => s.id === id)
+export function getFragment(id: string): Fragment | undefined {
+  return CORE_FRAGMENTS.find((s) => s.id === id)
 }
 
-function pickUnique(count: number, rand: () => number): OracleSymbol[] {
-  const pool = [...SAMPLE_ORACLE_SYMBOLS]
-  const out: OracleSymbol[] = []
+/** @deprecated Use getFragment. */
+export const getOracleSymbol = getFragment
+
+function pickUnique(count: number, rand: () => number): Fragment[] {
+  const pool = [...CORE_FRAGMENTS]
+  const out: Fragment[] = []
   while (out.length < count && pool.length) {
     const i = Math.floor(rand() * pool.length)
     out.push(pool.splice(i, 1)[0]!)
@@ -66,7 +69,7 @@ export function hashSpread(ids: string[]): number {
   return h >>> 0
 }
 
-function cardFrom(symbol: OracleSymbol, era: OracleEra): SpreadCard {
+function cardFrom(symbol: Fragment, era: OracleEra): SpreadCard {
   const field = ERA_FIELD[era]
   return {
     era,
@@ -128,12 +131,12 @@ export function formatVibeTip(vibe: VibeCheck): string {
 
 
 export function spreadFromIds(
-  ids: Record<OracleEra, OracleSymbolId>,
+  ids: Record<OracleEra, FragmentId>,
   question = '',
 ): OracleSpread | null {
-  const past = getOracleSymbol(ids.PAST)
-  const present = getOracleSymbol(ids.PRESENT)
-  const future = getOracleSymbol(ids.FUTURE)
+  const past = getFragment(ids.PAST)
+  const present = getFragment(ids.PRESENT)
+  const future = getFragment(ids.FUTURE)
   if (!past || !present || !future) return null
   const cards = {
     PAST: cardFrom(past, 'PAST'),
@@ -180,7 +183,7 @@ export function formatTerminalSpread(spread: OracleSpread): string[] {
   lines.push('VIBE CHECK')
   lines.push(`  ${formatVibeLine(spread.vibe)}`)
   lines.push(`  ${formatVibeTip(spread.vibe)}`)
-  lines.push('open ORACLE for the full card art')
+  lines.push('open ORACLE for the fragment art')
   return lines
 }
 
@@ -189,9 +192,9 @@ export function recoverTransmission(
   ids: Record<OracleEra, string>,
   question = '',
 ): string | null {
-  const past = getOracleSymbol(ids.PAST)
-  const present = getOracleSymbol(ids.PRESENT)
-  const future = getOracleSymbol(ids.FUTURE)
+  const past = getFragment(ids.PAST)
+  const present = getFragment(ids.PRESENT)
+  const future = getFragment(ids.FUTURE)
   if (!past || !present || !future) return null
   const seed = hashSpread([past.id, present.id, future.id, question.trim()])
   return composeTransmission(cardFrom(past, 'PAST'), cardFrom(present, 'PRESENT'), cardFrom(future, 'FUTURE'), question, seed)

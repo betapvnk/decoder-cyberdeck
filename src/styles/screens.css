@@ -364,3 +364,103 @@
 .oracle-vibecheck p {
   color: color-mix(in srgb, var(--phosphor) 88%, white);
 }
+
+.oracle-slot .oracle-name {
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-align: center;
+  line-height: 1.25;
+  max-width: 100%;
+}
+
+.oracle-glyph-hot {
+  stroke: var(--oracle-accent);
+  fill: none;
+  filter: drop-shadow(0 0 3px rgba(var(--oracle-accent-rgb) / 0.9));
+}
+
+.oracle-index-toggle {
+  letter-spacing: 0.14em;
+  font-size: 9px;
+}
+
+.oracle-index-lead {
+  margin: 0 0 10px;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--phosphor-dim);
+}
+
+.oracle-index-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.oracle-index-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 4px 6px;
+  border: var(--hairline);
+  background: color-mix(in srgb, var(--phosphor) 3%, black);
+  color: var(--phosphor);
+  font: inherit;
+  cursor: pointer;
+  min-height: 0;
+}
+
+.oracle-index-cell .oracle-name {
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.oracle-index-cell.is-on {
+  background: color-mix(in srgb, var(--phosphor) 12%, black);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--phosphor) 45%, black);
+}
+
+.oracle-index-num {
+  font-size: 7px;
+  letter-spacing: 0.16em;
+  color: var(--phosphor-dim);
+}
+
+.oracle-index-detail {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: var(--hairline);
+  background: color-mix(in srgb, var(--phosphor) 4%, black);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.oracle-index-detail header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+  letter-spacing: 0.12em;
+  text-shadow: var(--glow-text);
+}
+
+.oracle-index-visual {
+  margin: 0 0 6px;
+  color: var(--phosphor-dim);
+  font-size: 11px;
+}
+
+.oracle-index-detail p:last-child {
+  margin: 0;
+}
+
+.oracle-index-hint {
+  margin: 12px 0 0;
+  font-size: 11px;
+  color: var(--phosphor-dim);
+}
