@@ -123,7 +123,7 @@
 }
 
 .tool-readout-num {
-  font-size: 32px;
+  font-size: 30px;
   letter-spacing: 0.08em;
   text-shadow: var(--glow-text);
 }
@@ -913,4 +913,205 @@
   display: block;
   margin-top: 2px;
   text-align: center;
+}
+
+/* Uplink: focus timer */
+.uplink-tool {
+  gap: 8px;
+}
+
+.uplink-clock {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  margin: 0 auto;
+}
+
+.uplink-ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.uplink-ring-track,
+.uplink-ring-arc {
+  fill: none;
+  stroke-width: 3.2;
+}
+
+.uplink-ring-track {
+  stroke: color-mix(in srgb, var(--phosphor) 22%, black);
+}
+
+.uplink-ring-arc {
+  stroke: var(--phosphor);
+  stroke-linecap: square;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--phosphor) 55%, transparent));
+  transition: stroke-dashoffset 200ms linear;
+}
+
+.uplink-clock[data-status='running'][data-phase='focus'] .uplink-ring-arc {
+  animation: uplink-hum 2.8s ease-in-out infinite;
+}
+
+.uplink-clock[data-phase='break'] .uplink-ring-arc,
+.uplink-clock[data-phase='longBreak'] .uplink-ring-arc {
+  stroke: color-mix(in srgb, var(--phosphor) 70%, white);
+}
+
+.uplink-clock-face {
+  position: absolute;
+  inset: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.uplink-phase {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--phosphor-dim);
+}
+
+.uplink-time {
+  font-size: 30px;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-shadow: var(--glow-text);
+}
+
+.uplink-meta {
+  margin: 0;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--phosphor-dim);
+}
+
+.uplink-actions {
+  justify-content: center;
+}
+
+.uplink-actions .ui-btn {
+  flex: 1 1 auto;
+}
+
+.uplink-custom,
+.uplink-hum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.uplink-notify {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.uplink-log {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--phosphor) 16%, black);
+}
+
+.uplink-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin: 6px 0 4px;
+  text-align: center;
+}
+
+.uplink-k {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--phosphor-dim);
+}
+
+.uplink-v {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-shadow: var(--glow-text);
+}
+
+.uplink-week {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 70px;
+  margin: 0 0 6px;
+}
+
+.uplink-week-col {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.uplink-week-track {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-end;
+  width: 70%;
+  border: var(--hairline);
+  background: #000;
+}
+
+.uplink-week-bar {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  background: var(--phosphor);
+  box-shadow: var(--glow-text);
+}
+
+.uplink-week-lab,
+.uplink-week-n {
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: var(--phosphor-dim);
+}
+
+.uplink-week-lab {
+  margin-top: 3px;
+}
+
+.uplink-week-n {
+  min-height: 1em;
+}
+
+.uplink-week-col.is-today .uplink-week-lab,
+.uplink-week-col.is-today .uplink-week-n {
+  color: var(--phosphor);
+}
+
+@keyframes uplink-hum {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--phosphor) 40%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 0 7px color-mix(in srgb, var(--phosphor) 80%, transparent));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uplink-ring-arc {
+    transition: none;
+  }
+
+  .uplink-clock[data-status='running'][data-phase='focus'] .uplink-ring-arc,
+  .uplink-tool.is-reduced .uplink-ring-arc {
+    animation: none;
+  }
 }

@@ -14,6 +14,7 @@ export const GUIDE_IDS = [
   'blackbox',
   'cipher',
   'hash',
+  'uplink',
   'oracle',
   'logs',
   'sys',
@@ -56,7 +57,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       },
       {
         label: 'COMMANDS',
-        text: 'help, status, scan, encode / decode (Base64), hash (SHA-256), oracle, ping, uptime, date, whoami, history, open <screen>, clear, and guide <screen>.',
+        text: 'help, status, scan, encode / decode (Base64), hash (SHA-256), oracle, uplink, ping, uptime, date, whoami, history, open <screen>, clear, and guide <screen>.',
       },
       {
         label: 'SCAN / STATUS / PING',
@@ -72,11 +73,11 @@ export const GUIDES: Record<GuideId, Guide> = {
   tools: {
     id: 'tools',
     title: 'TOOLS',
-    what: 'A rack of eight little modules — tuners, keys, ciphers, and the like — you can open one at a time.',
+    what: 'A rack of little modules — tuners, keys, ciphers, a focus timer, and the like — you can open one at a time.',
     steps: [
       'Tap a tile to open that tool.',
       'Use the ◀ TOOLS button at the top to come back to this grid.',
-      'Open Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, or Hash.',
+      'Open Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, or Uplink.',
       'Each tool has its own ? guide once you are inside.',
     ],
     see: [
@@ -88,6 +89,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'BLACKBOX', text: 'A recorder that keeps timestamped notes on this device.' },
       { label: 'CIPHER', text: 'Real encode / decode for several classic ciphers.' },
       { label: 'HASH', text: 'Live SHA digests of whatever you type.' },
+      { label: 'UPLINK', text: 'A focus timer you hold like an uplink, with an optional ambient hum.' },
     ],
     tip: 'From the Terminal you can skip the grid and type open cipher, open key, and so on.',
   },
@@ -237,6 +239,25 @@ export const GUIDES: Record<GuideId, Guide> = {
     ],
     tip: 'A hash is a fingerprint, not a lockbox — you cannot turn the digest back into the original text.',
   },
+  uplink: {
+    id: 'uplink',
+    title: 'UPLINK',
+    what: 'A focus timer, framed as holding an uplink. You work for a stretch, then take a short break. After four focus sessions you get a longer break.',
+    steps: [
+      'Pick a preset: 25/5 (classic), 50/10, or CUSTOM to set your own focus and break lengths.',
+      'Tap ESTABLISH UPLINK to start a focus window. The big countdown is the time left in this phase.',
+      'PAUSE holds the remaining time. ABORT drops the current window without logging it.',
+      'When focus ends you get a soft chime (and a buzz, if your phone allows it) and a break begins. The next focus starts itself after the break.',
+      'Optional: turn on HUM for a low ambient drone while you focus. NOTIFY can also ping you when a phase ends, but only if you grant notification permission.',
+    ],
+    see: [
+      { label: 'COUNTDOWN', text: 'Minutes and seconds left, with a ring that empties as the phase runs down.' },
+      { label: 'FOCUS / BREAK / LONG BREAK', text: 'The current phase. A long break lands after every four completed focus sessions.' },
+      { label: 'HUM', text: 'A generated ambient drone during focus, with a volume slider. It is designed so a track from the album can replace it later.' },
+      { label: 'LOG', text: 'Today’s completed focus sessions, total focus minutes, a 7-day bar chart, and your current daily streak.' },
+    ],
+    tip: 'The timer follows the clock, not background ticking, so it stays honest if you lock the phone or refresh the page. A focus session is only logged if you actually finish it.',
+  },
   oracle: {
     id: 'oracle',
     title: 'ORACLE',
@@ -363,6 +384,10 @@ export const GUIDE_ALIASES: Record<string, GuideId> = {
   box: 'blackbox',
   cipher: 'cipher',
   hash: 'hash',
+  uplink: 'uplink',
+  focus: 'uplink',
+  pomodoro: 'uplink',
+  timer: 'uplink',
   oracle: 'oracle',
   orcl: 'oracle',
   logs: 'logs',

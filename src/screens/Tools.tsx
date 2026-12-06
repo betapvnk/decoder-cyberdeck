@@ -13,6 +13,7 @@ import { KeyTool } from './tools/KeyTool'
 import { PulseTool } from './tools/PulseTool'
 import { ResidueTool } from './tools/ResidueTool'
 import { SignalTool } from './tools/SignalTool'
+import { UplinkTool } from './tools/UplinkTool'
 
 const PANELS: Record<SampleToolId, ComponentType> = {
   signal: SignalTool,
@@ -23,6 +24,7 @@ const PANELS: Record<SampleToolId, ComponentType> = {
   blackbox: BlackboxTool,
   cipher: CipherTool,
   hash: HashTool,
+  uplink: UplinkTool,
 }
 
 function ToolScreen({
@@ -58,7 +60,7 @@ function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
     <section className="screen screen-tools">
       <header className="screen-title">
         <span>
-          TOOLS <span className="tag">8 MODULES</span>
+          TOOLS <span className="tag">{SAMPLE_TOOLS.length} MODULES</span>
         </span>
         <div className="screen-title-actions">
           <GuideButton id="tools" open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />

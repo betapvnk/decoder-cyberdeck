@@ -9,6 +9,9 @@ export const STORAGE_KEYS = {
   guidesSeen: 'decoder:v1:guides-seen',
   pulseReadings: 'decoder:v1:pulse-readings',
   residueSnapshots: 'decoder:v1:residue-snapshots',
+  uplinkSession: 'decoder:v1:uplink-session',
+  uplinkLog: 'decoder:v1:uplink-log',
+  uplinkSettings: 'decoder:v1:uplink-settings',
 } as const
 
 export const STORAGE_CAPS = {
@@ -18,6 +21,7 @@ export const STORAGE_CAPS = {
   oracleHistory: 50,
   pulseReadings: 10,
   residueSnapshots: 5,
+  uplinkLog: 400,
 } as const
 
 export function readStored<T>(key: string, fallback: T, validate?: (value: unknown) => value is T): T {

@@ -11,6 +11,7 @@ import {
   STORAGE_KEYS,
   capEnd,
   isStringArray,
+  readStored,
   usePersistentState,
 } from '../hooks/usePersistentState'
 import { requestGuide } from '../lib/guideBus'
@@ -20,6 +21,14 @@ import { formatTerminalSpread, hashSpread, pullSpread } from '../lib/oracleSprea
 import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
 import { getTelemetry } from '../lib/telemetry'
 import { toBase64, fromBase64 } from '../lib/textCodec'
+import {
+  formatCountdown,
+  isUplinkLog,
+  isUplinkSession,
+  localDay,
+  remainingOf,
+  uplinkStats,
+} from '../lib/uplink'
 import { SCREENS, isScreenId, type ScreenId } from '../nav'
 
 type Line = { id: number; kind: 'in' | 'out'; text: string }
@@ -55,6 +64,7 @@ const HELP_LINES = [
   '  encode <text>        base64 encode',
   '  hash <text>          SHA-256 digest',
   '  oracle               horoscope pull from the 12 Core Fragments',
+  '  uplink               focus timer status, then open it',
   '  ping                 uplink echo',
   '  uptime               time since this session boot',
   '  date                 local clock',
@@ -84,6 +94,9 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId }> = 
   blackbox: { screen: 'tools', tool: 'blackbox' },
   cipher: { screen: 'tools', tool: 'cipher' },
   hash: { screen: 'tools', tool: 'hash' },
+  uplink: { screen: 'tools', tool: 'uplink' },
+  focus: { screen: 'tools', tool: 'uplink' },
+  pomodoro: { screen: 'tools', tool: 'uplink' },
 }
 
 function openTargets(): string {
@@ -293,6 +306,29 @@ export function Terminal() {
           return
         }
         enqueue([...pickConsultStatus(seed), '', ...formatTerminalSpread(spread)])
+        return
+      }
+      case 'uplink': {
+        const stored = readStored<unknown>(STORAGE_KEYS.uplinkSession, null)
+        const session = isUplinkSession(stored) ? stored : null
+        const log = readStored(STORAGE_KEYS.uplinkLog, [], isUplinkLog)
+        const t = Date.now()
+        const stats = uplinkStats(log, localDay(t))
+        const lines = [
+          'UPLINK  —  focus timer',
+          `today  ${stats.todayCount} session(s)  ${stats.todayMinutes} min`,
+          `total  ${stats.totalMinutes} min   streak ${stats.streak}d`,
+        ]
+        if (session && session.status !== 'idle') {
+          const left = remainingOf(session, t)
+          const phase = session.phase === 'longBreak' ? 'long break' : session.phase
+          lines.push(`${session.status}  ${phase}  ${formatCountdown(left)} remaining`)
+        } else {
+          lines.push('idle  ready to establish')
+        }
+        lines.push('opening tools/uplink ...')
+        enqueue(lines)
+        window.setTimeout(() => navigate('tools', 'uplink'), reduced ? 0 : 280)
         return
       }
       case 'guide': {

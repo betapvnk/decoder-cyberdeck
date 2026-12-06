@@ -56,6 +56,11 @@ export const SAMPLE_TOOLS = [
     name: 'HASH',
     blurb: 'Live SHA digests of typed text.',
   },
+  {
+    id: 'uplink',
+    name: 'UPLINK',
+    blurb: 'Hold an uplink: a focus timer with a soft hum.',
+  },
 ] as const
 
 export type SampleToolId = (typeof SAMPLE_TOOLS)[number]['id']

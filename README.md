@@ -63,8 +63,8 @@ Palette, typography, and CRT treatment live in `src/styles/theme.css` as CSS var
   Timing defaults in `CRT_MOTION`: grain re-offset every 70ms; a glitch every 4–8.5s, held for 90ms. Append `?glitch=1` to the URL (for example `/?glitch=1#/sys`) to hold a visible glitch frame for inspection. `prefers-reduced-motion` keeps static scanlines and static grain, and turns off glitches, the hum bar, grain animation, typewriter delay, and the Oracle scramble.
 - **In-app guides:** every screen and tool has a `?` button in its title row. Tap it for a short “what it is / how to use / what you’ll see / tip” panel. Copy lives in `src/data/guides.ts`. A gentle first-visit hint dismisses after the first open (`decoder:v1:guides-seen`). The Terminal `help` and `guide` commands point to the same copy.
 - **Header and toolbar are locked** and are rendered once in the shared app shell (`src/App.tsx`), with fixed heights, so they stay identical on every screen. Header: stylized geometric **D** logo, `DECODER CYBERDECK v2.7.1`, and node / uplink status. Bottom toolbar: icon buttons for all seven screens. Only the active-tab highlight changes as you move between menus.
-- **Screen interiors use sample data** for readings, log templates, oracle glyphs/meanings, tool blurbs, passphrase words, and synthetic analyzer traces. That content is centralized in `src/data/sample.ts` (clearly marked SAMPLE) and is meant to be replaced with live data later. Real work already in the deck: text codecs, Web Crypto hashes, `getRandomValues` keys, and optional microphone input.
-- **Persistence:** Terminal command history and scrollback, Blackbox recordings, Pulse camera readings (`decoder:v1:pulse-readings`), Residue snapshots (`decoder:v1:residue-snapshots`), and Oracle consultation history are saved in `localStorage` (via `src/hooks/usePersistentState.ts`) and survive a refresh. Terminal and Blackbox use `decoder:v1:*` keys; Oracle history uses `decoder:v2:oracle-history` so older 16-glyph pulls are left behind and cannot crash the new book. Clear actions wipe the matching stored data. Fragment copy lives in `src/data/fragments.ts` and is easy to extend.
+- **Screen interiors use sample data** for readings, log templates, oracle glyphs/meanings, tool blurbs, passphrase words, and synthetic analyzer traces. That content is centralized in `src/data/sample.ts` (clearly marked SAMPLE) and is meant to be replaced with live data later. Real work already in the deck: text codecs, Web Crypto hashes, `getRandomValues` keys, optional microphone input, Pulse camera heart-rate, Residue camera light maps, and Uplink, a timestamp-based focus timer with an optional generated hum (`src/lib/uplink.ts`, `src/lib/uplinkHum.ts`).
+- **Persistence:** Terminal command history and scrollback, Blackbox recordings, Pulse camera readings (`decoder:v1:pulse-readings`), Residue snapshots (`decoder:v1:residue-snapshots`), Uplink focus sessions and log (`decoder:v1:uplink-session`, `decoder:v1:uplink-log`, `decoder:v1:uplink-settings`), and Oracle consultation history are saved in `localStorage` (via `src/hooks/usePersistentState.ts`) and survive a refresh. Terminal and Blackbox use `decoder:v1:*` keys; Oracle history uses `decoder:v2:oracle-history` so older 16-glyph pulls are left behind and cannot crash the new book. Clear actions wipe the matching stored data. Fragment copy lives in `src/data/fragments.ts` and is easy to extend.
 
 ## Run
 
@@ -139,7 +139,7 @@ src/
   screens/
     Terminal.tsx
     Tools.tsx
-    tools/                # Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash
+    tools/                # Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink
     Oracle.tsx
     Logs.tsx
     Sys.tsx

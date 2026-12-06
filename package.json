@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "icons": "node scripts/generate-icons.mjs",
-    "test": "node --experimental-strip-types tests/ppg.test.ts && node --experimental-strip-types tests/lightmap.test.ts"
+    "test": "node --experimental-strip-types tests/ppg.test.ts && node --experimental-strip-types tests/lightmap.test.ts && node --experimental-strip-types tests/uplink.test.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
