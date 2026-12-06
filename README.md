@@ -8,7 +8,7 @@ Vertical CRT-style green phosphor cyberdeck interface. A portrait, phone-like de
 - **Tools** — eight utilities in a grid. Tapping one opens its panel at `#/tools/<id>` with a back control.
   - **Signal** — frequency tuner, strength meter, sweep, and lock-on near 440 MHz (simulated).
   - **Key** — key generator from `crypto.getRandomValues` (hex, Base32, passphrase) with copy.
-  - **Pulse** — animated heartbeat trace, BPM readout, tap-to-sync.
+  - **Pulse** — real heart rate from the phone camera (fingertip PPG, torch on where supported): live filtered pulse trace, ACQUIRING → LOCKED BPM, signal quality, last 3 readings saved locally; tap-to-sync fallback. Signal processing is pure and unit-tested (`src/lib/ppg.ts`, `npm test`). For fun & curiosity, not a medical device.
   - **Ghost** — EMF / anomaly detector with a sensitivity slider and spike event list (simulated).
   - **Residue** — residual-energy heatmap with a row-by-row scan and peak readout (simulated).
   - **Blackbox** — event recorder: record/stop, timestamped playback, clear (session-only).
@@ -64,7 +64,7 @@ Palette, typography, and CRT treatment live in `src/styles/theme.css` as CSS var
 - **In-app guides:** every screen and tool has a `?` button in its title row. Tap it for a short “what it is / how to use / what you’ll see / tip” panel. Copy lives in `src/data/guides.ts`. A gentle first-visit hint dismisses after the first open (`decoder:v1:guides-seen`). The Terminal `help` and `guide` commands point to the same copy.
 - **Header and toolbar are locked** and are rendered once in the shared app shell (`src/App.tsx`), with fixed heights, so they stay identical on every screen. Header: stylized geometric **D** logo, `DECODER CYBERDECK v2.7.1`, and node / uplink status. Bottom toolbar: icon buttons for all seven screens. Only the active-tab highlight changes as you move between menus.
 - **Screen interiors use sample data** for readings, log templates, oracle glyphs/meanings, tool blurbs, passphrase words, and synthetic analyzer traces. That content is centralized in `src/data/sample.ts` (clearly marked SAMPLE) and is meant to be replaced with live data later. Real work already in the deck: text codecs, Web Crypto hashes, `getRandomValues` keys, and optional microphone input.
-- **Persistence:** Terminal command history and scrollback, Blackbox recordings, and Oracle consultation history are saved in `localStorage` (via `src/hooks/usePersistentState.ts`) and survive a refresh. Terminal and Blackbox use `decoder:v1:*` keys; Oracle history uses `decoder:v2:oracle-history` so older 16-glyph pulls are left behind and cannot crash the new book. Clear actions wipe the matching stored data. Fragment copy lives in `src/data/fragments.ts` and is easy to extend.
+- **Persistence:** Terminal command history and scrollback, Blackbox recordings, Pulse camera readings (`decoder:v1:pulse-readings`), and Oracle consultation history are saved in `localStorage` (via `src/hooks/usePersistentState.ts`) and survive a refresh. Terminal and Blackbox use `decoder:v1:*` keys; Oracle history uses `decoder:v2:oracle-history` so older 16-glyph pulls are left behind and cannot crash the new book. Clear actions wipe the matching stored data. Fragment copy lives in `src/data/fragments.ts` and is easy to extend.
 
 ## Run
 
