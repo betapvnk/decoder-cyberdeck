@@ -66,10 +66,11 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,jpg,webp,ico,woff2,webmanifest}'],
-          // Never precache the album audio (~13 MB): it streams on demand. With no
-          // runtime route for /audio/, the browser fetches it natively, so Range
-          // requests (seeking, iOS playback) hit the network untouched.
-          globIgnores: ['audio/**'],
+          // Never precache the album audio (~13 MB) or the teaser video: they
+          // stream on demand. With no runtime route for /audio/ or /video/,
+          // the browser fetches them natively, so Range requests (seeking,
+          // iOS playback) hit the network untouched.
+          globIgnores: ['audio/**', 'video/**'],
           navigateFallback: 'index.html',
         },
       }),

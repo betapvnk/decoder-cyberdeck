@@ -2802,3 +2802,117 @@ button.tx-row-btn {
     animation: none;
   }
 }
+
+/* TRANSMISSION 00 teaser card — compact so the album Play + seek bar stay on a 390x844 phone */
+.tx-teaser {
+  margin: 0 0 6px;
+}
+
+.tx-teaser-kicker {
+  margin: 0 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--phosphor-dim);
+}
+
+.tx-teaser-stage {
+  position: relative;
+  width: 100%;
+  height: 120px;
+  overflow: hidden;
+  border-radius: 8px;
+  border: var(--hairline);
+  background: #000;
+  box-shadow: var(--glow-box);
+}
+
+.tx-teaser.is-open .tx-teaser-stage {
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.tx-teaser-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+  background: #000;
+}
+
+.tx-teaser.is-open .tx-teaser-video {
+  object-fit: contain;
+  object-position: center;
+}
+
+.tx-teaser-hit {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.tx-teaser.is-playing .tx-teaser-hit {
+  place-items: end;
+  padding: 8px 10px;
+}
+
+.tx-teaser-glyph {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid var(--phosphor);
+  color: var(--phosphor);
+  font-size: 20px;
+  line-height: 1;
+  padding-left: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow:
+    var(--glow-box),
+    inset 0 0 14px rgba(var(--phosphor-rgb) / 0.28);
+  text-shadow: var(--glow-text);
+  pointer-events: none;
+}
+
+.tx-teaser-glyph.is-pause {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  grid-template-columns: 6px 6px;
+  justify-content: center;
+  align-content: center;
+  column-gap: 5px;
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.tx-teaser-glyph.is-pause span {
+  width: 5px;
+  height: 14px;
+  background: var(--phosphor);
+  box-shadow: var(--glow-text);
+}
+
+/* Faint CRT scanlines over the poster / glyph so the play affordance matches the deck */
+.tx-teaser-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.22) 0 1px,
+    transparent 1px 3px
+  );
+  opacity: 0.7;
+}
+
+.tx-teaser.is-playing .tx-teaser-stage::after {
+  opacity: 0.35;
+}

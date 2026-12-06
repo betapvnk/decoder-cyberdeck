@@ -296,6 +296,7 @@ export const GUIDES: Record<GuideId, Guide> = {
     title: 'TRANSMISSIONS',
     what: 'The music player for the album DECODER. Elara, the singer in mXm and the face of the album, is on every cover. Tracks start locked, and you open them by playing the deck: the first one is free, the next opens when you solve a Signal of the Day, and a hidden one opens with a QR code found in the wild.',
     steps: [
+      'A compact TRANSMISSION 00 // TEASER sits at the top. Tap the poster to expand it and play the coming-soon clip of Elara, with sound. Playing the teaser pauses the album tracks, and hitting PLAY on a track pauses the teaser.',
       'Tap PLAY to start the first transmission, Bolt in the Dark. You can also tap any unlocked track in the list.',
       'Watch Elara on the cover: she bounces on the beat behind a color CRT glass. The bounce follows the song time, so it stays on beat if you pause or skip.',
       'Drag or tap the time bar to jump around in the song. Times on either side are how far you are and the total length. ◀◀ restarts if you are more than 3 seconds in, otherwise it goes to the previous unlocked track. ▶▶ skips to the next unlocked one. −10 and +10 jump ten seconds. REPEAT cycles ALL (loop the unlocked tracks), ONE (loop this track) and OFF (stop after the last one).',
@@ -304,6 +305,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       'Keep playing while you use the rest of the deck. A NOW PLAYING strip appears at the bottom of the screen, and the lock screen shows Elara with play, pause, skip and seek controls.',
     ],
     see: [
+      { label: 'TEASER', text: 'TRANSMISSION 00 is a short coming-soon clip of Elara. It starts as a small 16:9 thumbnail so the Play button and time bar below stay on screen. Tap it to expand and play; tap again to pause. It uses a regular video element, not the album player, so lock-screen controls stay tied to the music.' },
       { label: 'ELARA', text: 'The cover art of Elara, bouncing on each beat with a color CRT filter (scanlines, a faint color fringe, bloom and a curved glass). It uses the song time and the track tempo, not a live audio analyzer, so playback still works with the screen locked. If you prefer reduced motion, the bounce stops and the glass just glows softly.' },
       { label: 'VISUAL', text: 'Phosphor bars under the cover that pulse with the song and the beat. It is a visual effect that moves with the playback time and the lyrics, not a live analysis of the sound.' },
       { label: 'LYRICS', text: 'Section labels like [Verse 1] and [Chorus] stay in the text so you can see where you are.' },

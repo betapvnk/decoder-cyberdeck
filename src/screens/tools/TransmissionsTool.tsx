@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ElaraCover } from '../../components/ElaraCover'
+import { TeaserCard } from '../../components/TeaserCard'
 import { SeekBar } from '../../components/SeekBar'
 import { Visualizer } from '../../components/Visualizer'
 import { Button } from '../../components/ui/Button'
@@ -55,6 +56,8 @@ export function TransmissionsTool() {
 
   return (
     <div className="tool-body tx">
+      <TeaserCard />
+
       <div className="tx-now">
         <p className="tx-kicker">
           {trackOpen ? `TRANSMISSION ${pad(displayIndex)} · ${track.album}` : `[LOCKED] TRANSMISSION ${pad(displayIndex)}`}
