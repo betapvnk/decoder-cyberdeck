@@ -83,6 +83,43 @@
   gap: 8px;
 }
 
+/* TRANSMISSIONS: pin seek + transport in the visible deck, shrink Elara on short screens */
+.screen-tools:has(.tool-body.tx) {
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.screen-tools:has(.tool-body.tx) .ui-back {
+  flex: none;
+  margin-bottom: 8px;
+}
+
+.tool-body.tx {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.tx-player {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* Do not shrink to make room for the track list — the list scrolls in .tx-rest */
+  flex: 0 0 auto;
+}
+
+.tx-rest {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--phosphor-dim) #000;
+}
+
 .tool-output {
   margin: 0;
   padding: 10px;
@@ -1911,7 +1948,8 @@
 }
 
 .tx-now {
-  margin: 0 0 8px;
+  margin: 0;
+  flex: none;
 }
 
 .tx-kicker {
@@ -1937,9 +1975,18 @@
 
 .tx-cover {
   width: 100%;
-  margin: 8px 0 0;
+  margin: 0;
   aspect-ratio: 5 / 4;
-  max-height: 168px;
+  /* Shrink on short phones so the seek bar and transport stay on screen */
+  max-height: min(168px, 22vh);
+  min-height: 72px;
+  /* Size from width + aspect-ratio, capped by max-height. Do not flex-shrink
+     the art down to min-height just so the track list can sit on-screen. */
+  flex: none;
+  overflow: hidden;
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
 }
 
 .tx-cover-stage {
@@ -1947,6 +1994,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
+  contain: paint;
   border-radius: 10px;
   background: #000;
   border: var(--hairline);
@@ -1958,6 +2006,7 @@
   inset: 0;
   transform-origin: 50% 54%;
   will-change: transform;
+  /* Scale stays inside .tx-cover-stage / .tx-cover overflow */
 }
 
 .tx-cover-bounce picture,
@@ -2108,6 +2157,32 @@
   }
 }
 
+@media (max-height: 740px) {
+  .screen-tools:has(.tool-body.tx) .ui-back {
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+  }
+  .tool-body.tx,
+  .tx-player {
+    gap: 4px;
+  }
+  .tx-title {
+    font-size: 16px;
+  }
+  .tx-cover {
+    max-height: min(120px, 18vh);
+  }
+}
+
+@media (max-height: 680px) {
+  .tx-teaser-kicker {
+    margin-bottom: 2px;
+  }
+  .tx-cover {
+    max-height: min(100px, 16vh);
+  }
+}
+
 .tx-viz,
 .tx-lyrics {
   display: block;
@@ -2154,7 +2229,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 2px 0 4px;
+  margin: 0;
+  position: relative;
+  z-index: 2;
+  flex: none;
 }
 
 .tx-seek-hit {
@@ -2240,6 +2318,9 @@
   display: grid;
   grid-template-columns: 1fr 1.8fr 1fr;
   gap: 6px;
+  position: relative;
+  z-index: 2;
+  flex: none;
 }
 
 .tx-play {
@@ -2252,6 +2333,9 @@
   display: grid;
   grid-template-columns: 1fr 1.8fr 1fr;
   gap: 6px;
+  position: relative;
+  z-index: 2;
+  flex: none;
 }
 
 .tx-list {
@@ -2805,7 +2889,8 @@ button.tx-row-btn {
 
 /* TRANSMISSION 00 teaser card — compact so the album Play + seek bar stay on a 390x844 phone */
 .tx-teaser {
-  margin: 0 0 6px;
+  margin: 0;
+  flex: none;
 }
 
 .tx-teaser-kicker {
@@ -2818,7 +2903,7 @@ button.tx-row-btn {
 .tx-teaser-stage {
   position: relative;
   width: 100%;
-  height: 120px;
+  height: clamp(56px, 11vh, 88px);
   overflow: hidden;
   border-radius: 8px;
   border: var(--hairline);
@@ -2826,9 +2911,10 @@ button.tx-row-btn {
   box-shadow: var(--glow-box);
 }
 
+/* Stay compact while playing so the album controls do not get pushed off-screen */
 .tx-teaser.is-open .tx-teaser-stage {
-  height: auto;
-  aspect-ratio: 16 / 9;
+  height: clamp(56px, 14vh, 110px);
+  aspect-ratio: unset;
 }
 
 .tx-teaser-video {

@@ -56,162 +56,166 @@ export function TransmissionsTool() {
 
   return (
     <div className="tool-body tx">
-      <TeaserCard />
+      <div className="tx-player">
+        <TeaserCard />
 
-      <div className="tx-now">
-        <p className="tx-kicker">
-          {trackOpen ? `TRANSMISSION ${pad(displayIndex)} · ${track.album}` : `[LOCKED] TRANSMISSION ${pad(displayIndex)}`}
-        </p>
-        <p className="tx-title">{trackOpen ? track.title : '???'}</p>
-        <p className="tx-status" role="status">
-          {peek != null
-            ? 'LOCKED SIGNAL'
-            : p.playing
-              ? '▶ TRANSMITTING'
-              : p.time > 1
-                ? '❚❚ PAUSED'
-                : 'STANDBY'}
-        </p>
-      </div>
-
-      <ElaraCover
-        art={track.art}
-        bpm={track.bpm}
-        beatOffset={track.beatOffset}
-        playing={peek == null && p.playing}
-        locked={!trackOpen}
-        title={track.title}
-      />
-
-      <SeekBar
-        time={peek == null ? p.time : 0}
-        duration={duration}
-        ready={peek == null && p.durationReady}
-        disabled={peek != null || !trackOpen}
-        onSeek={seek}
-      />
-
-      <div className="tx-controls">
-        <Button variant="ghost" onClick={() => void run(prev)} aria-label="Previous track">
-          ◀◀
-        </Button>
-        <Button className="tx-play" onClick={() => void run(toggle)} aria-label={p.playing && peek == null ? 'Pause' : 'Play'}>
-          {p.playing && peek == null ? 'PAUSE' : 'PLAY'}
-        </Button>
-        <Button variant="ghost" onClick={() => void run(next)} aria-label="Next track">
-          ▶▶
-        </Button>
-      </div>
-      <div className="tx-skip">
-        <Button variant="ghost" onClick={() => { if (peek == null) seekBy(-10) }} aria-label="Back 10 seconds">
-          −10
-        </Button>
-        <Button variant="ghost" onClick={cycleRepeat} aria-label={`Repeat ${p.repeat}`}>
-          REPEAT {p.repeat.toUpperCase()}
-        </Button>
-        <Button variant="ghost" onClick={() => { if (peek == null) seekBy(10) }} aria-label="Forward 10 seconds">
-          +10
-        </Button>
-      </div>
-      {note || p.error ? (
-        <p className="pulse-error" role="alert">
-          {note ?? p.error}
-        </p>
-      ) : null}
-
-      <Segmented label="VIEW" compact value={view} options={VIEWS} onChange={setView} />
-      {view === 'viz' ? (
-        <Visualizer
-          playing={peek == null && p.playing}
-          lyrics={TRACKS[p.index]!.lyrics}
-          bpm={TRACKS[p.index]!.bpm}
-          beatOffset={TRACKS[p.index]!.beatOffset}
-        />
-      ) : (
-        <div
-          className="tx-lyrics"
-          ref={lyricsRef}
-          tabIndex={0}
-          aria-label={trackOpen ? `Lyrics for ${track.title}` : 'Lyrics locked'}
-          onWheel={() => (lastUserScroll.current = performance.now())}
-          onTouchMove={() => (lastUserScroll.current = performance.now())}
-        >
-          {trackOpen ? (
-            track.lyrics.map((l, i) => (
-              <p
-                key={i}
-                data-line={i}
-                className={`tx-line${l.text.startsWith('[') ? ' is-label' : ''}${i === line ? ' is-now' : ''}`}
-              >
-                {l.text}
-              </p>
-            ))
-          ) : (
-            <p className="tx-line is-label">[LOCKED] Unlock this transmission to read the lyrics.</p>
-          )}
+        <div className="tx-now">
+          <p className="tx-kicker">
+            {trackOpen ? `TRANSMISSION ${pad(displayIndex)} · ${track.album}` : `[LOCKED] TRANSMISSION ${pad(displayIndex)}`}
+          </p>
+          <p className="tx-title">{trackOpen ? track.title : '???'}</p>
+          <p className="tx-status" role="status">
+            {peek != null
+              ? 'LOCKED SIGNAL'
+              : p.playing
+                ? '▶ TRANSMITTING'
+                : p.time > 1
+                  ? '❚❚ PAUSED'
+                  : 'STANDBY'}
+          </p>
         </div>
-      )}
 
-      <ol className="tx-list" aria-label="Tracks">
-        {TRACKS.map((t, i) => {
-          const isOpen = open.includes(i)
-          const current = i === displayIndex
-          return (
-            <li key={t.id} className={`tx-row${current ? ' is-current' : ''}${isOpen ? '' : ' is-locked'}`}>
-              {isOpen ? (
-                <button
-                  type="button"
-                  className="tx-row-btn"
-                  onClick={() => {
-                    setPeek(null)
-                    if (i === p.index && p.playing) pause()
-                    else void run(() => playIndex(i))
-                  }}
-                  aria-label={`${i === p.index && p.playing ? 'Pause' : 'Play'} ${t.title}`}
+        <ElaraCover
+          art={track.art}
+          bpm={track.bpm}
+          beatOffset={track.beatOffset}
+          playing={peek == null && p.playing}
+          locked={!trackOpen}
+          title={track.title}
+        />
+
+        <SeekBar
+          time={peek == null ? p.time : 0}
+          duration={duration}
+          ready={peek == null && p.durationReady}
+          disabled={peek != null || !trackOpen}
+          onSeek={seek}
+        />
+
+        <div className="tx-controls">
+          <Button variant="ghost" onClick={() => void run(prev)} aria-label="Previous track">
+            ◀◀
+          </Button>
+          <Button className="tx-play" onClick={() => void run(toggle)} aria-label={p.playing && peek == null ? 'Pause' : 'Play'}>
+            {p.playing && peek == null ? 'PAUSE' : 'PLAY'}
+          </Button>
+          <Button variant="ghost" onClick={() => void run(next)} aria-label="Next track">
+            ▶▶
+          </Button>
+        </div>
+        <div className="tx-skip">
+          <Button variant="ghost" onClick={() => { if (peek == null) seekBy(-10) }} aria-label="Back 10 seconds">
+            −10
+          </Button>
+          <Button variant="ghost" onClick={cycleRepeat} aria-label={`Repeat ${p.repeat}`}>
+            REPEAT {p.repeat.toUpperCase()}
+          </Button>
+          <Button variant="ghost" onClick={() => { if (peek == null) seekBy(10) }} aria-label="Forward 10 seconds">
+            +10
+          </Button>
+        </div>
+        {note || p.error ? (
+          <p className="pulse-error" role="alert">
+            {note ?? p.error}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="tx-rest">
+        <Segmented label="VIEW" compact value={view} options={VIEWS} onChange={setView} />
+        {view === 'viz' ? (
+          <Visualizer
+            playing={peek == null && p.playing}
+            lyrics={TRACKS[p.index]!.lyrics}
+            bpm={TRACKS[p.index]!.bpm}
+            beatOffset={TRACKS[p.index]!.beatOffset}
+          />
+        ) : (
+          <div
+            className="tx-lyrics"
+            ref={lyricsRef}
+            tabIndex={0}
+            aria-label={trackOpen ? `Lyrics for ${track.title}` : 'Lyrics locked'}
+            onWheel={() => (lastUserScroll.current = performance.now())}
+            onTouchMove={() => (lastUserScroll.current = performance.now())}
+          >
+            {trackOpen ? (
+              track.lyrics.map((l, i) => (
+                <p
+                  key={i}
+                  data-line={i}
+                  className={`tx-line${l.text.startsWith('[') ? ' is-label' : ''}${i === line ? ' is-now' : ''}`}
                 >
-                  <img className="tx-thumb" src={artJpg(t.art)} alt="" />
-                  <span className="tx-num">{pad(i)}</span>
-                  <span className="tx-row-name">
-                    {t.title}
-                    <small>{t.hint.startsWith('FIRST') ? t.hint : `UNLOCKED · ${t.artist}`}</small>
-                  </span>
-                  <span className="tx-row-dur">{i === p.index && p.playing ? '▶' : formatClock(t.durationSec)}</span>
-                </button>
-              ) : (
-                <div className="tx-row-btn">
+                  {l.text}
+                </p>
+              ))
+            ) : (
+              <p className="tx-line is-label">[LOCKED] Unlock this transmission to read the lyrics.</p>
+            )}
+          </div>
+        )}
+
+        <ol className="tx-list" aria-label="Tracks">
+          {TRACKS.map((t, i) => {
+            const isOpen = open.includes(i)
+            const current = i === displayIndex
+            return (
+              <li key={t.id} className={`tx-row${current ? ' is-current' : ''}${isOpen ? '' : ' is-locked'}`}>
+                {isOpen ? (
                   <button
                     type="button"
-                    className="tx-row-preview"
-                    onClick={() => setPeek(i)}
-                    aria-label={`Locked transmission ${pad(i)}, preview the cover`}
+                    className="tx-row-btn"
+                    onClick={() => {
+                      setPeek(null)
+                      if (i === p.index && p.playing) pause()
+                      else void run(() => playIndex(i))
+                    }}
+                    aria-label={`${i === p.index && p.playing ? 'Pause' : 'Play'} ${t.title}`}
                   >
-                    <img className="tx-thumb is-locked" src={artJpg(t.art)} alt="" />
+                    <img className="tx-thumb" src={artJpg(t.art)} alt="" />
                     <span className="tx-num">{pad(i)}</span>
                     <span className="tx-row-name">
-                      [LOCKED] TRANSMISSION {pad(i)}
-                      <small>{t.hint}</small>
+                      {t.title}
+                      <small>{t.hint.startsWith('FIRST') ? t.hint : `UNLOCKED · ${t.artist}`}</small>
                     </span>
+                    <span className="tx-row-dur">{i === p.index && p.playing ? '▶' : formatClock(t.durationSec)}</span>
                   </button>
-                  <span className="tx-row-dur">
-                    {t.id === 'track-02' ? (
-                      <Button variant="ghost" compact onClick={() => navigate('tools')}>
-                        SIGNAL
-                      </Button>
-                    ) : (
-                      <Button variant="ghost" compact onClick={() => navigate('tools', 'scan')}>
-                        SCAN
-                      </Button>
-                    )}
-                  </span>
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ol>
-      <p className="ui-hint">
-        Keeps playing when you switch screens or lock your phone. REPEAT only cycles through tracks you have unlocked.
-      </p>
+                ) : (
+                  <div className="tx-row-btn">
+                    <button
+                      type="button"
+                      className="tx-row-preview"
+                      onClick={() => setPeek(i)}
+                      aria-label={`Locked transmission ${pad(i)}, preview the cover`}
+                    >
+                      <img className="tx-thumb is-locked" src={artJpg(t.art)} alt="" />
+                      <span className="tx-num">{pad(i)}</span>
+                      <span className="tx-row-name">
+                        [LOCKED] TRANSMISSION {pad(i)}
+                        <small>{t.hint}</small>
+                      </span>
+                    </button>
+                    <span className="tx-row-dur">
+                      {t.id === 'track-02' ? (
+                        <Button variant="ghost" compact onClick={() => navigate('tools')}>
+                          SIGNAL
+                        </Button>
+                      ) : (
+                        <Button variant="ghost" compact onClick={() => navigate('tools', 'scan')}>
+                          SCAN
+                        </Button>
+                      )}
+                    </span>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+        <p className="ui-hint">
+          Keeps playing when you switch screens or lock your phone. REPEAT only cycles through tracks you have unlocked.
+        </p>
+      </div>
     </div>
   )
 }
