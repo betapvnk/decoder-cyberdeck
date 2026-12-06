@@ -1,0 +1,96 @@
+/* TRANSMISSIONS tests: unlock gating for the three tracks and playlist skipping. Run: npm test */
+import assert from 'node:assert/strict'
+import { TRACKS, UNLOCKS, CODE_UNLOCKS } from '../src/data/album.ts'
+import { applyUnlocks, emptyProgress, hashCode, redeemCode, solveSignal, dailySignal } from '../src/lib/progress.ts'
+import { SIGNALS, SIGNAL_KEYS } from '../src/data/album.ts'
+import { activeLine, formatClock, nextIndex, restoreIndex, unlockedIndexes, vizBars } from '../src/lib/playlist.ts'
+
+const out: string[] = []
+const rel = Date.parse('2027-02-13T00:00:00-08:00')
+const now = Date.parse('2026-12-05T12:00:00-08:00')
+const unlockedOf = (p: ReturnType<typeof emptyProgress>) => applyUnlocks(p, UNLOCKS, now, rel).progress.unlocked
+
+// --- data sanity ---
+assert.deepEqual(TRACKS.map((t) => t.title), ['Bolt in the Dark', 'Ghost Meets Machine', 'A Greater Simulation'])
+assert.deepEqual(TRACKS.map((t) => t.slug), ['bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation'])
+for (const t of TRACKS) {
+  assert.ok(UNLOCKS.some((u) => u.id === t.id && u.kind === 'track'), `${t.id} has an unlock`)
+  assert.ok(t.lyrics.length > 20 && t.lyrics.some((l) => l.text.startsWith('[')), `${t.slug} lyrics keep section labels`)
+  assert.ok(t.lyrics.every((l, i) => i === 0 || l.t >= t.lyrics[i - 1]!.t), `${t.slug} cue times ascend`)
+  assert.ok(t.lyrics.at(-1)!.t < t.durationSec)
+  assert.ok(!/tears on ember/i.test(JSON.stringify({ ...t, lyrics: undefined })), 'old title nowhere in metadata')
+}
+out.push('3 tracks in order, lyrics with section labels, timed cues ascend')
+
+// --- unlock gating ---
+{
+  let p = emptyProgress()
+  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0], 'fresh install: only Bolt in the Dark')
+  // First Signal of the Day unlocks Ghost Meets Machine
+  const sig = dailySignal('2026-12-05', SIGNALS, SIGNAL_KEYS)
+  p = solveSignal(p, sig, sig.plain).progress
+  assert.equal(p.solved.length, 1)
+  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0, 1], 'signals >= 1 unlocks track 2')
+  // A Greater Simulation never unlocks by streak/signals/release, only by code
+  const rich = { ...p, solved: Array.from({ length: 40 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`), streak: { ...p.streak, best: 99 } }
+  assert.ok(!applyUnlocks(rich, UNLOCKS, rel + 1e9, rel).progress.unlocked.includes('track-03'))
+  // shipped code table points to track 3, hash-only
+  assert.ok(Object.values(CODE_UNLOCKS).includes('track-03'))
+  const table = { [await hashCode('test-0003')]: 'track-03' }
+  const r = await redeemCode(p, 'TEST-0003', table)
+  assert.equal(r.status, 'unlocked')
+  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(r.progress)), [0, 1, 2])
+  out.push('gating: fresh=[Bolt]; first signal → +Ghost; only a code → +A Greater Simulation')
+}
+
+// --- playlist skipping locked ---
+{
+  const only0 = ['track-01']
+  const t0t2 = ['track-01', 'track-03']
+  const all = ['track-01', 'track-02', 'track-03']
+  // next from 0 skips locked Ghost
+  assert.equal(nextIndex(TRACKS, t0t2, 0, 1, 'all'), 2)
+  assert.equal(nextIndex(TRACKS, t0t2, 2, -1, 'all'), 0)
+  // end-of-track auto-advance
+  assert.equal(nextIndex(TRACKS, t0t2, 0, 1, 'all', true), 2)
+  assert.equal(nextIndex(TRACKS, t0t2, 2, 1, 'all', true), 0, 'ALL wraps to first unlocked')
+  assert.equal(nextIndex(TRACKS, t0t2, 2, 1, 'off', true), null, 'OFF stops after last unlocked')
+  assert.equal(nextIndex(TRACKS, all, 1, 1, 'one', true), 1, 'ONE replays')
+  assert.equal(nextIndex(TRACKS, only0, 0, 1, 'all', true), 0, 'single unlocked track loops under ALL')
+  assert.equal(nextIndex(TRACKS, only0, 0, 1, 'off', true), null)
+  assert.equal(nextIndex(TRACKS, [], 0, 1, 'all'), null, 'nothing unlocked → nowhere to go')
+  // a locked "current" (e.g. relocked) still lands on an unlocked neighbour
+  assert.equal(nextIndex(TRACKS, ['track-03'], 0, 1, 'all'), 2)
+  // manual next in OFF stays at the end
+  assert.equal(nextIndex(TRACKS, all, 2, 1, 'off'), null)
+  // never returns a locked index, any starting point / mode
+  for (const unlocked of [only0, t0t2, ['track-02'], all]) for (const cur of [0, 1, 2]) for (const dir of [1, -1] as const)
+    for (const mode of ['all', 'one', 'off'] as const) for (const ended of [true, false]) {
+      const n = nextIndex(TRACKS, unlocked, cur, dir, mode, ended)
+      assert.ok(n === null || unlocked.includes(TRACKS[n]!.id), `locked index returned: ${unlocked} ${cur} ${dir} ${mode}`)
+    }
+  // restoring a saved track
+  assert.equal(restoreIndex(TRACKS, t0t2, 'track-03'), 2)
+  assert.equal(restoreIndex(TRACKS, only0, 'track-03'), 0, 'saved track now locked → first unlocked')
+  assert.equal(restoreIndex(TRACKS, only0, null), 0)
+  out.push('playlist: next/prev/ended skip locked tracks; ALL wraps, ONE replays, OFF stops; restore ignores locked')
+}
+
+// --- lyric timing + helpers ---
+{
+  const lines = TRACKS[0]!.lyrics
+  assert.equal(activeLine(lines, 0), -1)
+  assert.equal(activeLine(lines, lines[3]!.t), 3)
+  assert.equal(activeLine(lines, lines[3]!.t + 0.01), 3)
+  assert.equal(activeLine(lines, 9999), lines.length - 1)
+  assert.equal(formatClock(312), '5:12')
+  assert.equal(formatClock(NaN), '0:00')
+  const bars = vizBars(32, 12.3, 0.4, 1)
+  assert.equal(bars.length, 32)
+  assert.ok(bars.every((b) => b >= 0 && b <= 1))
+  assert.deepEqual(bars, vizBars(32, 12.3, 0.4, 1), 'deterministic')
+  out.push('lyric cue lookup, clock format, visualizer bars in range')
+}
+
+console.log(out.map((l) => `✓ ${l}`).join('\n'))
+console.log('music tests passed')

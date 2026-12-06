@@ -21,7 +21,9 @@ import { pickConsultStatus } from '../lib/oracleConsult'
 import { formatTerminalSpread, hashSpread, pullSpread } from '../lib/oracleSpread'
 import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
 import { getTelemetry } from '../lib/telemetry'
-import { ALBUM_TITLE, UNLOCKS } from '../data/album'
+import { ALBUM_TITLE, TRACKS, UNLOCKS } from '../data/album'
+import { getPlayerState, pause as pausePlayer, play as playPlayer, playIndex } from '../lib/player'
+import { formatClock, unlockedIndexes } from '../lib/playlist'
 import { RELEASE_MS, getProgress, redeem, submitSignal, todaysSignal, unlockTitle } from '../hooks/useProgress'
 import { countdown, formatCountdown as formatRelease, formatStreak, normalizeCode, parseUnlockPayload, streakStatus } from '../lib/progress'
 import { toBase64, fromBase64 } from '../lib/textCodec'
@@ -73,6 +75,9 @@ const HELP_LINES = [
   '  signal               today\'s coded signal (crack it in CIPHER)',
   '  solve <answer>       submit the decoded signal',
   '  countdown            album release countdown',
+  '  play [n]             play a transmission (album track)',
+  '  pause                pause the music',
+  '  tracks               list tracks and lock state',
   '  redeem <code>        enter a DECODER: code found in the wild',
   '  ping                 uplink echo',
   '  uptime               time since this session boot',
@@ -115,6 +120,9 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId }> = 
   scan: { screen: 'tools', tool: 'scan' },
   qr: { screen: 'tools', tool: 'scan' },
   archive: { screen: 'tools', tool: 'archive' },
+  transmissions: { screen: 'tools', tool: 'transmissions' },
+  music: { screen: 'tools', tool: 'transmissions' },
+  player: { screen: 'tools', tool: 'transmissions' },
   vault: { screen: 'tools', tool: 'archive' },
   calc: { screen: 'tools', tool: 'calc' },
   calculator: { screen: 'tools', tool: 'calc' },
@@ -288,6 +296,40 @@ export function Terminal() {
               ]
             : 'no lock. check the hint (type signal) and try again.',
         )
+        return
+      }
+      case 'tracks': {
+        const open = unlockedIndexes(TRACKS, getProgress().unlocked)
+        const cur = getPlayerState()
+        enqueue([
+          `TRANSMISSIONS  ${open.length}/${TRACKS.length} unlocked   album ${ALBUM_TITLE.toLowerCase()}`,
+          ...TRACKS.map((t, i) => {
+            const n = String(i + 1).padStart(2, '0')
+            const on = cur.playing && cur.index === i ? '▶' : ' '
+            return open.includes(i)
+              ? `${on} ${n}  ${t.title}  ${formatClock(t.durationSec)}`
+              : `  ${n}  [LOCKED] TRANSMISSION ${n}  -  ${t.hint.toLowerCase()}`
+          }),
+          'play <n> to start one. open music for the full player.',
+        ])
+        return
+      }
+      case 'pause':
+        pausePlayer()
+        enqueue(getPlayerState().started ? 'paused.' : 'nothing is playing. try: play')
+        return
+      case 'play': {
+        // Called straight from the key press (no await before it) so the browser allows sound.
+        const n = args ? Number.parseInt(args, 10) : NaN
+        if (args && (!Number.isFinite(n) || n < 1 || n > TRACKS.length)) {
+          enqueue(`usage: play [1-${TRACKS.length}]   (type tracks to list them)`)
+          return
+        }
+        const started = args ? playIndex(n - 1) : playPlayer()
+        void started.then((r) => {
+          const st = getPlayerState()
+          enqueue(r.ok ? `▶ ${TRACKS[st.index]!.title}  (pause to stop, open music for lyrics)` : (r.reason ?? 'could not play'))
+        })
         return
       }
       case 'countdown':

@@ -61,7 +61,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
 
   // milestones unlock
   const u = applyUnlocks(p, UNLOCKS, at('2026-12-12T10:00:00'), at('2027-02-13T00:00:00'))
-  assert.deepEqual(u.newly.sort(), ['track-01'], 'best 5 → only the 3-day milestone')
+  assert.deepEqual(u.newly.sort(), ['message-03', 'track-01'], 'best 5 → free first transmission + the 3-day milestone')
 }
 
 // --- deterministic daily signal ---
@@ -131,7 +131,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.equal(formatCountdown(countdown(rel - (23 * 86400 + 4 * 3600 + 11 * 60 + 9) * 1000, rel)), 'RELEASE IN 23D 04H 11M 09S')
   assert.equal(formatCountdown(countdown(rel + 1, rel)), 'TRANSMISSION LIVE')
   const u = applyUnlocks(emptyProgress(), UNLOCKS, rel + 1000, rel)
-  assert.deepEqual(u.newly, ['track-title'])
+  assert.deepEqual(u.newly.sort(), ['track-01', 'track-title'])
   const s = sanitizeProgress({ streak: { current: 3, lastDay: 'bad' }, skin: 'neon', solved: ['2026-12-01', 5] })
   assert.equal(s.streak.lastDay, null)
   assert.equal(s.streak.best, 3)

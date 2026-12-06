@@ -72,6 +72,11 @@ export const SAMPLE_TOOLS = [
     blurb: 'Steady click, 30-300 BPM, tap tempo, odd meters.',
   },
   {
+    id: 'transmissions',
+    name: 'TRANSMISSIONS',
+    blurb: 'Album tracks. More open as you play.',
+  },
+  {
     id: 'scan',
     name: 'SCAN',
     blurb: 'Read QR codes. Some of them open the archive.',

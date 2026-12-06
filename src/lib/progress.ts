@@ -141,6 +141,8 @@ export function requirementMet(item: UnlockItem, p: Progress, ms: number, releas
       return p.solved.length >= r.count
     case 'release':
       return ms >= releaseMs
+    case 'free':
+      return true
     case 'code':
       return false // only via redeemCode
   }
@@ -168,6 +170,8 @@ export function requirementLabel(item: UnlockItem): string {
       return 'SCAN A CODE FOUND IN THE WILD'
     case 'release':
       return 'RELEASE DAY'
+    case 'free':
+      return 'FREE'
   }
 }
 

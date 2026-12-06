@@ -6,6 +6,8 @@ import { SAMPLE_TOOLS, type SampleToolId } from '../data/sample'
 import { useDeckRoute } from '../hooks/useDeckRoute'
 import { useGuide } from '../hooks/useGuide'
 import { SignalTile } from '../components/SignalTile'
+import { TransmissionsTile } from '../components/TransmissionsTile'
+import { TransmissionsTool } from './tools/TransmissionsTool'
 import { ArchiveTool } from './tools/ArchiveTool'
 import { BlackboxTool } from './tools/BlackboxTool'
 import { CalcTool } from './tools/CalcTool'
@@ -35,6 +37,7 @@ const PANELS: Record<SampleToolId, ComponentType> = {
   metronome: MetronomeTool,
   scan: ScanTool,
   archive: ArchiveTool,
+  transmissions: TransmissionsTool,
   calc: CalcTool,
 }
 
@@ -79,6 +82,7 @@ function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
       </header>
       <GuidePanel id="tools" open={guide.open} onClose={guide.close} />
       <SignalTile />
+      <TransmissionsTile />
       <div className="tool-grid">
         {SAMPLE_TOOLS.map((item, i) => (
           <button

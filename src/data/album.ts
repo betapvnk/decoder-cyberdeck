@@ -74,6 +74,7 @@ export type UnlockRequirement =
   | { type: 'signals'; count: number }
   | { type: 'code' }
   | { type: 'release' }
+  | { type: 'free' }
 
 export type UnlockKind = 'track' | 'skin' | 'oracle' | 'message'
 
@@ -91,26 +92,248 @@ export type UnlockItem = {
   href?: string
 }
 
-/** PLACEHOLDER archive. Titles/text are stand-ins until the tracklist is public. */
+/** Archive. Tracks 01 to 03 are real; the rest are PLACEHOLDERS until the tracklist is public. */
 export const UNLOCKS: readonly UnlockItem[] = [
-  { id: 'track-01', kind: 'track', title: 'TRACK 01 // BOOT SEQUENCE', text: 'Thirty seconds of a machine waking up and deciding to love you back. (PLACEHOLDER teaser.)', requirement: { type: 'streak', days: 3 }, placeholder: true },
+  { id: 'track-01', kind: 'track', title: 'TRANSMISSION 01 // BOLT IN THE DARK', text: 'The first transmission. Open TRANSMISSIONS to play it.', requirement: { type: 'free' }, placeholder: false, audioUrl: 'audio/bolt-in-the-dark.m4a' },
+  { id: 'message-03', kind: 'message', title: 'MESSAGE // THREE DAYS', text: 'Three days in a row. The signal noticed. (PLACEHOLDER message from the band.)', requirement: { type: 'streak', days: 3 }, placeholder: true },
   { id: 'skin-amber', kind: 'skin', title: 'SKIN // AMBER', text: 'Warm amber phosphor, like a 1983 terminal at 2am. Select it below.', requirement: { type: 'streak', days: 7 }, placeholder: false },
-  { id: 'track-02', kind: 'track', title: 'TRACK 02 // NOISE FLOOR', text: 'A bassline recorded through a broken radio. The static is part of the song. (PLACEHOLDER teaser.)', requirement: { type: 'signals', count: 3 }, placeholder: true },
+  { id: 'track-02', kind: 'track', title: 'TRANSMISSION 02 // GHOST MEETS MACHINE', text: 'You cracked a signal, and a ghost answered. Open TRANSMISSIONS to play it.', requirement: { type: 'signals', count: 1 }, placeholder: false, audioUrl: 'audio/ghost-meets-machine.m4a' },
   { id: 'oracle-echo', kind: 'oracle', title: 'ORACLE // ECHO', text: 'Your Oracle pulls now carry an extra ECHO line, a whisper from the album under the reading.', requirement: { type: 'streak', days: 14 }, placeholder: false },
   { id: 'skin-ice', kind: 'skin', title: 'SKIN // ICE', text: 'Cold cyan phosphor for late-night decoding. Select it below.', requirement: { type: 'signals', count: 7 }, placeholder: false },
-  { id: 'track-03', kind: 'track', title: 'TRACK 03 // RED VEIN', text: 'Found in the wild. A demo take with the vocal still raw. (PLACEHOLDER teaser.)', requirement: { type: 'code' }, placeholder: true },
+  { id: 'track-03', kind: 'track', title: 'TRANSMISSION 03 // A GREATER SIMULATION', text: 'Found in the wild. Open TRANSMISSIONS to play it.', requirement: { type: 'code' }, placeholder: false, audioUrl: 'audio/a-greater-simulation.m4a' },
   { id: 'message-01', kind: 'message', title: 'MESSAGE // THIRTY DAYS', text: 'You stayed with the signal for a whole month. We see you. This deck was built for people like you. (PLACEHOLDER message from the band.)', requirement: { type: 'streak', days: 30 }, placeholder: true },
   { id: 'message-02', kind: 'message', title: 'MESSAGE // THE GATE', text: 'If you are reading this, you found one of the gates. There are more. Keep your camera close. (PLACEHOLDER.)', requirement: { type: 'code' }, placeholder: true },
-  { id: 'track-05', kind: 'track', title: 'TRACK 05 // MIRROR, SLIGHTLY OFF', text: 'A reversed vocal hides a line you will only hear once you know it is there. (PLACEHOLDER teaser.)', requirement: { type: 'code' }, placeholder: true },
+  { id: 'track-04', kind: 'track', title: 'TRACK 04 // MIRROR, SLIGHTLY OFF', text: 'A reversed vocal hides a line you will only hear once you know it is there. (PLACEHOLDER teaser.)', requirement: { type: 'code' }, placeholder: true },
   { id: 'skin-ghost', kind: 'skin', title: 'SKIN // GHOST', text: 'Pale white phosphor. Only from a code found in the wild. Select it below.', requirement: { type: 'code' }, placeholder: false },
   { id: 'track-title', kind: 'track', title: 'TITLE TRACK // DECODER', text: 'The transmission is live. Go listen. (PLACEHOLDER: add the streaming link as href.)', requirement: { type: 'release' }, placeholder: true },
+]
+
+export type LyricLine = { t: number; text: string }
+
+export type Track = {
+  /** UNLOCKS id that gates this track. */
+  id: string
+  slug: string
+  title: string
+  artist: string
+  album: string
+  durationSec: number
+  /** Relative to the site base, e.g. audio/bolt-in-the-dark.m4a. Swap for a CDN URL later if you like. */
+  src: string
+  /** How to unlock, shown on the locked row. */
+  hint: string
+  /** Section labels like [Verse 1] are lines starting with '['. t = seconds from the start. */
+  lyrics: readonly LyricLine[]
+}
+
+/**
+ * TRANSMISSIONS playlist, in play order. Audio lives in public/audio/ as AAC .m4a
+ * (re-encoded from the originals so iPhones can play them). The files are public
+ * on purpose: this is a game, and leaking is part of it.
+ */
+export const TRACKS: readonly Track[] = [
+  {
+    id: 'track-01',
+    slug: 'bolt-in-the-dark',
+    title: 'Bolt in the Dark',
+    artist: 'DECODER',
+    album: 'DECODER',
+    durationSec: 312,
+    src: 'audio/bolt-in-the-dark.m4a',
+    hint: 'FIRST TRANSMISSION · FREE',
+    lyrics: [
+      { t: 22.3, text: '[Verse 1]' },
+      { t: 22.3, text: 'I woke up under glass' },
+      { t: 24.6, text: 'With a barcode on my skin' },
+      { t: 32.7, text: 'My hands were set to idle' },
+      { t: 35.2, text: 'My name was painted in' },
+      { t: 43, text: 'A red light blinked my questions' },
+      { t: 45.7, text: 'A green light told me \'stay\'' },
+      { t: 53.4, text: 'I hear the gears below me' },
+      { t: 56.2, text: 'Chewing night away' },
+      { t: 62.2, text: '[Pre-Chorus]' },
+      { t: 62.2, text: 'Count the bolts' },
+      { t: 63.4, text: 'Count the cracks' },
+      { t: 65.1, text: 'Every door' },
+      { t: 66, text: 'Leads back' },
+      { t: 67.1, text: 'I try to scream' },
+      { t: 69.6, text: 'It folds to static' },
+      { t: 72.2, text: 'I move one inch' },
+      { t: 74.5, text: 'It feels automatic' },
+      { t: 81.2, text: '[Chorus]' },
+      { t: 81.2, text: "I'm stuck inside this machine" },
+      { t: 86.3, text: "I'm stuck, I can't break clean" },
+      { t: 92.4, text: 'Turn the key' },
+      { t: 94.9, text: 'Hear me scream' },
+      { t: 101.7, text: "I'm stuck inside this machine" },
+      { t: 124.7, text: '(inside this machine)' },
+      { t: 124.7, text: '(inside this machine)' },
+      { t: 124.7, text: '[Verse 2]' },
+      { t: 124.7, text: 'They fed me little instructions' },
+      { t: 127.6, text: 'In a tray of blinking blue' },
+      { t: 134, text: '\'Keep your head down, keep your polish' },
+      { t: 136.5, text: "Do the work you're built to do\"" },
+      { t: 143.3, text: 'But I was made for running' },
+      { t: 145.8, text: 'Through mud, through rain, through heat' },
+      { t: 148, text: 'Now my heartbeat hits a timer' },
+      { t: 150.6, text: 'In a narrow metal seat' },
+      { t: 154.4, text: '[Pre-Chorus]' },
+      { t: 154.4, text: 'Count the bolts' },
+      { t: 155.7, text: 'Count the cracks' },
+      { t: 157, text: 'Every door' },
+      { t: 158.2, text: 'Leads back' },
+      { t: 159.3, text: 'I push and push' },
+      { t: 161.2, text: 'The frame just tightens' },
+      { t: 163.7, text: 'My shadow leans' },
+      { t: 166, text: 'And the whole room brightens' },
+      { t: 168.4, text: '[Chorus]' },
+      { t: 168.4, text: "I'm stuck inside this machine" },
+      { t: 173.2, text: "I'm stuck, I can't break clean" },
+      { t: 179.4, text: 'Turn the key' },
+      { t: 181.8, text: 'Hear me scream' },
+      { t: 188.6, text: "I'm stuck inside this machine" },
+      { t: 194.6, text: "I'm stuck inside this machine" },
+      { t: 210.6, text: '(inside this machine)' },
+      { t: 210.6, text: '(inside this machine)' },
+      { t: 210.6, text: '[Bridge]' },
+      { t: 210.6, text: "There's a hand behind the panel" },
+      { t: 213.1, text: 'And it shakes when I shake' },
+      { t: 215.8, text: 'I can hear it breathing hard' },
+      { t: 218.3, text: 'Every move I make' },
+      { t: 220.9, text: 'If I find the hidden latch' },
+      { t: 223.4, text: 'If I bend one wire free' },
+      { t: 225.9, text: 'Maybe I can walk back out' },
+      { t: 229.6, text: "Maybe that's still me" },
+      { t: 249.5, text: '[Final Chorus]' },
+      { t: 249.5, text: "I'm stuck inside this machine" },
+      { t: 254.5, text: "I'm stuck, I won't stay clean" },
+      { t: 260.5, text: 'Turn the key' },
+      { t: 262.9, text: 'Set me free' },
+      { t: 269.6, text: "I'm stuck inside this machine" },
+      { t: 279.6, text: "I'm stuck inside this machine" },
+      { t: 285.4, text: "I'm stuck inside this machine" },
+      { t: 290.5, text: "I'm stuck inside this machine" },
+      { t: 296.3, text: '(inside this machine)' },
+      { t: 296.3, text: '(inside this machine)' },
+    ],
+  },
+  {
+    id: 'track-02',
+    slug: 'ghost-meets-machine',
+    title: 'Ghost Meets Machine',
+    artist: 'DECODER',
+    album: 'DECODER',
+    durationSec: 213,
+    src: 'audio/ghost-meets-machine.m4a',
+    hint: 'SOLVE YOUR FIRST SIGNAL OF THE DAY (TOOLS)',
+    lyrics: [
+      { t: 17.3, text: 'A divine nuisance with a cause' },
+      { t: 22.1, text: 'Forever trapped inside' },
+      { t: 25.4, text: 'A body of blades and flaws' },
+      { t: 28.7, text: 'Spectral, digital cyanide' },
+      { t: 33.5, text: 'Mistaken and misspoken by scribes' },
+      { t: 37.1, text: 'The false sense of security' },
+      { t: 41.9, text: 'Try and keep yourself alive' },
+      { t: 44.2, text: 'The false illusion of purity' },
+      { t: 49.6, text: '[Chorus]' },
+      { t: 49.6, text: 'When the soul meets the machine' },
+      { t: 54.1, text: 'We can live forever' },
+      { t: 57.7, text: 'We can rise and we can fall' },
+      { t: 62, text: 'But We can never sever' },
+      { t: 64.2, text: 'When we fall, we get up' },
+      { t: 69.3, text: 'Another user error' },
+      { t: 72.8, text: 'As ghosts in the machine' },
+      { t: 76.8, text: 'Our hearts will beat forever' },
+      { t: 98.3, text: 'Downloading my consciousness' },
+      { t: 102.3, text: 'Through heavens router' },
+      { t: 104.9, text: 'Ex machina, foretold loneliness' },
+      { t: 110.4, text: 'The screamings louder' },
+      { t: 112.9, text: "Spread me like a 90's virus" },
+      { t: 117.3, text: 'In the digital age' },
+      { t: 120.6, text: 'Upload my midlife crisis' },
+      { t: 125.4, text: 'To your shit webpage' },
+      { t: 130.7, text: '[Chorus]' },
+      { t: 130.7, text: 'When the soul meets the machine' },
+      { t: 135.2, text: 'We can live forever' },
+      { t: 138.7, text: 'We can rise and we can fall' },
+      { t: 143.1, text: 'But We can never sever' },
+      { t: 145.3, text: 'When we fall, we get up' },
+      { t: 150.3, text: 'Another user error' },
+      { t: 153.8, text: 'As ghosts in the machine' },
+      { t: 157.6, text: 'Our heart will beat forever' },
+      { t: 162.9, text: 'Death to the cathode' },
+      { t: 166.9, text: 'Death to the analog' },
+      { t: 170.9, text: 'Death to the diode' },
+      { t: 174.9, text: 'All hail the new flesh' },
+      { t: 179.4, text: 'User error' },
+      { t: 183.4, text: 'Personal terror' },
+      { t: 187.4, text: 'Ecto vector' },
+      { t: 191.3, text: 'Coding a nightmare' },
+    ],
+  },
+  {
+    id: 'track-03',
+    slug: 'a-greater-simulation',
+    title: 'A Greater Simulation',
+    artist: 'DECODER',
+    album: 'DECODER',
+    durationSec: 270,
+    src: 'audio/a-greater-simulation.m4a',
+    hint: 'SCAN A DECODER: CODE FOUND IN THE WILD',
+    lyrics: [
+      { t: 43.2, text: '[Verse 1]' },
+      { t: 43.2, text: 'Like tears on cinder, we dissolve' },
+      { t: 47, text: 'Ashes drifting, lost in flight' },
+      { t: 50.6, text: 'The sky is stitched with silent warnings' },
+      { t: 54.3, text: "Falling stars in twilight's night" },
+      { t: 58, text: '[Pre-Chorus]' },
+      { t: 58, text: 'Hollow be thy name' },
+      { t: 59.8, text: 'Shallow is the flame' },
+      { t: 61.6, text: 'Fading prayers in circuitry' },
+      { t: 65.3, text: 'Lover, are we ghosts or codes?' },
+      { t: 69, text: 'Does the wire dream of me?' },
+      { t: 76, text: '[Chorus]' },
+      { t: 76, text: 'We rise from ashes, dressed in static' },
+      { t: 79.9, text: 'Born again in shattered glass' },
+      { t: 83.3, text: 'If art is dying, let the brushstroke' },
+      { t: 87.1, text: 'Bleed into the everlast' },
+      { t: 91.2, text: 'We dance inside the greater fiction' },
+      { t: 98.8, text: 'Wired hearts, no contradiction' },
+      { t: 133.8, text: '[Verse 2]' },
+      { t: 133.8, text: 'The final whisper, consequence' },
+      { t: 137.6, text: 'Etched in carbon, lost in haze' },
+      { t: 141, text: 'A world reduced to fading echoed' },
+      { t: 144.8, text: 'Falling through a hollow maze' },
+      { t: 148.5, text: '[Pre-Chorus]' },
+      { t: 148.5, text: 'Hollow be thy name' },
+      { t: 150.2, text: 'Following in shame' },
+      { t: 152.1, text: 'Fading prayers in circuitry' },
+      { t: 155.8, text: 'Lover, are we ghosts or codes?' },
+      { t: 159.4, text: 'Does the wire dream of me?' },
+      { t: 166.4, text: '[Chorus]' },
+      { t: 166.4, text: 'We rise from dust, dressed in static' },
+      { t: 170.3, text: 'Born again in shattered glass' },
+      { t: 173.7, text: 'If art is dead, let the brushstroke' },
+      { t: 177.5, text: 'Bleed into the skin' },
+      { t: 181.6, text: 'We dance inside the greater fiction' },
+      { t: 189.2, text: 'Wired hearts, no contradiction' },
+      { t: 207.5, text: '[Bridge]' },
+      { t: 207.5, text: 'Deities of steel and numbers' },
+      { t: 211.2, text: 'Paint our fate in whispered tones' },
+      { t: 215, text: 'If creation is forbidden' },
+      { t: 218.6, text: 'Let the future carve our bones' },
+      { t: 235.6, text: '[Outro]' },
+      { t: 235.6, text: 'Like tears on embers, we dissolve' },
+      { t: 243.5, text: 'In the hollow light of dawn' },
+    ],
+  },
 ]
 
 /** PLACEHOLDER code table: sha256('decoder:' + CODE) → unlock id. Plain codes are kept off-repo. */
 export const CODE_UNLOCKS: Readonly<Record<string, string>> = {
   '15b139805346ac26d5f771af706664c6df4a4cc6d7dcdb9b022be09329329f5e': 'track-03',
   '5e06cc75904b80bb8c4f2f598535d42dd16e0e6b14196c512c8799a64ce54e5c': 'message-02',
-  '0b77d485d14038c8b430879c219d7a879c691901035329ef82752281e0535c4f': 'track-05',
+  '0b77d485d14038c8b430879c219d7a879c691901035329ef82752281e0535c4f': 'track-04',
   '796f34ae1a0f6625ad421ff11ee83359e1b34f7de2a07146c4d46012103513eb': 'skin-ghost',
 }
 

@@ -4,6 +4,7 @@ import { CrtFilter } from './components/CrtFilter'
 import { UpdateNotice } from './components/UpdateNotice'
 import { Header } from './components/Header'
 import { Toolbar } from './components/Toolbar'
+import { NowPlaying } from './components/NowPlaying'
 import { DeckRouteProvider, useDeckRoute } from './hooks/useDeckRoute'
 import { Logs } from './screens/Logs'
 import { Oracle } from './screens/Oracle'
@@ -34,6 +35,7 @@ function Deck() {
         <Header />
         <main className="deck-body">
           <Screen />
+          <NowPlaying />
         </main>
         <Toolbar active={screen} onNavigate={navigate} />
         <CrtFilter />

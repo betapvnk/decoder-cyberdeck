@@ -1,5 +1,8 @@
-import { SKINS, UNLOCKS, type UnlockItem, type UnlockKind } from '../../data/album'
+import { SKINS, TRACKS, UNLOCKS, type UnlockItem, type UnlockKind } from '../../data/album'
+import { useDeckRoute } from '../../hooks/useDeckRoute'
+import { pause, playIndex, usePlayer } from '../../lib/player'
 import { setSkin, useProgress } from '../../hooks/useProgress'
+import { Button } from '../../components/ui/Button'
 import { formatStreak, requirementLabel, streakStatus, type Progress } from '../../lib/progress'
 
 const SECTIONS: { kind: UnlockKind; label: string }[] = [
@@ -18,6 +21,8 @@ function progressHint(item: UnlockItem, p: Progress): string | null {
 
 export function ArchiveTool() {
   const p = useProgress()
+  const player = usePlayer()
+  const { navigate } = useDeckRoute()
   const streak = streakStatus(p)
   const total = UNLOCKS.length
   const have = UNLOCKS.filter((u) => p.unlocked.includes(u.id)).length
@@ -73,7 +78,25 @@ export function ArchiveTool() {
                         <p className="archive-name">{item.title}</p>
                         <p className="archive-text">{item.text}</p>
                         {item.imageUrl ? <img className="archive-img" src={item.imageUrl} alt="" /> : null}
-                        {item.audioUrl ? <audio className="archive-audio" controls preload="none" src={item.audioUrl} /> : null}
+                        {TRACKS.some((t) => t.id === item.id) ? (
+                          <div className="signal-actions">
+                            <Button
+                              compact
+                              onClick={() => {
+                                const i = TRACKS.findIndex((t) => t.id === item.id)
+                                if (player.playing && player.index === i) pause()
+                                else void playIndex(i)
+                              }}
+                            >
+                              {player.playing && player.index === TRACKS.findIndex((t) => t.id === item.id) ? 'PAUSE' : 'PLAY'}
+                            </Button>
+                            <Button variant="ghost" compact onClick={() => navigate('tools', 'transmissions')}>
+                              OPEN IN TRANSMISSIONS
+                            </Button>
+                          </div>
+                        ) : item.audioUrl ? (
+                          <audio className="archive-audio" controls preload="none" src={item.audioUrl} />
+                        ) : null}
                         {item.href ? (
                           <a className="archive-link" href={item.href} target="_blank" rel="noopener noreferrer">
                             OPEN ↗
@@ -82,7 +105,9 @@ export function ArchiveTool() {
                       </>
                     ) : (
                       <>
-                        <p className="archive-name">[LOCKED] ???</p>
+                        <p className="archive-name">
+                          [LOCKED] {TRACKS.some((t) => t.id === item.id) ? `TRANSMISSION ${String(TRACKS.findIndex((t) => t.id === item.id) + 1).padStart(2, '0')}` : '???'}
+                        </p>
                         <p className="archive-text">
                           {requirementLabel(item)}
                           {hint ? <span className="archive-prog"> · {hint}</span> : null}

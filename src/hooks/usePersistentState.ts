@@ -15,6 +15,7 @@ export const STORAGE_KEYS = {
   tunerSettings: 'decoder:v1:tuner-settings',
   metronomeSettings: 'decoder:v1:metronome-settings',
   progress: 'decoder:v1:progress',
+  player: 'decoder:v1:player',
 } as const
 
 export const STORAGE_CAPS = {

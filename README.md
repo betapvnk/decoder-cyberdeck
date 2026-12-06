@@ -145,7 +145,7 @@ src/
   screens/
     Terminal.tsx
     Tools.tsx
-    tools/                # Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink, Tuner, Metronome, Scan, Archive, Calc
+    tools/                # Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink, Tuner, Metronome, Scan, Archive, Calc, Transmissions
     Oracle.tsx
     Logs.tsx
     Sys.tsx
@@ -174,3 +174,13 @@ Local-first, no server. All band-editable content lives in **`src/data/album.ts`
 - **Daily streak**: the first Oracle consult per local day counts. One missed day per ISO week is forgiven (grace). Milestones at 3, 7, 14 and 30 days.
 - **Skins**: AMBER, ICE and GHOST swap the phosphor CSS variables via `<html data-skin>` (`src/styles/theme.css`). Layout is unchanged.
 - State lives in `decoder:v1:progress` (`src/lib/progress.ts` is pure and unit-tested; `src/hooks/useProgress.ts` is the store).
+
+### TRANSMISSIONS (music player)
+
+`#/tools/transmissions`, with a featured tile in the Tools hub and a NOW PLAYING strip on other screens.
+
+- **Tracks:** `TRACKS` in `src/data/album.ts` (title, duration, hint, timed lyrics, unlock id). Audio is AAC `.m4a` in `public/audio/` (artist/album tagged `DECODER`). Add a track by dropping a file there, adding an entry, and an `UNLOCKS` item with the same id.
+- **Unlocks:** 01 Bolt in the Dark is free, 02 Ghost Meets Machine needs 1 solved signal, 03 A Greater Simulation needs a QR code (`CODE_UNLOCKS`, hash only). Next/prev/auto-advance skip locked tracks.
+- **Background / lock screen:** one global `HTMLAudioElement` (`src/lib/player.ts`) owned at app level, with no `AudioContext` in the output path, so iOS keeps playing when locked. Full Media Session (metadata + artwork, play/pause/prev/next/seek, position state). Nothing pauses audio on `visibilitychange`; only the visualizer pauses while hidden. The visualizer is procedural (time and lyric cues), not an analyser.
+- **PWA:** audio is excluded from the Workbox precache (`globIgnores: ['audio/**']`) so installing the app does not download the album; it streams on demand and is not available offline.
+- **iPhone:** background play is most reliable in Safari; the home-screen app may pause when locked on some iOS versions.
