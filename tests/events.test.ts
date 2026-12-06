@@ -120,6 +120,7 @@ const helpers: DiffHelpers = {
   assert.equal(groupOf('track'), 'ALBUM')
   assert.equal(groupOf('streak'), 'DAILY')
   assert.equal(groupOf('uplink'), 'TOOLS')
+  assert.equal(groupOf('drop'), 'ALBUM')
 }
 
 console.log('events: ok')

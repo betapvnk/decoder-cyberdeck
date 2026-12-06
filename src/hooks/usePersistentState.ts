@@ -16,6 +16,7 @@ export const STORAGE_KEYS = {
   metronomeSettings: 'decoder:v1:metronome-settings',
   progress: 'decoder:v1:progress',
   events: 'decoder:v1:events',
+  qrDrops: 'decoder:v1:qr-drops',
   player: 'decoder:v1:player',
 } as const
 

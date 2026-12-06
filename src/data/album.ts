@@ -16,6 +16,7 @@
  *                         obfuscation so codes are not readable in the source, NOT
  *                         security: anyone determined can brute force short codes
  *                         or edit localStorage. Plain codes live outside the repo.
+ *  5. QR_RELICS         — flavour lines awarded as rare field-code drops. PLACEHOLDER.
  */
 
 /** PLACEHOLDER release moment. Use an ISO string with the timezone offset. */
@@ -81,6 +82,7 @@ export type UnlockRequirement =
   | { type: 'code' }
   | { type: 'release' }
   | { type: 'free' }
+  | { type: 'drops'; count: number }
 
 export type UnlockKind = 'track' | 'skin' | 'oracle' | 'message'
 
@@ -111,6 +113,7 @@ export const UNLOCKS: readonly UnlockItem[] = [
   { id: 'message-02', kind: 'message', title: 'MESSAGE // THE GATE', text: 'If you are reading this, you found one of the gates. There are more. Keep your camera close. (PLACEHOLDER.)', requirement: { type: 'code' }, placeholder: true },
   { id: 'track-04', kind: 'track', title: 'TRACK 04 // MIRROR, SLIGHTLY OFF', text: 'A reversed vocal hides a line you will only hear once you know it is there. (PLACEHOLDER teaser.)', requirement: { type: 'code' }, placeholder: true },
   { id: 'skin-ghost', kind: 'skin', title: 'SKIN // GHOST', text: 'Pale white phosphor. Only from a code found in the wild. Select it below.', requirement: { type: 'code' }, placeholder: false },
+  { id: 'message-field', kind: 'message', title: 'MESSAGE // FIELD NOTES', text: 'You keep pointing the deck at the world, and the world answers. Nine field codes. We left this for the ones who look. (PLACEHOLDER message from the band.)', requirement: { type: 'drops', count: 9 }, placeholder: true },
   { id: 'track-title', kind: 'track', title: 'TITLE TRACK // DECODER', text: 'The transmission is live. Go listen. (PLACEHOLDER: add the streaming link as href.)', requirement: { type: 'release' }, placeholder: true },
 ]
 
@@ -351,6 +354,19 @@ export const ORACLE_ECHOES: readonly string[] = [
   'side B knows what side A was afraid to say',
   'the last note is a door, not an ending',
   'someone pressed record on this moment',
+]
+
+/** PLACEHOLDER relics: rare flavour from everyday QR drops. Swap for real liner-note scraps. */
+export const QR_RELICS_ARE_PLACEHOLDER = true
+export const QR_RELICS: readonly string[] = [
+  'A BUS TICKET STAMPED WITH A FREQUENCY',
+  'SOMEONE UNDERLINED A LINE, THEN TORE IT OUT',
+  'A HOTEL KEYCARD ENCODED IN B MINOR',
+  'WET INK: "SEE YOU ON THE OTHER SIDE"',
+  'A PHOTO OF A CRT, FACE NOT IN FRAME',
+  'THE RECEIPT SAYS "ONE TRANSMISSION"',
+  'A STICKER: HOLD THE FREQUENCY',
+  'DUST ON A NEEDLE THAT NEVER LIFTED',
 ]
 
 /** Milestones surfaced in the UI. */

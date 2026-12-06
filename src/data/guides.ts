@@ -95,7 +95,7 @@ export const GUIDES: Record<GuideId, Guide> = {
     see: [
       { label: 'INCOMING SIGNAL', text: 'A new coded message every day. Tap CRACK IN CIPHER to decode it, then type the answer and tap SOLVE. Solved signals unlock things in the ARCHIVE.' },
       { label: 'TRANSMISSIONS', text: 'The album music player, shown as a tile under INCOMING SIGNAL. Tap PLAY right there, or open the full player with lyrics.' },
-      { label: 'SCAN', text: 'A real QR code reader. Codes that start with DECODER: unlock hidden items.' },
+      { label: 'SCAN', text: 'A real QR code reader. Everyday codes drop loot (3 a day). Codes that start with DECODER: unlock hidden items and do not count against that cap.' },
       { label: 'ARCHIVE', text: 'Everything you have unlocked: track teasers, deck skins, Oracle extras and messages.' },
       { label: 'PULSE', text: 'A heartbeat trace you can tap to a beat.' },
       { label: 'RESIDUE', text: 'A residual-energy heatmap you can scan.' },
@@ -270,20 +270,26 @@ export const GUIDES: Record<GuideId, Guide> = {
   scan: {
     id: 'scan',
     title: 'SCAN',
-    what: 'A real QR code reader that uses your back camera. Use it for everyday codes like menus, Wi-Fi cards and links. Some codes hidden in the world around the album DECODER start with DECODER: and unlock secret items in the ARCHIVE.',
+    what: 'A real QR code reader that uses your back camera. Point it at anything — a menu, a poster, a Wi-Fi card — and the deck may drop loot. Codes that start with DECODER: still open their secret ARCHIVE items, and those do not count against the daily drop cap.',
     steps: [
       'Tap START SCAN and allow the camera.',
       'Hold the code inside the frame, about a hand\'s length away, in decent light. It locks on by itself.',
+      'If it is a new everyday code, a short decode animation reveals a drop: a signal fragment, an Oracle whisper, a shard toward a locked ARCHIVE item, or a rare relic.',
+      'You can earn 3 drops per local day. The DROPS n/3 TODAY line is how many you have left. After that the code still reads normally, and the same code can still earn a drop after midnight.',
+      'Each unique code only drops once. The deck stores a hash of what it saw, never the original text.',
+      'If it was a DECODER: code, you will see KEY ACCEPTED. That is a specific secret, not a random drop, and it does not use up a daily drop.',
       'Read what it found. COPY puts the text on your clipboard. For links, OPEN asks you to confirm first, so nothing opens by surprise.',
-      'If it was a DECODER: code, you will see KEY ACCEPTED. Tap VIEW ARCHIVE to see what you unlocked.',
       'Camera blocked, or the code is in a screenshot? Tap FROM PHOTO and pick an image instead.',
     ],
     see: [
       { label: 'VIEWFINDER', text: 'The live camera picture with corner brackets. The camera switches off as soon as a code is found, or when you leave the screen.' },
+      { label: 'DROPS n/3 TODAY', text: 'How many field drops you have left today. It resets at local midnight. DECODER: codes do not change this number.' },
+      { label: 'DROP REVEAL', text: 'A short decode, then the loot. Shards fill a bar toward a skin, a message or the Oracle echo. Fragments and whispers are lines from the album layer. Relics are rare flavour.' },
+      { label: 'DROP LIMIT', text: 'After 3 drops, new everyday codes still show their text or link, plus DROP LIMIT REACHED — 0/3 · RESETS AT MIDNIGHT. Those codes are not marked as used, so they can drop tomorrow.' },
       { label: 'LINK / TEXT', text: 'Exactly what the code contains. Links show their website name before you open them.' },
-      { label: 'ARCHIVE KEY', text: 'KEY ACCEPTED means a new unlock. KEY ALREADY USED means you already have it. UNKNOWN means the code is not one of ours.' },
+      { label: 'ARCHIVE KEY', text: 'KEY ACCEPTED means a new DECODER: unlock. KEY ALREADY USED means you already have it. UNKNOWN means the code is not one of ours.' },
     ],
-    tip: 'Only open links you trust, since anyone can print a QR code. You can also type a code in the Terminal with redeem <code>.',
+    tip: 'Only open links you trust, since anyone can print a QR code. You can also type a DECODER: code in the Terminal with redeem <code>. Track 03 and Track 04 stay exclusive to their hidden codes — random drops cannot open them.',
   },
   transmissions: {
     id: 'transmissions',
@@ -382,7 +388,7 @@ export const GUIDES: Record<GuideId, Guide> = {
   logs: {
     id: 'logs',
     title: 'LOGS',
-    what: 'Your activity feed. Every line is something you really did on this deck: unlocks, streak days, signals decoded, codes redeemed, tracks played, Oracle consults, pulse readings and more. Nothing is simulated.',
+    what: 'Your activity feed. Every line is something you really did on this deck: unlocks, streak days, signals decoded, codes redeemed, QR drops, tracks played, Oracle consults, pulse readings and more. Nothing is simulated.',
     steps: [
       'Read the feed from the top. The newest line is first, grouped by day.',
       'Tap a filter chip to narrow it: ALBUM (unlocks, codes, skins, tracks), DAILY (streak, signals, Oracle) or TOOLS (Pulse, Residue, Uplink). ALL shows everything.',
@@ -393,7 +399,7 @@ export const GUIDES: Record<GuideId, Guide> = {
     see: [
       { label: 'COUNTER', text: 'The title tag is the lines you can see over the total lines kept.' },
       { label: 'TIME', text: 'The clock time on your device. “--:--” means only the day was known, and EARLIER means it happened before the feed started.' },
-      { label: 'TAG', text: 'What kind of event it was: UNLOCK, CODE, SKIN, STREAK, SIGNAL, ORACLE, TRACK, PULSE, RESIDUE or UPLINK.' },
+      { label: 'TAG', text: 'What kind of event it was: UNLOCK, CODE, SKIN, STREAK, SIGNAL, ORACLE, TRACK, DROP, PULSE, RESIDUE or UPLINK.' },
     ],
     tip: 'The feed lives only on this device and keeps the latest 400 lines. Use the Oracle and the daily signal to watch it fill.',
   },
@@ -406,7 +412,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       'UPTIME is how long you have had the deck open this visit. It ticks every second.',
       'Read the OPERATOR block: your streak, signals solved, Oracle consults, codes redeemed and so on.',
       'The two bars show how much of the ARCHIVE and the TRANSMISSIONS you have unlocked.',
-      'TODAY tells you if you have already consulted the Oracle and cracked the signal, so your streak stays safe.',
+      'TODAY tells you if you have already consulted the Oracle and cracked the signal, and how many QR drops you have left today.',
     ],
     see: [
       { label: 'ALBUM COUNTDOWN', text: 'Counts down to the release of the album DECODER. When it hits zero it reads TRANSMISSION LIVE and unlocks something in the ARCHIVE.' },
@@ -415,8 +421,9 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'SIGNALS', text: 'Daily coded signals you have solved.' },
       { label: 'UNLOCKS / TRACKS', text: 'ARCHIVE items and album tracks unlocked, out of the total.' },
       { label: 'PLAYS / FOCUS / PULSE', text: 'Track listens and focus minutes since the activity feed started, and the Pulse readings saved on this device.' },
+      { label: 'QR n/3', text: 'Field drops remaining today, on the TODAY row. It resets at local midnight. DECODER: codes do not count.' },
     ],
-    tip: 'These numbers never leave your phone. To earn more of them: consult the Oracle daily, crack the signal, and scan codes you find in the wild.',
+    tip: 'These numbers never leave your phone. To earn more of them: consult the Oracle daily, crack the signal, and scan everyday QR codes (3 drops a day) or DECODER: codes you find in the wild.',
   },
   scope: {
     id: 'scope',

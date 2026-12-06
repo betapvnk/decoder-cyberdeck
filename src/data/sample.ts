@@ -49,7 +49,7 @@ export const SAMPLE_TOOLS = [
   {
     id: 'scan',
     name: 'SCAN',
-    blurb: 'Read QR codes. Some of them open the archive.',
+    blurb: 'Read QR codes. Everyday codes drop loot. DECODER: codes open the archive.',
   },
   {
     id: 'archive',

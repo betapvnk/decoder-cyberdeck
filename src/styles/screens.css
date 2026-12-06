@@ -2310,3 +2310,128 @@ button.tx-row-btn {
     animation: none;
   }
 }
+
+
+/* SCAN field drops + CRT reveal */
+.scan-drops {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--phosphor);
+}
+
+.scan-drops.is-empty {
+  color: var(--phosphor-dim);
+}
+
+.scan-drops-ticks {
+  display: flex;
+  gap: 4px;
+}
+
+.drop-tick {
+  width: 12px;
+  height: 8px;
+  background: color-mix(in srgb, var(--phosphor) 12%, black);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--phosphor) 20%, black);
+}
+
+.drop-tick.is-on {
+  background: var(--phosphor);
+  box-shadow: 0 0 8px rgba(var(--phosphor-rgb) / 0.55);
+}
+
+.drop-reveal {
+  margin: 4px 0 8px;
+  padding: 10px 8px;
+  border: var(--hairline);
+}
+
+.drop-kicker {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--phosphor-dim);
+}
+
+.drop-title {
+  margin: 6px 0 4px;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-shadow: var(--glow-text);
+}
+
+.drop-body {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--phosphor);
+}
+
+.drop-reveal.is-lock .drop-title,
+.drop-reveal.is-scramble .drop-title,
+.drop-reveal.is-scramble .drop-body {
+  color: var(--phosphor-dim);
+  text-shadow: none;
+}
+
+.drop-bar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 0 8px;
+}
+
+.drop-bar-label {
+  margin-left: 8px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--phosphor-dim);
+}
+
+.drop-unlock {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--warn);
+  text-shadow: 0 0 6px rgba(255, 225, 74, 0.45);
+}
+
+.drop-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 12px;
+  margin-left: 4px;
+  vertical-align: -2px;
+  background: var(--phosphor);
+  animation: signal-blink 1s steps(2, end) infinite;
+}
+
+.drop-limit {
+  margin: 4px 0 8px;
+  padding: 8px;
+  border: var(--hairline);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--warn);
+  text-shadow: 0 0 6px rgba(255, 225, 74, 0.45);
+}
+
+.drop-limit.is-dim {
+  color: var(--phosphor-dim);
+  text-shadow: none;
+}
+
+.archive-field {
+  margin-bottom: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-cursor {
+    animation: none;
+  }
+}

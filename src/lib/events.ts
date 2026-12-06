@@ -16,6 +16,7 @@ export type EventKind =
   | 'pulse'
   | 'residue'
   | 'uplink'
+  | 'drop'
 
 export type EventGroup = 'ALBUM' | 'DAILY' | 'TOOLS'
 
@@ -42,6 +43,7 @@ export const EVENT_LABEL: Record<EventKind, string> = {
   pulse: 'PULSE',
   residue: 'RESIDUE',
   uplink: 'UPLINK',
+  drop: 'DROP',
 }
 
 const GROUPS: Record<EventKind, EventGroup> = {
@@ -55,6 +57,7 @@ const GROUPS: Record<EventKind, EventGroup> = {
   pulse: 'TOOLS',
   residue: 'TOOLS',
   uplink: 'TOOLS',
+  drop: 'ALBUM',
 }
 
 export function groupOf(kind: EventKind): EventGroup {
@@ -63,7 +66,7 @@ export function groupOf(kind: EventKind): EventGroup {
 
 /** Highlighted lines: things the user earned. */
 export function isMilestone(kind: EventKind): boolean {
-  return kind === 'unlock' || kind === 'code'
+  return kind === 'unlock' || kind === 'code' || kind === 'drop'
 }
 
 const KINDS = new Set<string>(Object.keys(GROUPS))

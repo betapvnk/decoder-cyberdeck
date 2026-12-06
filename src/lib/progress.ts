@@ -145,6 +145,8 @@ export function requirementMet(item: UnlockItem, p: Progress, ms: number, releas
       return true
     case 'code':
       return false // only via redeemCode
+    case 'drops':
+      return false // only via the QR drop module
   }
 }
 
@@ -172,6 +174,8 @@ export function requirementLabel(item: UnlockItem): string {
       return 'RELEASE DAY'
     case 'free':
       return 'FREE'
+    case 'drops':
+      return `SCAN ${r.count} FIELD CODES`
   }
 }
 

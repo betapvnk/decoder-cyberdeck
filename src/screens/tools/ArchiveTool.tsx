@@ -1,9 +1,11 @@
-import { SKINS, TRACKS, UNLOCKS, type UnlockItem, type UnlockKind } from '../../data/album'
+import { ORACLE_ECHOES, QR_RELICS, SIGNALS, SKINS, TRACKS, UNLOCKS, type UnlockItem, type UnlockKind } from '../../data/album'
 import { useDeckRoute } from '../../hooks/useDeckRoute'
 import { pause, playIndex, usePlayer } from '../../lib/player'
 import { setSkin, useProgress } from '../../hooks/useProgress'
 import { Button } from '../../components/ui/Button'
 import { formatStreak, requirementLabel, streakStatus, type Progress } from '../../lib/progress'
+import { useQrDrops } from '../../hooks/useQrDrops'
+import { nextShardTarget, shardCost } from '../../lib/qrDrops'
 
 const SECTIONS: { kind: UnlockKind; label: string }[] = [
   { kind: 'track', label: 'TRACKS' },
@@ -12,18 +14,24 @@ const SECTIONS: { kind: UnlockKind; label: string }[] = [
   { kind: 'message', label: 'MESSAGES' },
 ]
 
-function progressHint(item: UnlockItem, p: Progress): string | null {
+function progressHint(item: UnlockItem, p: Progress, shards: Record<string, number>, drops: number): string | null {
   const r = item.requirement
-  if (r.type === 'streak') return `${Math.min(p.streak.best, r.days)}/${r.days}`
-  if (r.type === 'signals') return `${Math.min(p.solved.length, r.count)}/${r.count}`
-  return null
+  const parts: string[] = []
+  if (r.type === 'streak') parts.push(`${Math.min(p.streak.best, r.days)}/${r.days} STREAK`)
+  if (r.type === 'signals') parts.push(`${Math.min(p.solved.length, r.count)}/${r.count} SIGNALS`)
+  if (r.type === 'drops') parts.push(`${Math.min(drops, r.count)}/${r.count}`)
+  const cost = shardCost(item)
+  if (cost != null) parts.push(`${Math.min(cost, shards[item.id] ?? 0)}/${cost} QR SHARDS`)
+  return parts.length ? parts.join(' · ') : null
 }
 
 export function ArchiveTool() {
   const p = useProgress()
+  const qr = useQrDrops()
   const player = usePlayer()
   const { navigate } = useDeckRoute()
   const streak = streakStatus(p)
+  const shard = nextShardTarget(p, qr)
   const total = UNLOCKS.length
   const have = UNLOCKS.filter((u) => p.unlocked.includes(u.id)).length
 
@@ -38,6 +46,18 @@ export function ArchiveTool() {
           SIGNALS <strong>{String(p.solved.length).padStart(2, '0')}</strong>
         </span>
       </div>
+
+      <section className="archive-field" aria-label="Field finds">
+        <p className="ui-label">FIELD FINDS</p>
+        <p className="archive-text">
+          FRAGMENTS {String(qr.fragments.length).padStart(2, '0')}/{String(SIGNALS.length).padStart(2, '0')}
+          {' · '}
+          WHISPERS {String(qr.whispers.length).padStart(2, '0')}/{String(ORACLE_ECHOES.length).padStart(2, '0')}
+          {' · '}
+          RELICS {String(qr.relics.length).padStart(2, '0')}/{String(QR_RELICS.length).padStart(2, '0')}
+          {shard ? ` · SHARDS ON ${shard.title} ${String(shard.have).padStart(2, '0')}/${String(shard.cost).padStart(2, '0')}` : ''}
+        </p>
+      </section>
 
       <section className="archive-skins" aria-label="Deck skin">
         <p className="ui-label">ACTIVE SKIN</p>
@@ -70,7 +90,7 @@ export function ArchiveTool() {
             <ul className="archive-list">
               {items.map((item) => {
                 const open = p.unlocked.includes(item.id)
-                const hint = progressHint(item, p)
+                const hint = progressHint(item, p, qr.shards, qr.total)
                 return (
                   <li key={item.id} className={open ? 'archive-item is-open' : 'archive-item'}>
                     {open ? (

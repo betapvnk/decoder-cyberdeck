@@ -11,6 +11,8 @@ import { formatUptime, getUptimeMs } from '../lib/session'
 import { countdown, dayKey, formatCountdown, streakStatus } from '../lib/progress'
 import { unlockedIndexes } from '../lib/playlist'
 import { isCompletedFocus } from '../lib/uplink'
+import { remainingToday, useQrDrops } from '../hooks/useQrDrops'
+import { DROP_CAP } from '../lib/qrDrops'
 
 type Stat = { label: string; value: string }
 
@@ -30,6 +32,7 @@ export function Sys() {
   const guide = useGuide('sys')
   const progress = useProgress()
   const events = useEvents()
+  const qr = useQrDrops()
   const [now, setNow] = useState(() => Date.now())
   const release = countdown(now, RELEASE_MS)
 
@@ -90,6 +93,9 @@ export function Sys() {
           <span className="label">TODAY</span>
           <span className={streak.pulledToday ? 'is-done' : ''}>ORACLE {streak.pulledToday ? '✓' : '·'}</span>
           <span className={solvedToday ? 'is-done' : ''}>SIGNAL {solvedToday ? '✓' : '·'}</span>
+          <span className={remainingToday(qr, now) < DROP_CAP ? 'is-done' : ''}>
+            QR {remainingToday(qr, now)}/{DROP_CAP}
+          </span>
           {streak.atRisk ? <span className="is-risk">STREAK AT RISK</span> : null}
         </div>
         <dl className="sys-stats">

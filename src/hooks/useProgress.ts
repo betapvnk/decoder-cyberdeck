@@ -90,6 +90,14 @@ export function unlockTitle(id: string): string {
   return UNLOCKS.find((u) => u.id === id)?.title ?? id
 }
 
+/** Grant ARCHIVE items earned outside the usual streak / signal / code paths (QR shards, field notes). */
+export function grantUnlocks(ids: readonly string[]): string[] {
+  const newly = ids.filter((id) => UNLOCKS.some((u) => u.id === id) && !state.unlocked.includes(id))
+  if (!newly.length) return []
+  commit({ ...state, unlocked: [...state.unlocked, ...newly] })
+  return newly
+}
+
 function subscribe(fn: () => void): () => void {
   listeners.add(fn)
   return () => listeners.delete(fn)

@@ -3,9 +3,12 @@ import { Button } from '../../components/ui/Button'
 import { useDeckRoute } from '../../hooks/useDeckRoute'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { redeem, unlockTitle } from '../../hooks/useProgress'
+import { applyQrScan, remainingToday, useQrDrops } from '../../hooks/useQrDrops'
 import { cameraError, cameraUnavailable, releaseStream, requestBackCamera, watchVideoFrames } from '../../lib/camera'
 import { copyText } from '../../lib/clipboard'
 import { parseUnlockPayload } from '../../lib/progress'
+import { DROP_CAP, type AwardedDrop } from '../../lib/qrDrops'
+import { DropReveal } from '../../components/DropReveal'
 
 type Mode = 'idle' | 'starting' | 'scanning'
 type Result =
@@ -81,6 +84,10 @@ export function ScanTool() {
   const [result, setResult] = useState<Result | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [drop, setDrop] = useState<AwardedDrop | null>(null)
+  const [dropNote, setDropNote] = useState<'capped' | 'duplicate' | null>(null)
+  const qr = useQrDrops()
+  const left = remainingToday(qr)
   const videoRef = useRef<HTMLVideoElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -101,6 +108,8 @@ export function ScanTool() {
 
   const handle = useCallback(async (text: string) => {
     setConfirmOpen(false)
+    setDrop(null)
+    setDropNote(null)
     const code = parseUnlockPayload(text)
     if (code) {
       const r = await redeem(code)
@@ -112,6 +121,10 @@ export function ScanTool() {
       })
       return
     }
+    const loot = await applyQrScan(text)
+    if (loot.status === 'drop') setDrop(loot.drop)
+    else if (loot.status === 'capped') setDropNote('capped')
+    else if (loot.status === 'duplicate') setDropNote('duplicate')
     if (/^https?:\/\/\S+$/i.test(text.trim())) {
       try {
         const u = new URL(text.trim())
@@ -127,6 +140,8 @@ export function ScanTool() {
   const start = useCallback(async () => {
     setError(null)
     setResult(null)
+    setDrop(null)
+    setDropNote(null)
     setConfirmOpen(false)
     const unavailable = cameraUnavailable(FALLBACK)
     if (unavailable) {
@@ -188,6 +203,8 @@ export function ScanTool() {
     if (!file) return
     setError(null)
     setResult(null)
+    setDrop(null)
+    setDropNote(null)
     try {
       const bmp = await createImageBitmap(file)
       canvasRef.current ??= document.createElement('canvas')
@@ -229,6 +246,26 @@ export function ScanTool() {
       <p className="tool-status" role="status">
         {mode === 'starting' ? 'WAKING CAMERA…' : mode === 'scanning' ? 'SEARCHING FOR CODE…' : result ? 'CODE DECODED' : 'READY'}
       </p>
+      <p className={`scan-drops ${left === 0 ? 'is-empty' : ''}`} aria-label={`${left} of ${DROP_CAP} field drops remaining today`}>
+        <span>DROPS {left}/{DROP_CAP} TODAY</span>
+        <span className="scan-drops-ticks" aria-hidden="true">
+          {Array.from({ length: DROP_CAP }, (_, i) => (
+            <span key={i} className={i < left ? 'drop-tick is-on' : 'drop-tick'} />
+          ))}
+        </span>
+      </p>
+
+      {drop ? <DropReveal drop={drop} reduced={reduced} /> : null}
+      {dropNote === 'capped' ? (
+        <p className="drop-limit" role="status">
+          DROP LIMIT REACHED — 0/{DROP_CAP} · RESETS AT MIDNIGHT
+        </p>
+      ) : null}
+      {dropNote === 'duplicate' ? (
+        <p className="drop-limit is-dim" role="status">
+          ALREADY LOOTED — THIS CODE IS SPENT
+        </p>
+      ) : null}
 
       {result ? (
         <section className="scan-result">
@@ -316,7 +353,7 @@ export function ScanTool() {
         </Button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void onPhoto(e)} />
       </div>
-      <p className="ui-hint">Reads any QR code. Codes starting with DECODER: open things in the ARCHIVE.</p>
+      <p className="ui-hint">Everyday codes drop loot, up to {DROP_CAP} a day. DECODER: codes open the ARCHIVE and do not count against the cap.</p>
     </div>
   )
 }
