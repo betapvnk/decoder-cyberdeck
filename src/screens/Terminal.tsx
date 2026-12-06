@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { GuideButton } from '../components/GuideButton'
+import { GuidePanel } from '../components/GuidePanel'
+import { useGuide } from '../hooks/useGuide'
+import { formatGuideLines, GUIDE_IDS, GUIDES, resolveGuideId } from '../data/guides'
 import { SAMPLE_TERMINAL_BOOT_LINES, isToolId, type SampleToolId } from '../data/sample'
 import { useDeckRoute } from '../hooks/useDeckRoute'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
@@ -9,6 +13,7 @@ import {
   isStringArray,
   usePersistentState,
 } from '../hooks/usePersistentState'
+import { requestGuide } from '../lib/guideBus'
 import { hashText } from '../lib/hashText'
 import { pickConsultStatus } from '../lib/oracleConsult'
 import { formatTerminalSpread, hashSpread, pullSpread } from '../lib/oracleSpread'
@@ -56,6 +61,7 @@ const HELP_LINES = [
   '  whoami               operator identity',
   '  history              commands this session',
   '  open <screen>        jump to a deck screen or tool',
+  '  guide [screen]       print a screen guide, or open it',
   '  clear                wipe the buffer',
 ]
 
@@ -85,6 +91,7 @@ function openTargets(): string {
 }
 
 export function Terminal() {
+  const guide = useGuide('terminal')
   const { navigate } = useDeckRoute()
   const reduced = usePrefersReducedMotion()
   const [lines, setLines] = usePersistentState<Line[]>(
@@ -288,6 +295,31 @@ export function Terminal() {
         enqueue([...pickConsultStatus(seed), '', ...formatTerminalSpread(spread)])
         return
       }
+      case 'guide': {
+        if (!args) {
+          enqueue([
+            'Every screen has a ? button in its title row.',
+            'usage: guide <screen>',
+            `topics: ${GUIDE_IDS.join(', ')}`,
+            '',
+            ...formatGuideLines(GUIDES.terminal),
+          ])
+          guide.show()
+          return
+        }
+        const id = resolveGuideId(args)
+        if (!id) {
+          enqueue(`unknown guide '${args}'. topics: ${GUIDE_IDS.join(', ')}`)
+          return
+        }
+        enqueue(formatGuideLines(GUIDES[id]))
+        requestGuide(id)
+        if (isToolId(id)) navigate('tools', id)
+        else if (id === 'tools') navigate('tools')
+        else if (id !== 'terminal') navigate(id)
+        else guide.show()
+        return
+      }
       case 'open': {
         if (!args) {
           enqueue(`usage: open <screen>    ${openTargets()}`)
@@ -335,8 +367,14 @@ export function Terminal() {
   return (
     <section className="screen screen-terminal">
       <header className="screen-title">
-        TERMINAL <span className="tag">SHELL</span>
+        <span>
+          TERMINAL <span className="tag">SHELL</span>
+        </span>
+        <div className="screen-title-actions">
+          <GuideButton id="terminal" open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />
+        </div>
       </header>
+      <GuidePanel id="terminal" open={guide.open} onClose={guide.close} />
       <div
         className="term-scroll"
         ref={scrollRef}

@@ -317,6 +317,13 @@
   text-shadow: var(--glow-text);
 }
 
+.ui-back-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .ui-spark {
   display: block;
   flex: none;

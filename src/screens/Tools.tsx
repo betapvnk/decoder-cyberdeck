@@ -1,7 +1,10 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
+import { GuideButton } from '../components/GuideButton'
+import { GuidePanel } from '../components/GuidePanel'
 import { BackBar } from '../components/ui/BackBar'
 import { SAMPLE_TOOLS, type SampleToolId } from '../data/sample'
 import { useDeckRoute } from '../hooks/useDeckRoute'
+import { useGuide } from '../hooks/useGuide'
 import { BlackboxTool } from './tools/BlackboxTool'
 import { CipherTool } from './tools/CipherTool'
 import { GhostTool } from './tools/GhostTool'
@@ -22,32 +25,53 @@ const PANELS: Record<SampleToolId, ComponentType> = {
   hash: HashTool,
 }
 
-export function Tools() {
-  const { tool, navigate } = useDeckRoute()
-  const active = SAMPLE_TOOLS.find((t) => t.id === tool)
-  const Panel = tool ? PANELS[tool] : null
+function ToolScreen({
+  id,
+  name,
+  onBack,
+  children,
+}: {
+  id: SampleToolId
+  name: string
+  onBack: () => void
+  children: ReactNode
+}) {
+  const guide = useGuide(id)
+  return (
+    <section className="screen screen-tools">
+      <BackBar
+        label={name}
+        onBack={onBack}
+        actions={
+          <GuideButton id={id} open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />
+        }
+      />
+      <GuidePanel id={id} open={guide.open} onClose={guide.close} />
+      {children}
+    </section>
+  )
+}
 
-  if (Panel && active) {
-    return (
-      <section className="screen screen-tools">
-        <BackBar label={active.name} onBack={() => navigate('tools')} />
-        <Panel />
-      </section>
-    )
-  }
-
+function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
+  const guide = useGuide('tools')
   return (
     <section className="screen screen-tools">
       <header className="screen-title">
-        TOOLS <span className="tag">8 MODULES</span>
+        <span>
+          TOOLS <span className="tag">8 MODULES</span>
+        </span>
+        <div className="screen-title-actions">
+          <GuideButton id="tools" open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />
+        </div>
       </header>
+      <GuidePanel id="tools" open={guide.open} onClose={guide.close} />
       <div className="tool-grid">
         {SAMPLE_TOOLS.map((item, i) => (
           <button
             key={item.id}
             type="button"
             className="tool-tile"
-            onClick={() => navigate('tools', item.id)}
+            onClick={() => onOpen(item.id)}
           >
             <span className="tool-glyph">{String(i + 1).padStart(2, '0')}</span>
             <span className="tool-name">{item.name}</span>
@@ -57,4 +81,20 @@ export function Tools() {
       </div>
     </section>
   )
+}
+
+export function Tools() {
+  const { tool, navigate } = useDeckRoute()
+  const active = SAMPLE_TOOLS.find((t) => t.id === tool)
+  const Panel = tool ? PANELS[tool] : null
+
+  if (Panel && active) {
+    return (
+      <ToolScreen id={active.id} name={active.name} onBack={() => navigate('tools')}>
+        <Panel />
+      </ToolScreen>
+    )
+  }
+
+  return <ToolsHub onOpen={(id) => navigate('tools', id)} />
 }

@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { GuideButton } from '../components/GuideButton'
+import { GuidePanel } from '../components/GuidePanel'
+import { useGuide } from '../hooks/useGuide'
 import { Meter } from '../components/Meter'
 import { Sparkline } from '../components/ui/Sparkline'
 import { SAMPLE_SYS } from '../data/sample'
@@ -34,6 +37,7 @@ function push(hist: History, snap: Telemetry, cap: number): History {
 }
 
 export function Sys() {
+  const guide = useGuide('sys')
   const [snap, setSnap] = useState<Telemetry>(() => getTelemetry())
   const [hist, setHist] = useState<History>(seedHist)
 
@@ -125,8 +129,14 @@ export function Sys() {
   return (
     <section className="screen screen-sys">
       <header className="screen-title">
-        SYS <span className="tag">NODE 07</span>
+        <span>
+          SYS <span className="tag">NODE 07</span>
+        </span>
+        <div className="screen-title-actions">
+          <GuideButton id="sys" open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />
+        </div>
       </header>
+      <GuidePanel id="sys" open={guide.open} onClose={guide.close} />
       <div className="sys-uptime">
         <span className="label">UPTIME</span>
         <span className="value">{formatUptime(snap.uptimeMs)}</span>

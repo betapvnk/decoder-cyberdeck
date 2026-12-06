@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { GuideButton } from '../components/GuideButton'
+import { GuidePanel } from '../components/GuidePanel'
 import { OracleGlyph } from '../components/OracleGlyph'
 import { Button } from '../components/ui/Button'
 import { Field } from '../components/ui/Field'
@@ -8,6 +10,7 @@ import {
   type FragmentId,
   type OracleEra,
 } from '../data/fragments'
+import { useGuide } from '../hooks/useGuide'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import {
   STORAGE_CAPS,
@@ -135,6 +138,7 @@ const EMPTY_RESOLVED: Record<OracleEra, boolean> = {
 
 export function Oracle() {
   const reduced = usePrefersReducedMotion()
+  const guide = useGuide('oracle')
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
   const [showIndex, setShowIndex] = useState(false)
@@ -326,16 +330,20 @@ export function Oracle() {
         <span>
           ORACLE <span className="tag">DAILY PULL</span>
         </span>
-        <Button
-          variant="ghost"
-          compact
-          className="oracle-index-toggle"
-          aria-pressed={showIndex}
-          onClick={() => setShowIndex((open) => !open)}
-        >
-          {showIndex ? 'PULL' : 'FRAGMENTS'}
-        </Button>
+        <div className="screen-title-actions">
+          <Button
+            variant="ghost"
+            compact
+            className="oracle-index-toggle"
+            aria-pressed={showIndex}
+            onClick={() => setShowIndex((open) => !open)}
+          >
+            {showIndex ? 'PULL' : 'FRAGMENTS'}
+          </Button>
+          <GuideButton id="oracle" open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />
+        </div>
       </header>
+      <GuidePanel id="oracle" open={guide.open} onClose={guide.close} />
 
       {showIndex ? (
         <div className="oracle-index">

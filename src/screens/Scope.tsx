@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { GuideButton } from '../components/GuideButton'
+import { GuidePanel } from '../components/GuidePanel'
+import { useGuide } from '../hooks/useGuide'
 import { Segmented } from '../components/ui/Segmented'
 import { Slider } from '../components/ui/Slider'
 import { Toggle } from '../components/ui/Toggle'
@@ -34,6 +37,7 @@ function waveAt(type: WaveId, t: number, noise: number): number {
 }
 
 export function Scope() {
+  const guide = useGuide('scope')
   const reduced = usePrefersReducedMotion()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [wave, setWave] = useState<WaveId>('sine')
@@ -158,8 +162,14 @@ export function Scope() {
   return (
     <section className="screen screen-scope">
       <header className="screen-title">
-        SCOPE <span className="tag">{micLive ? 'MIC' : 'SAMPLE'}</span>
+        <span>
+          SCOPE <span className="tag">{micLive ? 'MIC' : 'SAMPLE'}</span>
+        </span>
+        <div className="screen-title-actions">
+          <GuideButton id="scope" open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />
+        </div>
       </header>
+      <GuidePanel id="scope" open={guide.open} onClose={guide.close} />
       <div className="scope-frame">
         <canvas ref={canvasRef} aria-label="Oscilloscope" />
       </div>

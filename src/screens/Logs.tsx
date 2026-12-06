@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { GuideButton } from '../components/GuideButton'
+import { GuidePanel } from '../components/GuidePanel'
+import { useGuide } from '../hooks/useGuide'
 import { Chip } from '../components/ui/Chip'
 import { Toggle } from '../components/ui/Toggle'
 import { Button } from '../components/ui/Button'
@@ -33,6 +36,7 @@ function seedLogs(): LogEntry[] {
 }
 
 export function Logs() {
+  const guide = useGuide('logs')
   const [entries, setEntries] = useState<LogEntry[]>(seedLogs)
   const [paused, setPaused] = useState(false)
   const [autoscroll, setAutoscroll] = useState(true)
@@ -82,8 +86,14 @@ export function Logs() {
   return (
     <section className="screen screen-logs">
       <header className="screen-title">
-        LOGS <span className="tag">{visible.length}/{entries.length}</span>
+        <span>
+          LOGS <span className="tag">{visible.length}/{entries.length}</span>
+        </span>
+        <div className="screen-title-actions">
+          <GuideButton id="logs" open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />
+        </div>
       </header>
+      <GuidePanel id="logs" open={guide.open} onClose={guide.close} />
       <div className="log-filters">
         <div className="ui-chip-row" role="group" aria-label="Channels">
           {SAMPLE_LOG_CHANNELS.map((ch) => (
