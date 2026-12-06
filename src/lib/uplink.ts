@@ -1,6 +1,7 @@
 /** Uplink focus-timer state machine. Remaining time is derived from timestamps. */
 
-export type PresetId = '25/5' | '50/10' | 'custom'
+export type PresetId = '15/5' | '25/5' | '50/10' | 'custom'
+export type FocusPresetId = Exclude<PresetId, 'custom'>
 export type PhaseKind = 'focus' | 'break' | 'longBreak'
 export type RunStatus = 'idle' | 'running' | 'paused'
 
@@ -18,7 +19,8 @@ export const DEFAULT_DURATIONS: UplinkDurations = {
   longEvery: 4,
 }
 
-export const PRESET_DURATIONS: Record<Exclude<PresetId, 'custom'>, Pick<UplinkDurations, 'focusMin' | 'breakMin' | 'longBreakMin'>> = {
+export const PRESET_DURATIONS: Record<FocusPresetId, Pick<UplinkDurations, 'focusMin' | 'breakMin' | 'longBreakMin'>> = {
+  '15/5': { focusMin: 15, breakMin: 5, longBreakMin: 15 },
   '25/5': { focusMin: 25, breakMin: 5, longBreakMin: 15 },
   '50/10': { focusMin: 50, breakMin: 10, longBreakMin: 20 },
 }
@@ -261,6 +263,105 @@ export function restoreUplink(session: UplinkSession, now: number, idFactory?: (
   return tickUplink(session, now, idFactory)
 }
 
+
+/** Dots for the current set of focus sessions (filled, plus the in-flight one). */
+export function sessionDots(session: UplinkSession): { total: number; filled: number; current: number | null } {
+  const total = Math.max(1, session.durations.longEvery)
+  if (session.phase === 'longBreak' && session.status !== 'idle') {
+    return { total, filled: total, current: null }
+  }
+  const filled = Math.max(0, Math.min(total, session.cycleCount))
+  const current = session.status !== 'idle' && session.phase === 'focus' && filled < total ? filled : null
+  return { total, filled, current }
+}
+
+/** Lifetime completed-focus ranks. Bars fill 1–5 as the rank climbs. */
+export const SIGNAL_RANKS = [
+  { name: 'WEAK', bars: 1, minSessions: 1 },
+  { name: 'STABLE', bars: 2, minSessions: 3 },
+  { name: 'LOCKED', bars: 3, minSessions: 8 },
+  { name: 'BEACON', bars: 4, minSessions: 16 },
+  { name: 'GHOST', bars: 5, minSessions: 30 },
+] as const
+
+export type SignalRank = {
+  name: string
+  bars: number
+  total: 5
+  sessions: number
+}
+
+export function signalRank(completedSessions: number): SignalRank {
+  const sessions = Math.max(0, Math.floor(Number.isFinite(completedSessions) ? completedSessions : 0))
+  let name = 'SILENT'
+  let bars = 0
+  for (const rank of SIGNAL_RANKS) {
+    if (sessions >= rank.minSessions) {
+      name = rank.name
+      bars = rank.bars
+    }
+  }
+  return { name, bars, total: 5, sessions }
+}
+
+export const LEAVE_GRACE_MS = 10_000
+/** Gaps larger than this between ticks mean JS was frozen (typical of a screen lock). */
+export const LEAVE_FREEZE_GAP_MS = 3_000
+
+export type HiddenWatch = {
+  hiddenAt: number
+  aliveMs: number
+  lastAliveAt: number
+  frozen: boolean
+}
+
+export function watchHiddenStart(now: number): HiddenWatch {
+  return { hiddenAt: now, aliveMs: 0, lastAliveAt: now, frozen: false }
+}
+
+export function watchMarkFrozen(watch: HiddenWatch): HiddenWatch {
+  return { ...watch, frozen: true }
+}
+
+/** Accumulate time that actually ran while hidden. A large tick gap marks a freeze and is not counted as "away". */
+export function watchHiddenTick(watch: HiddenWatch, now: number, freezeGapMs = LEAVE_FREEZE_GAP_MS): HiddenWatch {
+  const step = now - watch.lastAliveAt
+  if (step > freezeGapMs) {
+    return { ...watch, lastAliveAt: now, frozen: true }
+  }
+  return { ...watch, aliveMs: watch.aliveMs + Math.max(0, step), lastAliveAt: now }
+}
+
+function aliveAt(watch: HiddenWatch, now: number, freezeGapMs = LEAVE_FREEZE_GAP_MS): number {
+  const step = now - watch.lastAliveAt
+  if (step > freezeGapMs) return watch.aliveMs
+  return watch.aliveMs + Math.max(0, step)
+}
+
+/**
+ * Mid-focus leave detection. Brief switches under the grace window are fine.
+ * A screen lock often freezes the page: that is not treated as leaving, even if
+ * the wall clock jumped, so a locked-phone focus session can still complete.
+ */
+export function shouldLoseSignal(
+  session: Pick<UplinkSession, 'status' | 'phase'>,
+  watch: HiddenWatch | null,
+  now: number,
+  graceMs = LEAVE_GRACE_MS,
+): boolean {
+  if (!watch) return false
+  if (session.status !== 'running' || session.phase !== 'focus') return false
+  if (watch.frozen) return false
+  return aliveAt(watch, now) >= graceMs
+}
+
+export const UPLINK_DROP_CHANCE = 0.2
+
+export function rollUplinkDrop(rand: number = Math.random(), chance = UPLINK_DROP_CHANCE): boolean {
+  if (!Number.isFinite(rand)) return false
+  return rand < chance
+}
+
 export function weekdayShort(day: string): string {
   const [y, m, d] = day.split('-').map(Number)
   const dt = new Date(y!, (m ?? 1) - 1, d ?? 1)
@@ -322,7 +423,7 @@ function isStatus(value: unknown): value is RunStatus {
 }
 
 function isPreset(value: unknown): value is PresetId {
-  return value === '25/5' || value === '50/10' || value === 'custom'
+  return value === '15/5' || value === '25/5' || value === '50/10' || value === 'custom'
 }
 
 export function isUplinkSession(value: unknown): value is UplinkSession {

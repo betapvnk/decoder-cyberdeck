@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { DropReveal } from '../../components/DropReveal'
 import { Button } from '../../components/ui/Button'
-import { Segmented } from '../../components/ui/Segmented'
-import { Slider } from '../../components/ui/Slider'
+import { Chip } from '../../components/ui/Chip'
 import { Toggle } from '../../components/ui/Toggle'
 import { logEvent } from '../../hooks/useEvents'
 import { STORAGE_CAPS, STORAGE_KEYS, capEnd, usePersistentState } from '../../hooks/usePersistentState'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
+import { applyPoolDrop } from '../../hooks/useQrDrops'
 import {
   DEFAULT_SETTINGS,
+  PRESET_DURATIONS,
   abortUplink,
   durationsFromSettings,
   formatCountdown,
-  formatMinutes,
   isUplinkLog,
   isUplinkSession,
   isUplinkSettings,
@@ -21,51 +22,77 @@ import {
   remainingOf,
   restoreUplink,
   resumeUplink,
+  rollUplinkDrop,
+  sessionDots,
+  shouldLoseSignal,
+  signalRank,
   startUplink,
   tickUplink,
   uplinkStats,
-  weekdayShort,
+  watchHiddenStart,
+  watchHiddenTick,
+  watchMarkFrozen,
   type CompletedFocus,
-  type PhaseKind,
-  type PresetId,
+  type FocusPresetId,
+  type HiddenWatch,
   type TickEvent,
   type UplinkSession,
   type UplinkSettings,
 } from '../../lib/uplink'
+import type { AwardedDrop } from '../../lib/qrDrops'
 import {
   createUplinkHum,
-  notificationsAvailable,
   notifyPhase,
   playPhaseChime,
   pulseVibrate,
-  requestNotifyPermission,
 } from '../../lib/uplinkHum'
 
-const PRESET_OPTIONS: { id: PresetId; label: string }[] = [
-  { id: '25/5', label: '25/5' },
-  { id: '50/10', label: '50/10' },
-  { id: 'custom', label: 'CUSTOM' },
+const PRESET_CHIPS: { id: FocusPresetId; label: string }[] = [
+  { id: '15/5', label: '15 MIN' },
+  { id: '25/5', label: '25 MIN' },
+  { id: '50/10', label: '50 MIN' },
 ]
 
 const RING_R = 54
 const RING_C = 2 * Math.PI * RING_R
+const FLASH_MS = 1300
 
-const PHASE_LABEL: Record<PhaseKind, string> = {
-  focus: 'FOCUS',
-  break: 'BREAK',
-  longBreak: 'LONG BREAK',
+function phaseLabel(session: UplinkSession, flash: 'payoff' | 'lost' | null): string {
+  if (flash === 'lost') return 'SIGNAL LOST'
+  if (flash === 'payoff') return 'SIGNAL LOCKED'
+  if (session.status === 'idle') return 'READY'
+  if (session.phase === 'focus') return 'UPLINK HELD'
+  if (session.phase === 'longBreak') return 'LONG BREAK'
+  return 'BREAK'
 }
 
-function statusTag(session: UplinkSession): string {
-  if (session.status === 'idle') return 'STANDBY'
-  if (session.status === 'paused') return 'PAUSED'
-  return 'RUNNING'
+function applySettingsPreset(prev: UplinkSettings, preset: FocusPresetId): UplinkSettings {
+  return { ...prev, preset, ...PRESET_DURATIONS[preset] }
 }
 
-function applySettingsPreset(prev: UplinkSettings, preset: PresetId): UplinkSettings {
-  if (preset === '25/5') return { ...prev, preset, focusMin: 25, breakMin: 5, longBreakMin: 15 }
-  if (preset === '50/10') return { ...prev, preset, focusMin: 50, breakMin: 10, longBreakMin: 20 }
-  return { ...prev, preset }
+function activePreset(settings: UplinkSettings): FocusPresetId | null {
+  if (settings.preset !== 'custom' && settings.preset in PRESET_DURATIONS) return settings.preset
+  let best: FocusPresetId = '25/5'
+  let dist = Infinity
+  for (const id of Object.keys(PRESET_DURATIONS) as FocusPresetId[]) {
+    const d = Math.abs(PRESET_DURATIONS[id].focusMin - settings.focusMin)
+    if (d < dist) {
+      best = id
+      dist = d
+    }
+  }
+  return dist === 0 ? best : null
+}
+
+function restoreIdle(): UplinkSession {
+  return {
+    status: 'idle',
+    phase: 'focus',
+    endsAt: 0,
+    remainingMs: 0,
+    cycleCount: 0,
+    durations: durationsFromSettings(DEFAULT_SETTINGS),
+  }
 }
 
 export function UplinkTool() {
@@ -81,7 +108,8 @@ export function UplinkTool() {
     cap: capEnd(STORAGE_CAPS.uplinkLog),
   })
   const [now, setNow] = useState(() => Date.now())
-  const [notifyHint, setNotifyHint] = useState<string | null>(null)
+  const [flash, setFlash] = useState<'payoff' | 'lost' | null>(null)
+  const [drop, setDrop] = useState<AwardedDrop | null>(null)
 
   const sessionRef = useRef(session)
   sessionRef.current = session
@@ -89,13 +117,23 @@ export function UplinkTool() {
   settingsRef.current = settings
   const humRef = useRef<ReturnType<typeof createUplinkHum> | null>(null)
   const restoredRef = useRef(false)
+  const watchRef = useRef<HiddenWatch | null>(null)
+  const flashTimerRef = useRef<number>(0)
 
   const remaining = remainingOf(session, now)
   const progress = phaseProgress(session, now)
   const today = localDay(now)
   const stats = useMemo(() => uplinkStats(log, today), [log, today])
+  const rank = useMemo(() => signalRank(log.length), [log.length])
+  const dots = sessionDots(session)
   const busy = session.status !== 'idle'
-  const notifyOk = notificationsAvailable()
+  const selected = activePreset(settings)
+
+  const triggerFlash = useCallback((kind: 'payoff' | 'lost') => {
+    window.clearTimeout(flashTimerRef.current)
+    setFlash(kind)
+    flashTimerRef.current = window.setTimeout(() => setFlash(null), FLASH_MS)
+  }, [])
 
   const announce = useCallback((events: TickEvent[]) => {
     if (events.length === 0) return
@@ -109,13 +147,20 @@ export function UplinkTool() {
   const applyEvents = useCallback(
     (events: TickEvent[]) => {
       const additions = events.filter((e) => e.type === 'focus-complete').map((e) => e.entry)
-      if (additions.length) setLog((prev) => [...prev, ...additions])
+      if (additions.length) {
+        setLog((prev) => [...prev, ...additions])
+        triggerFlash('payoff')
+        if (rollUplinkDrop()) {
+          const awarded = applyPoolDrop(additions[additions.length - 1]?.endedAt ?? Date.now())
+          if (awarded) setDrop(awarded)
+        }
+      }
       for (const e of additions) {
         logEvent('uplink', `FOCUS COMPLETE · ${Math.max(1, Math.round(e.durationMs / 60_000))} MIN`, { id: e.id, t: e.endedAt })
       }
       announce(events)
     },
-    [announce, setLog],
+    [announce, setLog, triggerFlash],
   )
 
   const syncHum = useCallback((next: UplinkSession, humOn: boolean, volume: number) => {
@@ -127,12 +172,24 @@ export function UplinkTool() {
     if (!should && hum.playing) hum.stop()
   }, [])
 
+  const loseSignal = useCallback(() => {
+    watchRef.current = null
+    const next = abortUplink(sessionRef.current)
+    sessionRef.current = next
+    setSession(next)
+    setNow(Date.now())
+    setDrop(null)
+    triggerFlash('lost')
+    syncHum(next, settingsRef.current.humOn, settingsRef.current.humVolume)
+  }, [setSession, syncHum, triggerFlash])
+
   useEffect(() => {
     const hum = createUplinkHum(settingsRef.current.humVolume)
     humRef.current = hum
     return () => {
       hum.stop()
       humRef.current = null
+      window.clearTimeout(flashTimerRef.current)
     }
   }, [])
 
@@ -154,6 +211,24 @@ export function UplinkTool() {
   useEffect(() => {
     const pulse = () => {
       const t = Date.now()
+      if (document.visibilityState === 'hidden' && watchRef.current) {
+        watchRef.current = watchHiddenTick(watchRef.current, t)
+        const result = tickUplink(sessionRef.current, t)
+        if (result.session !== sessionRef.current || result.events.length) {
+          sessionRef.current = result.session
+          setSession(result.session)
+          if (result.events.length) {
+            applyEvents(result.events)
+            syncHum(result.session, settingsRef.current.humOn, settingsRef.current.humVolume)
+          }
+        }
+        if (shouldLoseSignal(sessionRef.current, watchRef.current, t)) {
+          loseSignal()
+          return
+        }
+        setNow(t)
+        return
+      }
       const result = tickUplink(sessionRef.current, t)
       if (result.session !== sessionRef.current || result.events.length) {
         sessionRef.current = result.session
@@ -167,34 +242,57 @@ export function UplinkTool() {
     }
     const id = window.setInterval(pulse, 200)
     const onVis = () => {
-      if (document.visibilityState === 'visible') pulse()
+      const t = Date.now()
+      const runningFocus = sessionRef.current.status === 'running' && sessionRef.current.phase === 'focus'
+      if (document.visibilityState === 'hidden') {
+        if (runningFocus && !watchRef.current) watchRef.current = watchHiddenStart(t)
+        return
+      }
+      const watch = watchRef.current
+      if (watch) {
+        watchRef.current = watchHiddenTick(watch, t)
+        if (shouldLoseSignal(sessionRef.current, watchRef.current, t)) {
+          loseSignal()
+          return
+        }
+        watchRef.current = null
+      }
+      pulse()
+    }
+    const onFreeze = () => {
+      if (watchRef.current) watchRef.current = watchMarkFrozen(watchRef.current)
     }
     document.addEventListener('visibilitychange', onVis)
+    document.addEventListener('freeze', onFreeze)
     window.addEventListener('focus', pulse)
     return () => {
       window.clearInterval(id)
       document.removeEventListener('visibilitychange', onVis)
+      document.removeEventListener('freeze', onFreeze)
       window.removeEventListener('focus', pulse)
     }
-  }, [applyEvents, setSession, syncHum])
+  }, [applyEvents, loseSignal, setSession, syncHum])
 
   useEffect(() => {
     syncHum(session, settings.humOn, settings.humVolume)
   }, [session, settings.humOn, settings.humVolume, syncHum])
 
-  const establish = () => {
+  const start = () => {
     const t = Date.now()
-    const next = startUplink(durationsFromSettings(settings), t, session.cycleCount)
+    watchRef.current = null
+    const next =
+      session.status === 'paused' ? resumeUplink(sessionRef.current, t) : startUplink(durationsFromSettings(settings), t, session.cycleCount)
     sessionRef.current = next
     setSession(next)
     setNow(t)
-    void (async () => {
-      syncHum(next, settings.humOn, settings.humVolume)
-    })()
+    setDrop(null)
+    setFlash(null)
+    syncHum(next, settings.humOn, settings.humVolume)
   }
 
   const pause = () => {
     const t = Date.now()
+    watchRef.current = null
     const next = pauseUplink(sessionRef.current, t)
     sessionRef.current = next
     setSession(next)
@@ -202,46 +300,30 @@ export function UplinkTool() {
     syncHum(next, settings.humOn, settings.humVolume)
   }
 
-  const resume = () => {
-    const t = Date.now()
-    const next = resumeUplink(sessionRef.current, t)
-    sessionRef.current = next
-    setSession(next)
-    setNow(t)
-    syncHum(next, settings.humOn, settings.humVolume)
-  }
-
-  const abort = () => {
-    const next = abortUplink(sessionRef.current)
+  const reset = () => {
+    watchRef.current = null
+    const next = {
+      ...abortUplink(sessionRef.current),
+      cycleCount: 0,
+      durations: durationsFromSettings(settings),
+    }
     sessionRef.current = next
     setSession(next)
     setNow(Date.now())
+    setDrop(null)
+    setFlash(null)
     syncHum(next, settings.humOn, settings.humVolume)
   }
 
-  const onNotify = async (on: boolean) => {
-    if (!on) {
-      setSettings((s) => ({ ...s, notifyOn: false }))
-      setNotifyHint(null)
-      return
-    }
-    if (!notifyOk) {
-      setSettings((s) => ({ ...s, notifyOn: false }))
-      setNotifyHint('Notifications are not available in this browser.')
-      return
-    }
-    const granted = await requestNotifyPermission()
-    setSettings((s) => ({ ...s, notifyOn: granted }))
-    setNotifyHint(granted ? null : 'Permission was not granted. The in-app chime will still play.')
-  }
-
-  const phaseName = session.status === 'idle' ? 'READY' : PHASE_LABEL[session.phase]
-  const maxWeek = Math.max(1, ...stats.week.map((d) => d.count))
-  const nextLongIn =
-    session.durations.longEvery - (session.cycleCount % session.durations.longEvery) || session.durations.longEvery
+  const label = phaseLabel(session, flash)
 
   return (
-    <div className={`tool-body uplink-tool${reduced ? ' is-reduced' : ''}`}>
+    <div
+      className={`tool-body uplink-tool${reduced ? ' is-reduced' : ''}`}
+      data-phase={session.status === 'idle' ? 'idle' : session.phase}
+      data-status={session.status}
+      data-flash={flash ?? undefined}
+    >
       <div className="uplink-clock" data-phase={session.status === 'idle' ? 'idle' : session.phase} data-status={session.status}>
         <svg className="uplink-ring" viewBox="0 0 120 120" aria-hidden="true">
           <circle className="uplink-ring-track" cx="60" cy="60" r={RING_R} />
@@ -255,156 +337,82 @@ export function UplinkTool() {
           />
         </svg>
         <div className="uplink-clock-face">
-          <span className="uplink-phase">{phaseName}</span>
+          <span className="uplink-phase">{label}</span>
           <span className="uplink-time" aria-live="polite">
             {formatCountdown(remaining)}
           </span>
-          <span className="tag">{statusTag(session)}</span>
+          {session.status === 'paused' && flash !== 'lost' ? <span className="tag">PAUSED</span> : null}
         </div>
       </div>
 
-      <p className="uplink-meta">
-        {session.status === 'idle'
-          ? `NEXT  ${settings.focusMin}/${settings.breakMin}  ·  LONG BREAK EVERY ${settings.longEvery}`
-          : session.phase === 'focus'
-            ? `SESSION ${session.cycleCount + 1} OF ${session.durations.longEvery}  ·  THEN ${nextLongIn === 1 ? 'LONG BREAK' : 'BREAK'}`
-            : `HOLDING  ·  NEXT FOCUS ${formatCountdown(remaining)}`}
-      </p>
+      <ol className="uplink-pips" aria-label={`Focus sessions ${dots.filled} of ${dots.total}`}>
+        {Array.from({ length: dots.total }, (_, i) => {
+          const on = i < dots.filled
+          const current = dots.current === i
+          return (
+            <li
+              key={i}
+              className={`uplink-pip${on ? ' is-on' : ''}${current ? ' is-current' : ''}`}
+            />
+          )
+        })}
+      </ol>
 
-      <Segmented
-        label="PRESET"
-        value={settings.preset}
-        options={PRESET_OPTIONS}
-        onChange={(id) => {
-          if (busy) return
-          setSettings((s) => applySettingsPreset(s, id))
-        }}
-        compact
-      />
+      <div className="uplink-fun">
+        <p className="uplink-strength" aria-label={`Signal strength ${rank.name}, ${rank.bars} of ${rank.total} bars`}>
+          <span className="uplink-fun-k">SIGNAL</span>
+          <span className="uplink-bars" aria-hidden="true">
+            {Array.from({ length: rank.total }, (_, i) => (
+              <span key={i} className={i < rank.bars ? 'uplink-bar is-on' : 'uplink-bar'} />
+            ))}
+          </span>
+          <span className="uplink-rank">{rank.name}</span>
+        </p>
+        <p className={`uplink-streak${stats.streak ? ' is-hot' : ''}`} aria-label={`Uplink streak ${stats.streak} ${stats.streak === 1 ? 'day' : 'days'}`}>
+          <span className="uplink-flame" aria-hidden="true">
+            ▲
+          </span>
+          <span className="uplink-fun-k">STREAK</span>
+          <span className="uplink-streak-n">{stats.streak}</span>
+        </p>
+      </div>
 
-      {settings.preset === 'custom' ? (
-        <div className="uplink-custom">
-          <Slider
-            label="FOCUS"
-            value={settings.focusMin}
-            min={1}
-            max={90}
-            unit=" MIN"
-            disabled={busy}
-            onChange={(focusMin) => setSettings((s) => ({ ...s, focusMin, preset: 'custom' }))}
+      <div className={`ui-chip-row uplink-presets${busy ? " is-locked" : ""}`} role="group" aria-label="Focus length">
+        {PRESET_CHIPS.map((chip) => (
+          <Chip
+            key={chip.id}
+            label={chip.label}
+            active={selected === chip.id}
+            onClick={() => {
+              if (busy) return
+              setSettings((s) => applySettingsPreset(s, chip.id))
+            }}
           />
-          <Slider
-            label="BREAK"
-            value={settings.breakMin}
-            min={1}
-            max={30}
-            unit=" MIN"
-            disabled={busy}
-            onChange={(breakMin) => setSettings((s) => ({ ...s, breakMin, preset: 'custom' }))}
-          />
-          <Slider
-            label="LONG BREAK"
-            value={settings.longBreakMin}
-            min={5}
-            max={45}
-            unit=" MIN"
-            disabled={busy}
-            onChange={(longBreakMin) => setSettings((s) => ({ ...s, longBreakMin, preset: 'custom' }))}
-          />
-        </div>
-      ) : null}
+        ))}
+      </div>
 
-      <div className="ui-row uplink-actions">
-        {session.status === 'idle' ? (
-          <Button onClick={establish}>ESTABLISH UPLINK</Button>
+      <div className="uplink-actions">
+        {session.status === 'running' ? (
+          <Button className="uplink-start" onClick={pause}>
+            PAUSE
+          </Button>
         ) : (
-          <>
-            {session.status === 'paused' ? (
-              <Button onClick={resume}>RESUME</Button>
-            ) : (
-              <Button variant="ghost" onClick={pause}>
-                PAUSE
-              </Button>
-            )}
-            <Button variant="danger" onClick={abort}>
-              ABORT
-            </Button>
-          </>
+          <Button className="uplink-start" onClick={start}>
+            START
+          </Button>
         )}
-      </div>
-
-      <div className="uplink-hum">
-        <Toggle
-          label="HUM"
-          checked={settings.humOn}
-          onChange={(humOn) => setSettings((s) => ({ ...s, humOn }))}
-        />
-        {settings.humOn ? (
-          <Slider
-            label="VOLUME"
-            value={Math.round(settings.humVolume * 100)}
-            min={0}
-            max={100}
-            unit="%"
-            onChange={(n) => setSettings((s) => ({ ...s, humVolume: n / 100 }))}
-          />
+        {busy || session.cycleCount > 0 ? (
+          <Button variant="ghost" compact className="uplink-reset" onClick={reset}>
+            RESET
+          </Button>
         ) : null}
       </div>
 
-      <div className="uplink-notify">
-        <Toggle label="NOTIFY" checked={settings.notifyOn} onChange={(on) => void onNotify(on)} disabled={!notifyOk && !settings.notifyOn} />
-        {notifyHint ? <p className="ui-hint">{notifyHint}</p> : null}
-        {!notifyOk ? <p className="ui-hint">Notifications need a supported browser (often a home-screen install on iPhone).</p> : null}
+      <div className="uplink-hum">
+        <Toggle label="HUM" checked={settings.humOn} onChange={(humOn) => setSettings((s) => ({ ...s, humOn }))} />
       </div>
 
-      <div className="uplink-log">
-        <p className="pulse-readings-title">LOG</p>
-        <div className="uplink-stats">
-          <div>
-            <span className="uplink-k">TODAY</span>
-            <span className="uplink-v">
-              {stats.todayCount} {stats.todayCount === 1 ? 'SESSION' : 'SESSIONS'}
-            </span>
-          </div>
-          <div>
-            <span className="uplink-k">FOCUS</span>
-            <span className="uplink-v">{formatMinutes(stats.todayMinutes)} TODAY</span>
-          </div>
-          <div>
-            <span className="uplink-k">TOTAL</span>
-            <span className="uplink-v">{formatMinutes(stats.totalMinutes)}</span>
-          </div>
-          <div>
-            <span className="uplink-k">STREAK</span>
-            <span className="uplink-v">{stats.streak ? `${stats.streak} DAY${stats.streak === 1 ? '' : 'S'}` : '—'}</span>
-          </div>
-        </div>
-        <div className="uplink-week" role="img" aria-label="Completed focus sessions over the last seven days">
-          {stats.week.map((day) => {
-            const pct = day.count === 0 ? 0 : Math.max(12, Math.round((day.count / maxWeek) * 100))
-            return (
-              <div key={day.day} className={day.day === today ? 'uplink-week-col is-today' : 'uplink-week-col'}>
-                <div className="uplink-week-track" aria-hidden="true">
-                  <span className="uplink-week-bar" style={{ height: `${pct}%` }} />
-                </div>
-                <span className="uplink-week-lab">{weekdayShort(day.day)}</span>
-                <span className="uplink-week-n">{day.count || ''}</span>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+      {drop ? <DropReveal drop={drop} reduced={reduced} source="uplink" /> : null}
     </div>
   )
-}
-
-function restoreIdle(): UplinkSession {
-  return {
-    status: 'idle',
-    phase: 'focus',
-    endsAt: 0,
-    remainingMs: 0,
-    cycleCount: 0,
-    durations: durationsFromSettings(DEFAULT_SETTINGS),
-  }
 }

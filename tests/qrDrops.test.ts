@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { CODE_UNLOCKS, ORACLE_ECHOES, QR_RELICS, SIGNALS, UNLOCKS } from '../src/data/album.ts'
 import { emptyProgress, type Progress } from '../src/lib/progress.ts'
 import {
-  CODE_EXCLUSIVE, DROP_CAP, DROP_WEIGHTS, FIELD_NOTE_AT, FIELD_NOTE_ID, considerQrDrop, dropLogLine,
+  CODE_EXCLUSIVE, DROP_CAP, DROP_WEIGHTS, FIELD_NOTE_AT, FIELD_NOTE_ID, awardPoolDrop, considerQrDrop, dropLogLine,
   emptyQrState, hashQrPayload, nextShardTarget, remainingToday, sanitizeQrState, shardCost, usedToday,
   type QrDropState,
 } from '../src/lib/qrDrops.ts'
@@ -189,3 +189,17 @@ const day2 = at('2026-12-06T00:00:01')
 }
 
 console.log('qrDrops: ok')
+
+// Shared pool awards (e.g. a finished UPLINK) do not spend the daily QR cap or a seen hash.
+{
+  const progress = emptyProgress()
+  const awarded = awardPoolDrop(emptyQrState(), progress, { kind: 'whisper', pick: 0 })
+  assert.ok(awarded)
+  assert.equal(awarded.drop.kind, 'whisper')
+  assert.equal(awarded.state.used, 0)
+  assert.equal(awarded.state.total, 0)
+  assert.equal(awarded.state.seen.length, 0)
+  assert.ok(awarded.state.whispers.length >= 1)
+  assert.match(dropLogLine(awarded.drop, 'UPLINK'), /UPLINK DROP · WHISPER/)
+}
+

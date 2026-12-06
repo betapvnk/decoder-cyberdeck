@@ -44,7 +44,7 @@ export const SAMPLE_TOOLS = [
   {
     id: 'uplink',
     name: 'UPLINK',
-    blurb: 'Hold an uplink: a focus timer with a soft hum.',
+    blurb: 'Hold an uplink. Finish sessions to raise the signal.',
   },
   {
     id: 'scan',

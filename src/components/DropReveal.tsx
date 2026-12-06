@@ -15,7 +15,7 @@ function scramble(len: number, seed: number): string {
 type Phase = 'lock' | 'scramble' | 'done'
 
 /** Short CRT decode: lock, glyph scramble, then the drop. Reduced motion skips to the result. */
-export function DropReveal({ drop, reduced }: { drop: AwardedDrop; reduced: boolean }) {
+export function DropReveal({ drop, reduced, source = 'qr' }: { drop: AwardedDrop; reduced: boolean; source?: 'qr' | 'uplink' }) {
   const { navigate } = useDeckRoute()
   const [phase, setPhase] = useState<Phase>(reduced ? 'done' : 'lock')
   const [tick, setTick] = useState(0)
@@ -43,7 +43,8 @@ export function DropReveal({ drop, reduced }: { drop: AwardedDrop; reduced: bool
   }, [phase])
 
   const shownTitle = phase === 'done' ? drop.title : phase === 'lock' ? 'CARRIER LOCK' : scramble(Math.max(8, drop.title.length), tick)
-  const shownBody = phase === 'done' ? drop.body : phase === 'scramble' ? scramble(Math.min(32, Math.max(12, drop.body.length)), tick + 3) : 'DECODING FIELD CODE…'
+  const scanning = source === 'uplink' ? 'DECODING UPLINK…' : 'DECODING FIELD CODE…'
+  const shownBody = phase === 'done' ? drop.body : phase === 'scramble' ? scramble(Math.min(32, Math.max(12, drop.body.length)), tick + 3) : scanning
 
   return (
     <section className={`drop-reveal is-${phase}`} aria-live="polite">

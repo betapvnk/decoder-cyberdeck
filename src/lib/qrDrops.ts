@@ -183,49 +183,36 @@ function withDay(state: QrDropState, today: string): QrDropState {
 }
 
 /**
- * Consider a non-DECODER QR payload. Caps and dedupe happen before any drop is
- * rolled. A capped scan does not record the hash, so the same code can still
- * earn a drop after local midnight.
+ * Roll a drop from the shared loot pool and record the collected line or shard.
+ * Does not touch seen hashes, the daily cap, or the lifetime field-drop total —
+ * those belong only to everyday QR scans.
  */
-export async function considerQrDrop(
+export function awardPoolDrop(
   state: QrDropState,
-  rawText: string,
   progress: Progress,
-  ms = Date.now(),
   opts: QrScanOptions = {},
-): Promise<QrScanResult> {
-  const text = rawText.trim()
-  if (!text) return { status: 'empty', state }
-  const today = dayKey(ms)
-  const cur = withDay(state, today)
-  const hash = await (opts.hash ?? hashQrPayload)(text)
-  if (cur.seen.includes(hash)) return { status: 'duplicate', state: cur }
-  if (cur.used >= DROP_CAP) return { status: 'capped', state: cur, remaining: 0 }
-
-  const target = nextShardTarget(progress, cur)
-  const unusedFragments = SIGNALS.filter((s) => !cur.fragments.includes(s))
-  const unusedWhispers = ORACLE_ECHOES.filter((s) => !cur.whispers.includes(s))
-  const unusedRelics = QR_RELICS.filter((s) => !cur.relics.includes(s))
+): { state: QrDropState; drop: AwardedDrop } | null {
+  const target = nextShardTarget(progress, state)
+  const unusedFragments = SIGNALS.filter((s) => !state.fragments.includes(s))
+  const unusedWhispers = ORACLE_ECHOES.filter((s) => !state.whispers.includes(s))
+  const unusedRelics = QR_RELICS.filter((s) => !state.relics.includes(s))
   const allow: Record<DropKind, boolean> = {
     fragment: SIGNALS.length > 0,
     whisper: ORACLE_ECHOES.length > 0,
     shard: target != null,
     relic: QR_RELICS.length > 0,
   }
+  if (!(allow.fragment || allow.whisper || allow.shard || allow.relic)) return null
   let kind = opts.kind && allow[opts.kind] ? opts.kind : rollKind(opts.roll ?? Math.random(), allow)
   if (!allow[kind]) kind = rollKind(0, allow)
 
   const unlocked: string[] = []
-  let next: QrDropState = {
-    ...cur,
-    seen: [...cur.seen, hash],
-    total: cur.total + 1,
-    used: cur.used + 1,
-    day: today,
-    shards: { ...cur.shards },
-    fragments: [...cur.fragments],
-    whispers: [...cur.whispers],
-    relics: [...cur.relics],
+  const next: QrDropState = {
+    ...state,
+    shards: { ...state.shards },
+    fragments: [...state.fragments],
+    whispers: [...state.whispers],
+    relics: [...state.relics],
   }
   let drop: AwardedDrop
 
@@ -257,19 +244,54 @@ export async function considerQrDrop(
     drop = { kind: 'relic', title: 'RELIC', body: line, unlocked }
   }
 
+  return { state: next, drop: { ...drop, unlocked } }
+}
+
+/**
+ * Consider a non-DECODER QR payload. Caps and dedupe happen before any drop is
+ * rolled. A capped scan does not record the hash, so the same code can still
+ * earn a drop after local midnight.
+ */
+export async function considerQrDrop(
+  state: QrDropState,
+  rawText: string,
+  progress: Progress,
+  ms = Date.now(),
+  opts: QrScanOptions = {},
+): Promise<QrScanResult> {
+  const text = rawText.trim()
+  if (!text) return { status: 'empty', state }
+  const today = dayKey(ms)
+  const cur = withDay(state, today)
+  const hash = await (opts.hash ?? hashQrPayload)(text)
+  if (cur.seen.includes(hash)) return { status: 'duplicate', state: cur }
+  if (cur.used >= DROP_CAP) return { status: 'capped', state: cur, remaining: 0 }
+
+  const awarded = awardPoolDrop(cur, progress, opts)
+  if (!awarded) return { status: 'empty', state: cur }
+
+  const unlocked = [...awarded.drop.unlocked]
+  const next: QrDropState = {
+    ...awarded.state,
+    seen: [...cur.seen, hash],
+    total: cur.total + 1,
+    used: cur.used + 1,
+    day: today,
+  }
   if (next.total >= FIELD_NOTE_AT && !progress.unlocked.includes(FIELD_NOTE_ID) && !unlocked.includes(FIELD_NOTE_ID)) {
     unlocked.push(FIELD_NOTE_ID)
   }
-  drop = { ...drop, unlocked }
-  return { status: 'drop', state: next, drop }
+  return { status: 'drop', state: next, drop: { ...awarded.drop, unlocked } }
 }
 
-export function dropLogLine(drop: AwardedDrop): string {
+export type DropSource = 'QR' | 'UPLINK'
+
+export function dropLogLine(drop: AwardedDrop, source: DropSource = 'QR'): string {
   if (drop.kind === 'shard' && drop.progress) {
     const p = drop.progress
     const n = (v: number) => String(v).padStart(2, '0')
-    return `QR DROP · SHARD ${n(p.have)}/${n(p.cost)} · ${p.label}`
+    return `${source} DROP · SHARD ${n(p.have)}/${n(p.cost)} · ${p.label}`
   }
   const tag = drop.kind === 'fragment' ? 'FRAGMENT' : drop.kind === 'whisper' ? 'WHISPER' : 'RELIC'
-  return `QR DROP · ${tag} · ${drop.body}`
+  return `${source} DROP · ${tag} · ${drop.body}`
 }

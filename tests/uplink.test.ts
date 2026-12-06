@@ -10,9 +10,16 @@ import {
   restoreUplink,
   resumeUplink,
   shiftDay,
+  rollUplinkDrop,
+  sessionDots,
+  shouldLoseSignal,
+  signalRank,
   startUplink,
   tickUplink,
   uplinkStats,
+  watchHiddenStart,
+  watchHiddenTick,
+  watchMarkFrozen,
   type UplinkDurations,
 } from '../src/lib/uplink.ts'
 
@@ -199,3 +206,91 @@ console.log('✓ phase transitions, long break, pause/resume, abort')
 console.log('✓ restore from timestamps after a simulated reload')
 console.log('✓ streak and 7-day stats')
 console.log('uplink tests passed')
+
+// Session dots: filled completions, current in-flight focus, all four on a long break.
+{
+  const idle = startUplink(d, t0)
+  const started = idle
+  const dots0 = sessionDots(started)
+  assert.equal(dots0.total, 4)
+  assert.equal(dots0.filled, 0)
+  assert.equal(dots0.current, 0)
+  const after1 = tickUplink(started, started.endsAt, ids).session
+  assert.equal(after1.phase, 'break')
+  assert.equal(sessionDots(after1).filled, 1)
+  assert.equal(sessionDots(after1).current, null)
+  // Fourth focus → long break fills every dot, then resets the cycle.
+  let session = started
+  for (let i = 0; i < 4; i += 1) {
+    session = tickUplink(session, session.endsAt, ids).session
+    if (i < 3) session = tickUplink(session, session.endsAt, ids).session
+  }
+  assert.equal(session.phase, 'longBreak')
+  assert.deepEqual(sessionDots(session), { total: 4, filled: 4, current: null })
+}
+
+// Signal strength ranks climb with completed sessions, not minutes.
+{
+  const cases: [number, string, number][] = [
+    [0, 'SILENT', 0],
+    [1, 'WEAK', 1],
+    [2, 'WEAK', 1],
+    [3, 'STABLE', 2],
+    [7, 'STABLE', 2],
+    [8, 'LOCKED', 3],
+    [15, 'LOCKED', 3],
+    [16, 'BEACON', 4],
+    [29, 'BEACON', 4],
+    [30, 'GHOST', 5],
+    [100, 'GHOST', 5],
+  ]
+  for (const [n, name, bars] of cases) {
+    const rank = signalRank(n)
+    assert.equal(rank.name, name, `rank name at ${n}`)
+    assert.equal(rank.bars, bars, `rank bars at ${n}`)
+    assert.equal(rank.total, 5)
+    assert.equal(rank.sessions, n)
+  }
+  assert.equal(signalRank(-3).name, 'SILENT')
+}
+
+// Leave detection: brief switches are fine; ~10s with JS still running loses the signal.
+{
+  const running = startUplink(d, t0)
+  const tHid = t0 + 1_000
+  let watch = watchHiddenStart(tHid)
+  // 5s of live 1s ticks while hidden — still inside the grace window.
+  for (let i = 1; i <= 5; i += 1) watch = watchHiddenTick(watch, tHid + i * 1_000)
+  assert.equal(shouldLoseSignal(running, watch, tHid + 5_000), false)
+  // Continue ticking to the 10s mark — gone too long.
+  for (let i = 6; i <= 10; i += 1) watch = watchHiddenTick(watch, tHid + i * 1_000)
+  assert.equal(shouldLoseSignal(running, watch, tHid + 10_000), true)
+  assert.equal(watch.frozen, false)
+  // Paused, idle, or a break does not degrade.
+  assert.equal(shouldLoseSignal({ status: 'paused', phase: 'focus' }, watch, tHid + 10_000), false)
+  assert.equal(shouldLoseSignal({ status: 'idle', phase: 'focus' }, watch, tHid + 10_000), false)
+  assert.equal(shouldLoseSignal({ status: 'running', phase: 'break' }, watch, tHid + 10_000), false)
+  assert.equal(shouldLoseSignal(running, null, tHid + 10_000), false)
+}
+
+// A frozen page (typical of a phone screen lock) is not treated as leaving, even after a long wall-clock gap.
+{
+  const running = startUplink(d, t0)
+  let watch = watchHiddenStart(t0)
+  watch = watchHiddenTick(watch, t0 + 200) // a couple of live ms, then the OS freezes
+  watch = watchHiddenTick(watch, t0 + 20 * 60_000) // 20 minutes later, one huge gap
+  assert.equal(watch.frozen, true)
+  assert.ok(watch.aliveMs < 1_000)
+  assert.equal(shouldLoseSignal(running, watch, t0 + 20 * 60_000), false)
+  // An explicit freeze event also forgives, even if alive time later looks long.
+  watch = watchMarkFrozen(watchHiddenStart(t0))
+  assert.equal(shouldLoseSignal(running, watch, t0 + 30_000), false)
+}
+
+// Rare-drop roll: 20% chance, exclusive of the threshold.
+assert.equal(rollUplinkDrop(0), true)
+assert.equal(rollUplinkDrop(0.19), true)
+assert.equal(rollUplinkDrop(0.2), false)
+assert.equal(rollUplinkDrop(0.99), false)
+
+console.log('✓ session dots, signal ranks, leave detection, drop chance')

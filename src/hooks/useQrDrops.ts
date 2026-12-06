@@ -3,11 +3,14 @@ import { STORAGE_KEYS, readStored, writeStored } from './usePersistentState'
 import { getProgress, grantUnlocks } from './useProgress'
 import { logEvent } from './useEvents'
 import {
+  awardPoolDrop,
   considerQrDrop,
   dropLogLine,
   remainingToday,
   sanitizeQrState,
   usedToday,
+  type AwardedDrop,
+  type DropSource,
   type QrDropState,
   type QrScanOptions,
   type QrScanResult,
@@ -54,6 +57,16 @@ export async function applyQrScan(text: string, ms = Date.now(), opts: QrScanOpt
   logEvent('drop', dropLogLine(result.drop), { id: `t${result.state.total}`, t: ms })
   if (result.drop.unlocked.length) grantUnlocks(result.drop.unlocked)
   return result
+}
+
+/** Award a drop from the shared pool without using the daily QR cap or a payload hash. */
+export function applyPoolDrop(ms = Date.now(), opts: QrScanOptions = {}, source: DropSource = 'UPLINK'): AwardedDrop | null {
+  const awarded = awardPoolDrop(state, getProgress(), opts)
+  if (!awarded) return null
+  commit(awarded.state)
+  logEvent('drop', dropLogLine(awarded.drop, source), { id: `${source.toLowerCase()}:${ms}`, t: ms })
+  if (awarded.drop.unlocked.length) grantUnlocks(awarded.drop.unlocked)
+  return awarded.drop
 }
 
 export { remainingToday, usedToday }
