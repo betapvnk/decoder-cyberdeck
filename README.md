@@ -16,6 +16,7 @@ Vertical CRT-style green phosphor cyberdeck interface. A portrait, phone-like de
   - **Hash** — live SHA-1 / SHA-256 / SHA-384 / SHA-512 of typed text via Web Crypto, with copy.
   - **Tuner** — chromatic tuner from the mic (`#/tools/tuner`): YIN pitch detection with parabolic interpolation (`src/lib/pitch.ts`), note + octave, Hz, cents needle, IN TUNE lock within ±5¢, A4 reference 430–450 Hz, noise gate, and guitar / bass / ukulele string presets that highlight the nearest string. The mic is released on STOP, unmount and page hidden. Settings in `decoder:v1:tuner-settings`.
   - **Metronome** — Web Audio click on a lookahead scheduler driven by the audio clock (`src/lib/metronome.ts`), 30–300 BPM (+/-, slider, tap tempo), 2/4 3/4 4/4 5/4 6/8 7/8 with accented downbeat and group accents, subdivisions (none / 8ths / triplets / 16ths), a phosphor beat indicator, and a visual-only mode. Settings in `decoder:v1:metronome-settings`. On iPhone the silent switch can mute the click.
+  - **Calc** — daily-use multi-function calculator: a safe expression parser (no `eval`) with parentheses, %, ±, memory, and a persisted history tape; bill + tip split with round-up; percent helpers; unit conversion (length, weight, temperature, volume, speed, data); FX with a cached public rate table (`RATES AS OF …`, works offline); date math (days between, days until, add/subtract days); and BPM-to-milliseconds (straight / dotted / triplet note values, ms→BPM, Hz). Parser and conversions are unit-tested (`src/lib/calc.ts`, `npm test`). Terminal: `calc <expr>`.
 - **Oracle** — Past / Present / Future consultation in a warm horoscope voice with cyber metaphor (signal, reboot, firewall, and friends). Optional question, a 1.5–2.5s consultation sequence (scan pulse, typed status lines, staggered glyph reveal), and a pull from the **12 Core Fragments** (Staff, Wing, Vein, Circle, Fracture, Triangle, Hum, Coil, Gate, Residue, Mirror, Mark) with vibe tags, position-specific horoscope readings, a stitched transmission, a vibe check, a Fragments index, and session history.
 - **Logs** — live sample stream (new entries every few seconds), filter chips by channel and level, pause/resume, clear, autoscroll, and an entry count.
 - **SYS** — live fluctuating sample stats: core temp, voltage, uptime, memory, link, CPU load, fan, and SNR, each with a meter, sparkline, and warn/alert thresholds.
@@ -32,6 +33,7 @@ Vertical CRT-style green phosphor cyberdeck interface. A portrait, phone-like de
 | `encode <text>` | Base64 encode |
 | `decode <text>` | Base64 decode |
 | `hash <text>` | SHA-256 digest |
+| `calc <expr>` | Evaluate an expression with the same parser as CALC |
 | `oracle` | Horoscope pull from the 12 Core Fragments |
 | `tuner` | Open the chromatic tuner |
 | `metronome` | Open the metronome |
@@ -67,8 +69,8 @@ Palette, typography, and CRT treatment live in `src/styles/theme.css` as CSS var
   Timing defaults in `CRT_MOTION`: grain re-offset every 70ms; a glitch every 4–8.5s, held for 90ms. Append `?glitch=1` to the URL (for example `/?glitch=1#/sys`) to hold a visible glitch frame for inspection. `prefers-reduced-motion` keeps static scanlines and static grain, and turns off glitches, the hum bar, grain animation, typewriter delay, and the Oracle scramble.
 - **In-app guides:** every screen and tool has a `?` button in its title row. Tap it for a short “what it is / how to use / what you’ll see / tip” panel. Copy lives in `src/data/guides.ts`. A gentle first-visit hint dismisses after the first open (`decoder:v1:guides-seen`). The Terminal `help` and `guide` commands point to the same copy.
 - **Header and toolbar are locked** and are rendered once in the shared app shell (`src/App.tsx`), with fixed heights, so they stay identical on every screen. Header: stylized geometric **D** logo, `DECODER CYBERDECK v2.7.1`, and node / uplink status. Bottom toolbar: icon buttons for all seven screens. Only the active-tab highlight changes as you move between menus.
-- **Screen interiors use sample data** for readings, log templates, oracle glyphs/meanings, tool blurbs, passphrase words, and synthetic analyzer traces. That content is centralized in `src/data/sample.ts` (clearly marked SAMPLE) and is meant to be replaced with live data later. Real work already in the deck: text codecs, Web Crypto hashes, `getRandomValues` keys, optional microphone input, Pulse camera heart-rate, Residue camera light maps, and Uplink, a timestamp-based focus timer with an optional generated hum (`src/lib/uplink.ts`, `src/lib/uplinkHum.ts`).
-- **Persistence:** Terminal command history and scrollback, Blackbox recordings, Pulse camera readings (`decoder:v1:pulse-readings`), Residue snapshots (`decoder:v1:residue-snapshots`), album progress (`decoder:v1:progress`), Uplink focus sessions and log (`decoder:v1:uplink-session`, `decoder:v1:uplink-log`, `decoder:v1:uplink-settings`), and Oracle consultation history are saved in `localStorage` (via `src/hooks/usePersistentState.ts`) and survive a refresh. Terminal and Blackbox use `decoder:v1:*` keys; Oracle history uses `decoder:v2:oracle-history` so older 16-glyph pulls are left behind and cannot crash the new book. Clear actions wipe the matching stored data. Fragment copy lives in `src/data/fragments.ts` and is easy to extend.
+- **Screen interiors use sample data** for readings, log templates, oracle glyphs/meanings, tool blurbs, passphrase words, and synthetic analyzer traces. That content is centralized in `src/data/sample.ts` (clearly marked SAMPLE) and is meant to be replaced with live data later. Real work already in the deck: text codecs, Web Crypto hashes, `getRandomValues` keys, optional microphone input, Pulse camera heart-rate, Residue camera light maps, Uplink, a timestamp-based focus timer with an optional generated hum (`src/lib/uplink.ts`, `src/lib/uplinkHum.ts`), and the CALC tool (math, split, units, FX, dates, BPM).
+- **Persistence:** Terminal command history and scrollback, Blackbox recordings, Pulse camera readings (`decoder:v1:pulse-readings`), Residue snapshots (`decoder:v1:residue-snapshots`), album progress (`decoder:v1:progress`), Uplink focus sessions and log (`decoder:v1:uplink-session`, `decoder:v1:uplink-log`, `decoder:v1:uplink-settings`), CALC history / memory / last mode (`decoder:v1:calc-*`) and cached FX rates (`decoder:v1:fx-rates`), and Oracle consultation history are saved in `localStorage` (via `src/hooks/usePersistentState.ts`) and survive a refresh. Terminal and Blackbox use `decoder:v1:*` keys; Oracle history uses `decoder:v2:oracle-history` so older 16-glyph pulls are left behind and cannot crash the new book. Clear actions wipe the matching stored data. Fragment copy lives in `src/data/fragments.ts` and is easy to extend.
 
 ## Run
 
@@ -143,7 +145,7 @@ src/
   screens/
     Terminal.tsx
     Tools.tsx
-    tools/                # Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink, Tuner, Metronome
+    tools/                # Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink, Tuner, Metronome, Scan, Archive, Calc
     Oracle.tsx
     Logs.tsx
     Sys.tsx

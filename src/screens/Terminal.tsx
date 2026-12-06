@@ -16,6 +16,7 @@ import {
 } from '../hooks/usePersistentState'
 import { requestGuide } from '../lib/guideBus'
 import { hashText } from '../lib/hashText'
+import { evaluate } from '../lib/calc'
 import { pickConsultStatus } from '../lib/oracleConsult'
 import { formatTerminalSpread, hashSpread, pullSpread } from '../lib/oracleSpread'
 import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
@@ -66,6 +67,7 @@ const HELP_LINES = [
   '  decode <text>        base64 decode',
   '  encode <text>        base64 encode',
   '  hash <text>          SHA-256 digest',
+  '  calc <expr>          evaluate an expression',
   '  oracle               horoscope pull from the 12 Core Fragments',
   '  uplink               focus timer status, then open it',
   '  signal               today\'s coded signal (crack it in CIPHER)',
@@ -114,6 +116,8 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId }> = 
   qr: { screen: 'tools', tool: 'scan' },
   archive: { screen: 'tools', tool: 'archive' },
   vault: { screen: 'tools', tool: 'archive' },
+  calc: { screen: 'tools', tool: 'calc' },
+  calculator: { screen: 'tools', tool: 'calc' },
 }
 
 function openTargets(): string {
@@ -366,6 +370,20 @@ export function Terminal() {
         }
         enqueue(await hashText(args, 'SHA-256'))
         return
+      case 'calc': {
+        if (!args) {
+          enqueue([
+            'usage: calc <expr>',
+            'examples:  calc 19.99 * 1.08',
+            '           calc 200 + 15%',
+            'open calc  for split, units, FX, date, and BPM',
+          ])
+          return
+        }
+        const result = evaluate(args)
+        enqueue(result.ok ? result.formatted : `calc: ${result.error}`)
+        return
+      }
       case 'oracle': {
         const spread = pullSpread(args)
         const seed = hashSpread([

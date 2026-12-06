@@ -19,6 +19,7 @@ export const GUIDE_IDS = [
   'metronome',
   'scan',
   'archive',
+  'calc',
   'oracle',
   'logs',
   'sys',
@@ -62,7 +63,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       },
       {
         label: 'COMMANDS',
-        text: 'help, status, scan, encode / decode (Base64), hash (SHA-256), oracle, uplink, ping, uptime, date, whoami, history, open <screen>, clear, and guide <screen>.',
+        text: 'help, status, scan, encode / decode (Base64), hash (SHA-256), calc <expr>, oracle, uplink, ping, uptime, date, whoami, history, open <screen>, clear, and guide <screen>.',
       },
       {
         label: 'SCAN / STATUS / PING',
@@ -78,11 +79,11 @@ export const GUIDES: Record<GuideId, Guide> = {
   tools: {
     id: 'tools',
     title: 'TOOLS',
-    what: 'A rack of little modules — tuners, metronomes, keys, ciphers, a focus timer, and the like — you can open one at a time.',
+    what: 'A rack of little modules — tuners, metronomes, keys, ciphers, a calculator, a focus timer, and the like — you can open one at a time.',
     steps: [
       'Tap a tile to open that tool.',
       'Use the ◀ TOOLS button at the top to come back to this grid.',
-      'Start with the INCOMING SIGNAL at the top, then open any tool: Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink, Tuner, Metronome, Scan or Archive.',
+      'Start with the INCOMING SIGNAL at the top, then open any tool: Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink, Tuner, Metronome, Scan, Archive or Calc.',
       'Each tool has its own ? guide once you are inside.',
     ],
     see: [
@@ -98,6 +99,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'CIPHER', text: 'Real encode / decode for several classic ciphers.' },
       { label: 'HASH', text: 'Live SHA digests of whatever you type.' },
       { label: 'UPLINK', text: 'A focus timer you hold like an uplink, with an optional ambient hum.' },
+      { label: 'CALC', text: 'A daily-use calculator: math, tip splits, units, currency, dates, and BPM.' },
     ],
     tip: 'From the Terminal you can skip the grid and type open cipher, open key, and so on.',
   },
@@ -345,6 +347,28 @@ export const GUIDES: Record<GuideId, Guide> = {
     ],
     tip: 'Progress is saved on this device only. Clearing site data or switching phones starts you fresh.',
   },
+  calc: {
+    id: 'calc',
+    title: 'CALC',
+    what: 'A daily-use calculator in the same green phosphor as the rest of the deck. It does ordinary math, plus bill splitting, percentages, unit and currency conversion, date math, and BPM-to-milliseconds for delay and reverb settings.',
+    steps: [
+      'Pick a MODE along the top: BASIC, SPLIT, PERCENT, UNITS, FX, DATE, or BPM.',
+      'In BASIC, tap the keys or type on a keyboard. A running result appears as you go. Press = to lock it onto the tape.',
+      'ANS recalls the last result. MC / MR / M+ / M− are a memory that survives a refresh. Tap a tape line to reuse it.',
+      'SPLIT takes a bill, a tip percent, and a head count, then shows the total and each person’s share. ROUND UP sends each share to the next dollar.',
+      'PERCENT answers three everyday questions: X% of Y, X is what % of Y, and the percent change from A to B.',
+      'UNITS converts length, weight, temperature, volume, speed, and data sizes. SWAP flips the two sides.',
+      'FX converts currencies using a public rate feed, then remembers the table so it still works offline. DATE counts days between, days until, or a date plus or minus a number of days.',
+      'BPM turns a tempo into millisecond timings for whole, half, quarter, eighth, and sixteenth notes — straight, dotted, and triplet. You can also go from milliseconds back to BPM, and see the beat in Hz.',
+    ],
+    see: [
+      { label: 'BASIC', text: 'The expression on top, the live result underneath, and a short history tape. Parentheses, %, and ± are all supported. The parser never uses eval.' },
+      { label: 'SPLIT', text: 'Tip presets at 15 / 18 / 20 / 25%, or type your own. Per-person and total amounts, with an optional round-up.' },
+      { label: 'FX', text: 'A “RATES AS OF …” stamp tells you when the table was last fetched. If the network is down, it uses the saved table and says so.' },
+      { label: 'BPM', text: 'A grid of delay times at the current tempo. Tap a cell to load that note into the ms-to-BPM box.' },
+    ],
+    tip: 'From the Terminal you can type calc 19.99*1.08 and get the answer without leaving the shell. Currency rates are stored on this device, so FX still works mid-flight after one successful fetch.',
+  },
   oracle: {
     id: 'oracle',
     title: 'ORACLE',
@@ -489,6 +513,8 @@ export const GUIDE_ALIASES: Record<string, GuideId> = {
   archive: 'archive',
   vault: 'archive',
   unlocks: 'archive',
+  calc: 'calc',
+  calculator: 'calc',
   oracle: 'oracle',
   orcl: 'oracle',
   logs: 'logs',

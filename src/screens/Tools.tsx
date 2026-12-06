@@ -8,6 +8,7 @@ import { useGuide } from '../hooks/useGuide'
 import { SignalTile } from '../components/SignalTile'
 import { ArchiveTool } from './tools/ArchiveTool'
 import { BlackboxTool } from './tools/BlackboxTool'
+import { CalcTool } from './tools/CalcTool'
 import { CipherTool } from './tools/CipherTool'
 import { GhostTool } from './tools/GhostTool'
 import { HashTool } from './tools/HashTool'
@@ -34,6 +35,7 @@ const PANELS: Record<SampleToolId, ComponentType> = {
   metronome: MetronomeTool,
   scan: ScanTool,
   archive: ArchiveTool,
+  calc: CalcTool,
 }
 
 function ToolScreen({

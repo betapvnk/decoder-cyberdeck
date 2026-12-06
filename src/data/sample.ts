@@ -81,6 +81,11 @@ export const SAMPLE_TOOLS = [
     name: 'ARCHIVE',
     blurb: 'Unlocked tracks, skins and messages.',
   },
+  {
+    id: 'calc',
+    name: 'CALC',
+    blurb: 'Everyday calculator: tip split, units, FX, dates, BPM.',
+  },
 ] as const
 
 export type SampleToolId = (typeof SAMPLE_TOOLS)[number]['id']
