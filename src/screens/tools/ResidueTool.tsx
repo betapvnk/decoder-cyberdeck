@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { phosphorRgba } from '../../lib/skin'
 import { SAMPLE_RESIDUE } from '../../data/sample'
 import { Button } from '../../components/ui/Button'
 import { Segmented } from '../../components/ui/Segmented'
@@ -287,7 +288,7 @@ export function ResidueTool() {
             className={i === peak && shown > i ? 'residue-cell is-peak' : 'residue-cell'}
             style={{
               opacity: i < shown ? 0.2 + v * 0.8 : 0.06,
-              background: i < shown ? `rgba(57,255,20,${0.08 + v * 0.75})` : 'transparent',
+              background: i < shown ? phosphorRgba(0.08 + v * 0.75) : 'transparent',
             }}
           />
         ))}
@@ -356,7 +357,7 @@ export function ResidueTool() {
               >
                 <span className="residue-snap-grid" style={{ gridTemplateColumns: `repeat(${s.cols}, 1fr)` }}>
                   {s.cells.map((v, i) => (
-                    <i key={i} style={{ background: `rgba(57,255,20,${0.06 + (v / 99) * 0.85})` }} />
+                    <i key={i} style={{ background: phosphorRgba(0.06 + (v / 99) * 0.85) }} />
                   ))}
                 </span>
                 <span className="residue-snap-t">{s.at.slice(11, 16)}</span>

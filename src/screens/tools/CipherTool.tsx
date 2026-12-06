@@ -10,12 +10,30 @@ const MODES = [
   { id: 'decode' as const, label: 'DECODE' },
 ]
 
+type Prefill = { cipher: CipherId; mode: 'encode' | 'decode'; shift?: number; key?: string; input: string }
+
+/** One-shot hand-off (e.g. from the INCOMING SIGNAL tile). */
+export const CIPHER_PREFILL_KEY = 'decoder:cipher-prefill'
+
+function takePrefill(): Prefill | null {
+  try {
+    const raw = sessionStorage.getItem(CIPHER_PREFILL_KEY)
+    if (!raw) return null
+    sessionStorage.removeItem(CIPHER_PREFILL_KEY)
+    const p = JSON.parse(raw) as Prefill
+    return CIPHERS.some((c) => c.id === p.cipher) && typeof p.input === 'string' ? p : null
+  } catch {
+    return null
+  }
+}
+
 export function CipherTool() {
-  const [cipher, setCipher] = useState<CipherId>('caesar')
-  const [mode, setMode] = useState<'encode' | 'decode'>('encode')
-  const [shift, setShift] = useState(3)
-  const [key, setKey] = useState('DECODER')
-  const [input, setInput] = useState('the quick phosphor fox')
+  const [prefill] = useState(takePrefill)
+  const [cipher, setCipher] = useState<CipherId>(prefill?.cipher ?? 'caesar')
+  const [mode, setMode] = useState<'encode' | 'decode'>(prefill?.mode ?? 'encode')
+  const [shift, setShift] = useState(prefill?.shift ?? 3)
+  const [key, setKey] = useState(prefill?.key ?? 'DECODER')
+  const [input, setInput] = useState(prefill?.input ?? 'the quick phosphor fox')
   const meta = CIPHERS.find((c) => c.id === cipher)!
 
   const { output, error } = useMemo(() => {

@@ -17,6 +17,8 @@ export const GUIDE_IDS = [
   'uplink',
   'tuner',
   'metronome',
+  'scan',
+  'archive',
   'oracle',
   'logs',
   'sys',
@@ -53,6 +55,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       'Type clear if you want a fresh buffer. Your command history still stays saved.',
     ],
     see: [
+      { label: 'ALBUM COMMANDS', text: 'signal shows today\'s coded message, solve <answer> submits it, countdown shows the album release clock, redeem <code> enters a DECODER code, and status now includes your streak.' },
       {
         label: 'BOOT LINES',
         text: 'A short welcome the first time, or “session restored” when your earlier scrollback comes back.',
@@ -79,10 +82,13 @@ export const GUIDES: Record<GuideId, Guide> = {
     steps: [
       'Tap a tile to open that tool.',
       'Use the ◀ TOOLS button at the top to come back to this grid.',
-      'Open Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, or Uplink.',
+      'Start with the INCOMING SIGNAL at the top, then open any tool: Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink, Tuner, Metronome, Scan or Archive.',
       'Each tool has its own ? guide once you are inside.',
     ],
     see: [
+      { label: 'INCOMING SIGNAL', text: 'A new coded message every day. Tap CRACK IN CIPHER to decode it, then type the answer and tap SOLVE. Solved signals unlock things in the ARCHIVE.' },
+      { label: 'SCAN', text: 'A real QR code reader. Codes that start with DECODER: unlock hidden items.' },
+      { label: 'ARCHIVE', text: 'Everything you have unlocked: track teasers, deck skins, Oracle extras and messages.' },
       { label: 'SIGNAL', text: 'A sample RF tuner you can sweep until it “locks.”' },
       { label: 'KEY', text: 'Makes real random keys and passphrases you can copy.' },
       { label: 'PULSE', text: 'A heartbeat trace you can tap to a beat.' },
@@ -304,6 +310,41 @@ export const GUIDES: Record<GuideId, Guide> = {
     ],
     tip: 'No sound on an iPhone? The silent switch on the side can mute web audio. Flip it so no orange shows, turn the volume up, or use VISUAL ONLY. The click keeps its time even if the screen is busy, but it can pause if you lock your phone.',
   },
+  scan: {
+    id: 'scan',
+    title: 'SCAN',
+    what: 'A real QR code reader that uses your back camera. Use it for everyday codes like menus, Wi-Fi cards and links. Some codes hidden in the world around the album DECODER start with DECODER: and unlock secret items in the ARCHIVE.',
+    steps: [
+      'Tap START SCAN and allow the camera.',
+      'Hold the code inside the frame, about a hand\'s length away, in decent light. It locks on by itself.',
+      'Read what it found. COPY puts the text on your clipboard. For links, OPEN asks you to confirm first, so nothing opens by surprise.',
+      'If it was a DECODER: code, you will see KEY ACCEPTED. Tap VIEW ARCHIVE to see what you unlocked.',
+      'Camera blocked, or the code is in a screenshot? Tap FROM PHOTO and pick an image instead.',
+    ],
+    see: [
+      { label: 'VIEWFINDER', text: 'The live camera picture with corner brackets. The camera switches off as soon as a code is found, or when you leave the screen.' },
+      { label: 'LINK / TEXT', text: 'Exactly what the code contains. Links show their website name before you open them.' },
+      { label: 'ARCHIVE KEY', text: 'KEY ACCEPTED means a new unlock. KEY ALREADY USED means you already have it. UNKNOWN means the code is not one of ours.' },
+    ],
+    tip: 'Only open links you trust, since anyone can print a QR code. You can also type a code in the Terminal with redeem <code>.',
+  },
+  archive: {
+    id: 'archive',
+    title: 'ARCHIVE',
+    what: 'Your vault of unlocks for the album DECODER: track teasers, deck skins, Oracle extras and hidden messages. Locked items show as [LOCKED] ??? along with what earns them.',
+    steps: [
+      'Check the summary line for how many items you have, your Oracle streak and your solved signals.',
+      'Read a locked item\'s requirement: a streak length, a number of solved signals, a code found in the wild, or release day.',
+      'Earn them by consulting the Oracle once a day, solving the INCOMING SIGNAL in Tools, and scanning DECODER: codes.',
+      'Once you unlock a skin (AMBER, ICE or GHOST), pick it under ACTIVE SKIN. It recolors the whole deck.',
+    ],
+    see: [
+      { label: 'UNLOCKED X/Y', text: 'How much of the archive you have opened.' },
+      { label: '3/7 style counters', text: 'How close you are to a streak or signal unlock.' },
+      { label: 'ACTIVE SKIN', text: 'The deck color. Only unlocked skins can be picked. PHOSPHOR green is always available.' },
+    ],
+    tip: 'Progress is saved on this device only. Clearing site data or switching phones starts you fresh.',
+  },
   oracle: {
     id: 'oracle',
     title: 'ORACLE',
@@ -316,6 +357,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       'Your pulls stay in HISTORY. CLEAR wipes that saved list.',
     ],
     see: [
+      { label: 'STREAK', text: 'The first consult of each local day counts toward your streak. Miss one day and a grace day (one per week) keeps it alive. Streaks of 3, 7, 14 and 30 days unlock things in the ARCHIVE.' },
       {
         label: 'THE 12 CORE FRAGMENTS',
         text: 'Staff, Wing, Vein, Circle, Fracture, Triangle, Hum, Coil, Gate, Residue, Mirror, and Mark. Each one has its own glyph and meaning, and it reads differently in Past, Present, or Future.',
@@ -368,6 +410,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       'Let it sit for a few seconds — the numbers drift on a half-second tick.',
     ],
     see: [
+      { label: 'ALBUM COUNTDOWN', text: 'The top line counts down to the release of the album DECODER. When it hits zero it reads TRANSMISSION LIVE and unlocks something in the ARCHIVE.' },
       { label: 'UPTIME', text: 'Hours, minutes, and seconds since this session booted. This one is real.' },
       { label: 'CORE TEMP / VOLTAGE / FAN', text: 'Sample “hardware” vitals, with bars and sparklines.' },
       { label: 'MEMORY / CPU LOAD', text: 'Sample usage percentages.' },
@@ -441,6 +484,11 @@ export const GUIDE_ALIASES: Record<string, GuideId> = {
   metro: 'metronome',
   click: 'metronome',
   bpm: 'metronome',
+  scan: 'scan',
+  qr: 'scan',
+  archive: 'archive',
+  vault: 'archive',
+  unlocks: 'archive',
   oracle: 'oracle',
   orcl: 'oracle',
   logs: 'logs',

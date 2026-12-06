@@ -14,6 +14,7 @@ export const STORAGE_KEYS = {
   uplinkSettings: 'decoder:v1:uplink-settings',
   tunerSettings: 'decoder:v1:tuner-settings',
   metronomeSettings: 'decoder:v1:metronome-settings',
+  progress: 'decoder:v1:progress',
 } as const
 
 export const STORAGE_CAPS = {

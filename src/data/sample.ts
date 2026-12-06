@@ -71,6 +71,16 @@ export const SAMPLE_TOOLS = [
     name: 'METRONOME',
     blurb: 'Steady click, 30-300 BPM, tap tempo, odd meters.',
   },
+  {
+    id: 'scan',
+    name: 'SCAN',
+    blurb: 'Read QR codes. Some of them open the archive.',
+  },
+  {
+    id: 'archive',
+    name: 'ARCHIVE',
+    blurb: 'Unlocked tracks, skins and messages.',
+  },
 ] as const
 
 export type SampleToolId = (typeof SAMPLE_TOOLS)[number]['id']

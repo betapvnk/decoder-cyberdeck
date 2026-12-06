@@ -20,6 +20,9 @@ import { pickConsultStatus } from '../lib/oracleConsult'
 import { formatTerminalSpread, hashSpread, pullSpread } from '../lib/oracleSpread'
 import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
 import { getTelemetry } from '../lib/telemetry'
+import { ALBUM_TITLE, UNLOCKS } from '../data/album'
+import { RELEASE_MS, getProgress, redeem, submitSignal, todaysSignal, unlockTitle } from '../hooks/useProgress'
+import { countdown, formatCountdown as formatRelease, formatStreak, normalizeCode, parseUnlockPayload, streakStatus } from '../lib/progress'
 import { toBase64, fromBase64 } from '../lib/textCodec'
 import {
   formatCountdown,
@@ -65,6 +68,10 @@ const HELP_LINES = [
   '  hash <text>          SHA-256 digest',
   '  oracle               horoscope pull from the 12 Core Fragments',
   '  uplink               focus timer status, then open it',
+  '  signal               today\'s coded signal (crack it in CIPHER)',
+  '  solve <answer>       submit the decoded signal',
+  '  countdown            album release countdown',
+  '  redeem <code>        enter a DECODER: code found in the wild',
   '  ping                 uplink echo',
   '  uptime               time since this session boot',
   '  date                 local clock',
@@ -103,10 +110,24 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId }> = 
   tune: { screen: 'tools', tool: 'tuner' },
   metronome: { screen: 'tools', tool: 'metronome' },
   metro: { screen: 'tools', tool: 'metronome' },
+  scan: { screen: 'tools', tool: 'scan' },
+  qr: { screen: 'tools', tool: 'scan' },
+  archive: { screen: 'tools', tool: 'archive' },
+  vault: { screen: 'tools', tool: 'archive' },
 }
 
 function openTargets(): string {
   return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + Object.keys(OPEN_ALIASES).filter(isToolId).join(', ')
+}
+
+function albumStatusLines(): string[] {
+  const p = getProgress()
+  const st = streakStatus(p)
+  const have = UNLOCKS.filter((u) => p.unlocked.includes(u.id)).length
+  return [
+    `${formatStreak(st.current).toLowerCase()}   best ${st.best}   signals ${p.solved.length}   archive ${have}/${UNLOCKS.length}`,
+    `album ${ALBUM_TITLE.toLowerCase()} // ${formatRelease(countdown(Date.now(), RELEASE_MS)).toLowerCase()}`,
+  ]
 }
 
 export function Terminal() {
@@ -235,7 +256,53 @@ export function Terminal() {
           `volt ${t.volt.toFixed(2)}V   mem ${t.memPct.toFixed(0)}%   link ${t.linkPct.toFixed(0)}%`,
           `cpu ${t.cpuPct.toFixed(0)}%   fan ${Math.round(t.fanRpm)} rpm   snr ${t.snrDb.toFixed(1)} dB`,
           `uptime ${formatUptime(t.uptimeMs)}`,
+          ...albumStatusLines(),
         ])
+        return
+      }
+      case 'signal': {
+        const s = todaysSignal()
+        const done = getProgress().solved.includes(s.day)
+        enqueue([
+          `INCOMING SIGNAL ${s.day}  //  ${s.hint}`,
+          s.encoded,
+          done ? `decoded ✓  ${s.plain}` : 'crack it in CIPHER (open cipher), then: solve <answer>',
+        ])
+        return
+      }
+      case 'solve': {
+        if (!args) {
+          enqueue('usage: solve <decoded signal>')
+          return
+        }
+        const r = submitSignal(args)
+        enqueue(
+          r.correct
+            ? [
+                r.already ? 'already decoded today.' : `SIGNAL LOCKED ✓  solved ${String(r.solved).padStart(2, '0')}`,
+                ...r.newly.map((id) => `UNLOCKED → ${unlockTitle(id)}  (open archive)`),
+              ]
+            : 'no lock. check the hint (type signal) and try again.',
+        )
+        return
+      }
+      case 'countdown':
+        enqueue(`ALBUM: ${ALBUM_TITLE} // ${formatRelease(countdown(Date.now(), RELEASE_MS))}`)
+        return
+      case 'redeem': {
+        const code = parseUnlockPayload(args) ?? (args ? normalizeCode(args) : '')
+        if (!code) {
+          enqueue('usage: redeem <code>')
+          return
+        }
+        const r = await redeem(code)
+        enqueue(
+          r.status === 'unlocked'
+            ? `KEY ACCEPTED → ${unlockTitle(r.itemId)}  (open archive)`
+            : r.status === 'already'
+              ? `key already used → ${unlockTitle(r.itemId)}`
+              : 'unknown key. the gate stays shut.',
+        )
         return
       }
       case 'whoami':

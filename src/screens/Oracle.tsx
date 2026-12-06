@@ -18,6 +18,9 @@ import {
   capStart,
   usePersistentState,
 } from '../hooks/usePersistentState'
+import { logOraclePull, unlockTitle, useProgress } from '../hooks/useProgress'
+import { ORACLE_ECHOES } from '../data/album'
+import { formatStreak, streakStatus } from '../lib/progress'
 import {
   consultDuration,
   glyphStagger,
@@ -143,6 +146,9 @@ export function Oracle() {
   const [busy, setBusy] = useState(false)
   const [showIndex, setShowIndex] = useState(false)
   const [focused, setFocused] = useState<FragmentId | null>(null)
+  const progress = useProgress()
+  const streak = streakStatus(progress)
+  const [streakNote, setStreakNote] = useState<string[]>([])
   const [history, setHistory] = usePersistentState<Consult[]>(
     STORAGE_KEYS.oracleHistory,
     [],
@@ -236,6 +242,15 @@ export function Oracle() {
       if (prev.some((row) => row.id === result.id)) return prev
       return [result, ...prev].slice(0, STORAGE_CAPS.oracleHistory)
     })
+    const logged = logOraclePull()
+    setStreakNote(
+      logged.counted
+        ? [
+            `DAY LOGGED · ${formatStreak(logged.streak)}${logged.graceUsed ? ' · GRACE DAY USED' : ''}`,
+            ...logged.newly.map((id) => `UNLOCKED → ${unlockTitle(id)} · SEE ARCHIVE`),
+          ]
+        : [],
+    )
     setBusy(false)
   }
 
@@ -344,6 +359,13 @@ export function Oracle() {
         </div>
       </header>
       <GuidePanel id="oracle" open={guide.open} onClose={guide.close} />
+      <p className={`oracle-streak ${streak.current > 0 ? 'is-on' : ''}`}>
+        <span className="oracle-streak-count">{formatStreak(streak.current)}</span>
+        <span>
+          BEST {String(streak.best).padStart(2, '0')} ·{' '}
+          {streak.pulledToday ? 'TODAY LOGGED' : streak.atRisk ? 'PULL TODAY TO KEEP IT' : 'FIRST PULL OF THE DAY COUNTS'}
+        </span>
+      </p>
 
       {showIndex ? (
         <div className="oracle-index">
@@ -463,6 +485,18 @@ export function Oracle() {
                   <p>{formatVibeLine(vibe)}</p>
                   <p>{formatVibeTip(vibe)}</p>
                 </section>
+              ) : null}
+              {progress.unlocked.includes('oracle-echo') && textReveal >= 5 ? (
+                <p className="oracle-echo">
+                  ECHO // {ORACLE_ECHOES[Math.abs(Math.floor(Number(live.id))) % ORACLE_ECHOES.length]}
+                </p>
+              ) : null}
+              {streakNote.length && textReveal >= 5 ? (
+                <div className="oracle-streak-note" role="status">
+                  {streakNote.map((l) => (
+                    <p key={l}>{l}</p>
+                  ))}
+                </div>
               ) : null}
             </div>
           ) : null}

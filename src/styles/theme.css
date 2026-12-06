@@ -759,3 +759,31 @@
   color: var(--phosphor-dim);
   padding: 6px 8px 0;
 }
+
+/* Deck skins (unlocked in ARCHIVE). Only colours change; layout is identical. */
+:root[data-skin='amber'] {
+  --phosphor: #ffb000;
+  --phosphor-bright: #ffd98a;
+  --phosphor-dim: #8f6200;
+  --phosphor-faint: #3a2800;
+  --phosphor-rgb: 255 176 0;
+  --bg-panel: #080500;
+}
+
+:root[data-skin='ice'] {
+  --phosphor: #6fe3ff;
+  --phosphor-bright: #d0f7ff;
+  --phosphor-dim: #2a7f99;
+  --phosphor-faint: #0b3340;
+  --phosphor-rgb: 111 227 255;
+  --bg-panel: #00060a;
+}
+
+:root[data-skin='ghost'] {
+  --phosphor: #e8f0ea;
+  --phosphor-bright: #ffffff;
+  --phosphor-dim: #7d8a80;
+  --phosphor-faint: #2a302c;
+  --phosphor-rgb: 232 240 234;
+  --bg-panel: #050605;
+}

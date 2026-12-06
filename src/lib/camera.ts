@@ -28,14 +28,14 @@ export function cameraUnavailable(fallback: string): string | null {
   return null
 }
 
-/** Back camera, low resolution, ~30fps. No audio. */
-export function requestBackCamera(): Promise<MediaStream> {
+/** Back camera, low resolution by default (160×120), ~30fps. No audio. */
+export function requestBackCamera(size: { width: number; height: number } = { width: 160, height: 120 }): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({
     audio: false,
     video: {
       facingMode: { ideal: 'environment' },
-      width: { ideal: 160 },
-      height: { ideal: 120 },
+      width: { ideal: size.width },
+      height: { ideal: size.height },
       frameRate: { ideal: 30 },
     },
   })

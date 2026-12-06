@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { phosphorRgba } from '../lib/skin'
 import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { useGuide } from '../hooks/useGuide'
@@ -112,9 +113,9 @@ export function Scope() {
       }
 
       ctx.beginPath()
-      ctx.strokeStyle = '#39ff14'
+      ctx.strokeStyle = phosphorRgba(1)
       ctx.lineWidth = 1.4
-      ctx.shadowColor = 'rgba(57,255,20,0.35)'
+      ctx.shadowColor = phosphorRgba(0.35)
       ctx.shadowBlur = 4
       for (let i = 0; i < samples; i += 1) {
         const x = (i / (samples - 1)) * w
@@ -235,7 +236,7 @@ function drawGraticule(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const rows = 8
   for (let i = 0; i <= cols; i += 1) {
     const x = (i / cols) * w
-    ctx.strokeStyle = i === cols / 2 ? 'rgba(57,255,20,0.28)' : 'rgba(57,255,20,0.1)'
+    ctx.strokeStyle = i === cols / 2 ? phosphorRgba(0.28) : phosphorRgba(0.1)
     ctx.beginPath()
     ctx.moveTo(x, 0)
     ctx.lineTo(x, h)
@@ -243,7 +244,7 @@ function drawGraticule(ctx: CanvasRenderingContext2D, w: number, h: number) {
   }
   for (let j = 0; j <= rows; j += 1) {
     const y = (j / rows) * h
-    ctx.strokeStyle = j === rows / 2 ? 'rgba(57,255,20,0.28)' : 'rgba(57,255,20,0.1)'
+    ctx.strokeStyle = j === rows / 2 ? phosphorRgba(0.28) : phosphorRgba(0.1)
     ctx.beginPath()
     ctx.moveTo(0, y)
     ctx.lineTo(w, y)

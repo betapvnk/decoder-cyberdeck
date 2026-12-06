@@ -1,0 +1,139 @@
+/* Album-layer progress tests. Run: npm test */
+process.env.TZ = 'America/Los_Angeles'
+import assert from 'node:assert/strict'
+import { CODE_UNLOCKS, SIGNALS, SIGNAL_KEYS, UNLOCKS } from '../src/data/album.ts'
+import {
+  answerMatches, applyUnlocks, countdown, dailySignal, dayKey, emptyProgress, formatCountdown, hashCode,
+  normalizeAnswer, parseUnlockPayload, recordPull, redeemCode, sanitizeProgress, solveSignal, streakStatus, weekKey,
+} from '../src/lib/progress.ts'
+import { applyCipher } from '../src/lib/textCodec.ts'
+
+const out: string[] = []
+const at = (s: string) => new Date(s).getTime() // local wall-clock (TZ above)
+
+// --- local-day rollover ---
+assert.equal(dayKey(at('2026-12-05T23:59:59')), '2026-12-05')
+assert.equal(dayKey(at('2026-12-06T00:00:01')), '2026-12-06')
+// 07:30 UTC on Dec 6 is still Dec 5 in Los Angeles
+assert.equal(dayKey(Date.parse('2026-12-06T07:30:00Z')), '2026-12-05')
+// DST boundary (Mar 8 2026 has 23 hours) still counts as consecutive
+{
+  let p = emptyProgress()
+  p = recordPull(p, at('2026-03-07T22:00:00')).progress
+  p = recordPull(p, at('2026-03-08T22:00:00')).progress
+  assert.equal(p.streak.current, 2)
+}
+out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DST')
+
+// --- streak: first consult per day counts ---
+{
+  let p = emptyProgress()
+  let r = recordPull(p, at('2026-12-01T09:00:00'))
+  assert.ok(r.counted); p = r.progress
+  r = recordPull(p, at('2026-12-01T21:00:00'))
+  assert.ok(!r.counted, 'second pull same day does not count'); p = r.progress
+  assert.equal(p.streak.current, 1)
+  assert.equal(p.pulls, 2)
+  p = recordPull(p, at('2026-12-02T00:05:00')).progress // just after midnight
+  p = recordPull(p, at('2026-12-03T23:55:00')).progress
+  assert.equal(p.streak.current, 3)
+  assert.equal(streakStatus(p, at('2026-12-04T08:00:00')).atRisk, true)
+
+  // Grace: Thu 3 → (skip Fri 4) → Sat 5 keeps it alive, once per ISO week
+  r = recordPull(p, at('2026-12-05T10:00:00'))
+  assert.ok(r.graceUsed); p = r.progress
+  assert.equal(p.streak.current, 4)
+  assert.equal(p.streak.graceWeek, weekKey('2026-12-05'))
+  // Second miss in the SAME week resets: Sat 5 → (skip Sun 6) → Mon 7 is a NEW ISO week → grace again allowed
+  r = recordPull(p, at('2026-12-07T10:00:00'))
+  assert.ok(r.graceUsed, 'new ISO week grants a new grace'); p = r.progress
+  assert.equal(p.streak.current, 5)
+  // Mon 7 → (skip Tue 8) → Wed 9: grace already used this week → reset
+  r = recordPull(p, at('2026-12-09T10:00:00'))
+  assert.ok(!r.graceUsed); p = r.progress
+  assert.equal(p.streak.current, 1)
+  assert.equal(p.streak.best, 5)
+  // Two missed days never use grace
+  p = recordPull(p, at('2026-12-12T10:00:00')).progress
+  assert.equal(p.streak.current, 1)
+  assert.equal(streakStatus(p, at('2026-12-20T10:00:00')).current, 0, 'broken streak reads 0')
+  out.push('streak: one count per day, consecutive +1, one grace day per ISO week, reset after a 2-day gap')
+
+  // milestones unlock
+  const u = applyUnlocks(p, UNLOCKS, at('2026-12-12T10:00:00'), at('2027-02-13T00:00:00'))
+  assert.deepEqual(u.newly.sort(), ['track-01'], 'best 5 → only the 3-day milestone')
+}
+
+// --- deterministic daily signal ---
+{
+  const a = dailySignal('2026-12-05', SIGNALS, SIGNAL_KEYS)
+  const b = dailySignal('2026-12-05', SIGNALS, SIGNAL_KEYS)
+  assert.deepEqual(a, b)
+  const seen = new Set<number>()
+  const ciphers = new Set<string>()
+  for (let i = 0; i < SIGNALS.length; i += 1) {
+    const day = dayKey(at('2026-12-05T12:00:00') + i * 86_400_000)
+    const s = dailySignal(day, SIGNALS, SIGNAL_KEYS)
+    seen.add(s.index)
+    ciphers.add(s.cipher)
+    // round-trips through Cipher's decoder
+    const decoded = applyCipher(s.cipher, s.encoded, 'decode', { shift: s.shift, key: s.key })
+    assert.equal(decoded, s.plain, `${day} ${s.cipher}`)
+  }
+  assert.equal(seen.size, SIGNALS.length, 'no repeats within one full cycle')
+  assert.equal(ciphers.size, 6, 'all six ciphers rotate')
+  out.push(`daily signal: deterministic, ${SIGNALS.length} unique days per cycle, 6 ciphers, all decode in CIPHER (today: ${a.hint} → "${a.plain}")`)
+
+  // --- solve matching ---
+  assert.equal(normalizeAnswer('the gate, is OPEN!'), 'THEGATEISOPEN')
+  assert.ok(answerMatches(a.plain.toLowerCase().replace(/ /g, '  ') + '!!', a.plain))
+  assert.ok(!answerMatches('', a.plain))
+  assert.ok(!answerMatches('nope', a.plain))
+  let p = emptyProgress()
+  let r = solveSignal(p, a, 'wrong')
+  assert.ok(!r.correct)
+  r = solveSignal(p, a, ` ${a.plain.toLowerCase()}. `)
+  assert.ok(r.correct && !r.already); p = r.progress
+  assert.deepEqual(p.solved, ['2026-12-05'])
+  r = solveSignal(p, a, a.plain)
+  assert.ok(r.already && r.progress.solved.length === 1)
+  out.push('solve: case-insensitive, punctuation/space-insensitive, one solve per day')
+}
+
+// --- unlock hashing ---
+{
+  assert.equal(parseUnlockPayload('DECODER:vein-7q4k'), 'VEIN-7Q4K')
+  assert.equal(parseUnlockPayload('  decoder : GATE-2MX9 '), 'GATE-2MX9')
+  assert.equal(parseUnlockPayload('https://example.com'), null)
+  const h = await hashCode('vein-7q4k')
+  assert.equal(h, '75b0edca110249d3fca885110ff3fedbf79aadcfe47b6d7f97f645c9d08ba24b')
+  assert.equal(CODE_UNLOCKS[h], 'track-03')
+  for (const id of Object.values(CODE_UNLOCKS)) assert.ok(UNLOCKS.some((u) => u.id === id && u.requirement.type === 'code'), id)
+  let p = emptyProgress()
+  let r = await redeemCode(p, 'VEIN-7Q4K', CODE_UNLOCKS)
+  assert.equal(r.status, 'unlocked'); p = r.progress
+  assert.ok(p.unlocked.includes('track-03'))
+  r = await redeemCode(p, 'vein-7q4k', CODE_UNLOCKS)
+  assert.equal(r.status, 'already')
+  r = await redeemCode(p, 'NOT-A-CODE', CODE_UNLOCKS)
+  assert.equal(r.status, 'unknown')
+  out.push('codes: DECODER:<code> parsing, SHA-256 match, redeem once, unknown rejected')
+}
+
+// --- countdown + release unlock + sanitize ---
+{
+  const rel = at('2027-02-13T00:00:00')
+  assert.equal(formatCountdown(countdown(rel - (23 * 86400 + 4 * 3600 + 11 * 60 + 9) * 1000, rel)), 'RELEASE IN 23D 04H 11M 09S')
+  assert.equal(formatCountdown(countdown(rel + 1, rel)), 'TRANSMISSION LIVE')
+  const u = applyUnlocks(emptyProgress(), UNLOCKS, rel + 1000, rel)
+  assert.deepEqual(u.newly, ['track-title'])
+  const s = sanitizeProgress({ streak: { current: 3, lastDay: 'bad' }, skin: 'neon', solved: ['2026-12-01', 5] })
+  assert.equal(s.streak.lastDay, null)
+  assert.equal(s.streak.best, 3)
+  assert.equal(s.skin, 'phosphor')
+  assert.deepEqual(s.solved, ['2026-12-01'])
+  out.push('countdown format, TRANSMISSION LIVE + release unlock, storage sanitising')
+}
+
+console.log(out.map((l) => `✓ ${l}`).join('\n'))
+console.log('progress tests passed')

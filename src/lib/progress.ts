@@ -1,0 +1,290 @@
+/**
+ * Album-layer progress: daily Oracle streak, Signal of the Day, code unlocks,
+ * countdown. Pure functions over a plain JSON object (persisted by
+ * src/hooks/useProgress.ts under decoder:v1:progress). Unit-tested.
+ *
+ * Days are LOCAL calendar days ("YYYY-MM-DD" from the device clock).
+ */
+import type { SkinId, UnlockItem } from '../data/album'
+import { applyCipher, type CipherId } from './textCodec.ts'
+
+export type Progress = {
+  v: 1
+  streak: { current: number; best: number; lastDay: string | null; graceWeek: string | null }
+  pulls: number
+  /** Day keys whose signal was solved. */
+  solved: string[]
+  unlocked: string[]
+  /** Hashes of redeemed codes. */
+  codes: string[]
+  skin: SkinId
+}
+
+export function emptyProgress(): Progress {
+  return { v: 1, streak: { current: 0, best: 0, lastDay: null, graceWeek: null }, pulls: 0, solved: [], unlocked: [], codes: [], skin: 'phosphor' }
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+const SKIN_IDS: readonly SkinId[] = ['phosphor', 'amber', 'ice', 'ghost']
+
+/** Coerce anything read from storage into a valid Progress. */
+export function sanitizeProgress(raw: unknown): Progress {
+  const base = emptyProgress()
+  if (!raw || typeof raw !== 'object') return base
+  const r = raw as Partial<Progress>
+  const s = (r.streak ?? {}) as Partial<Progress['streak']>
+  const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
+  return {
+    v: 1,
+    streak: {
+      current: num(s.current),
+      best: Math.max(num(s.best), num(s.current)),
+      lastDay: typeof s.lastDay === 'string' && DAY_RE.test(s.lastDay) ? s.lastDay : null,
+      graceWeek: typeof s.graceWeek === 'string' ? s.graceWeek : null,
+    },
+    pulls: num(r.pulls),
+    solved: [...new Set(strs(r.solved).filter((d) => DAY_RE.test(d)))],
+    unlocked: [...new Set(strs(r.unlocked))],
+    codes: [...new Set(strs(r.codes))],
+    skin: SKIN_IDS.includes(r.skin as SkinId) ? (r.skin as SkinId) : 'phosphor',
+  }
+}
+
+// ---------- days ----------
+
+export function dayKey(ms = Date.now()): string {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Whole days since 1970-01-01 for a day key (calendar math, DST-proof). */
+export function dayNumber(key: string): number {
+  const [y, m, d] = key.split('-').map(Number) as [number, number, number]
+  return Math.round(Date.UTC(y, m - 1, d) / 86_400_000)
+}
+
+/** ISO week id ("2026-W49") of a day key. */
+export function weekKey(key: string): string {
+  const [y, m, d] = key.split('-').map(Number) as [number, number, number]
+  const date = new Date(Date.UTC(y, m - 1, d))
+  const dow = date.getUTCDay() || 7
+  date.setUTCDate(date.getUTCDate() + 4 - dow)
+  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1)
+  const week = Math.ceil(((date.getTime() - yearStart) / 86_400_000 + 1) / 7)
+  return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
+}
+
+// ---------- streak ----------
+
+export type PullResult = { progress: Progress; counted: boolean; graceUsed: boolean }
+
+/**
+ * Log an Oracle consult. Only the first consult of a local day counts.
+ * Consecutive day → +1. Missed exactly one day → grace (once per ISO week) keeps it alive.
+ * Otherwise the streak restarts at 1.
+ */
+export function recordPull(p: Progress, ms = Date.now()): PullResult {
+  const today = dayKey(ms)
+  const { streak } = p
+  if (streak.lastDay === today) return { progress: { ...p, pulls: p.pulls + 1 }, counted: false, graceUsed: false }
+  let current = 1
+  let graceWeek = streak.graceWeek
+  let graceUsed = false
+  if (streak.lastDay) {
+    const gap = dayNumber(today) - dayNumber(streak.lastDay)
+    if (gap === 1) current = streak.current + 1
+    else if (gap === 2 && streak.graceWeek !== weekKey(today)) {
+      current = streak.current + 1
+      graceWeek = weekKey(today)
+      graceUsed = true
+    }
+  }
+  return {
+    progress: {
+      ...p,
+      pulls: p.pulls + 1,
+      streak: { current, best: Math.max(streak.best, current), lastDay: today, graceWeek },
+    },
+    counted: true,
+    graceUsed,
+  }
+}
+
+export type StreakStatus = { current: number; best: number; pulledToday: boolean; atRisk: boolean; graceAvailable: boolean }
+
+/** The streak as it stands right now (a missed run shows as 0 until the next pull). */
+export function streakStatus(p: Progress, ms = Date.now()): StreakStatus {
+  const today = dayKey(ms)
+  const { lastDay, current, best, graceWeek } = p.streak
+  const graceAvailable = graceWeek !== weekKey(today)
+  if (!lastDay) return { current: 0, best, pulledToday: false, atRisk: false, graceAvailable }
+  const gap = dayNumber(today) - dayNumber(lastDay)
+  if (gap <= 0) return { current, best, pulledToday: true, atRisk: false, graceAvailable }
+  if (gap === 1) return { current, best, pulledToday: false, atRisk: true, graceAvailable }
+  if (gap === 2 && graceAvailable) return { current, best, pulledToday: false, atRisk: true, graceAvailable }
+  return { current: 0, best, pulledToday: false, atRisk: false, graceAvailable }
+}
+
+export function formatStreak(n: number): string {
+  return `STREAK ${String(n).padStart(2, '0')} ${n > 0 ? '▲' : '·'}`
+}
+
+// ---------- unlocks ----------
+
+export function requirementMet(item: UnlockItem, p: Progress, ms: number, releaseMs: number): boolean {
+  const r = item.requirement
+  switch (r.type) {
+    case 'streak':
+      return p.streak.best >= r.days
+    case 'signals':
+      return p.solved.length >= r.count
+    case 'release':
+      return ms >= releaseMs
+    case 'code':
+      return false // only via redeemCode
+  }
+}
+
+/** Add any newly earned unlocks. Unlocks are permanent once earned. */
+export function applyUnlocks(
+  p: Progress,
+  items: readonly UnlockItem[],
+  ms: number,
+  releaseMs: number,
+): { progress: Progress; newly: string[] } {
+  const newly = items.filter((it) => !p.unlocked.includes(it.id) && requirementMet(it, p, ms, releaseMs)).map((it) => it.id)
+  return newly.length ? { progress: { ...p, unlocked: [...p.unlocked, ...newly] }, newly } : { progress: p, newly }
+}
+
+export function requirementLabel(item: UnlockItem): string {
+  const r = item.requirement
+  switch (r.type) {
+    case 'streak':
+      return `${r.days}-DAY ORACLE STREAK`
+    case 'signals':
+      return `SOLVE ${r.count} SIGNALS`
+    case 'code':
+      return 'SCAN A CODE FOUND IN THE WILD'
+    case 'release':
+      return 'RELEASE DAY'
+  }
+}
+
+// ---------- signal of the day ----------
+
+const SIGNAL_CIPHERS: readonly CipherId[] = ['caesar', 'atbash', 'vigenere', 'base64', 'hex', 'binary']
+
+export type DailySignal = {
+  day: string
+  index: number
+  plain: string
+  cipher: CipherId
+  shift?: number
+  key?: string
+  hint: string
+  encoded: string
+}
+
+function gcd(a: number, b: number): number {
+  return b ? gcd(b, a % b) : a
+}
+
+/** Deterministic per local day; walks the whole list before repeating. */
+export function dailySignal(day: string, signals: readonly string[], keys: readonly string[]): DailySignal {
+  const n = Math.max(1, signals.length)
+  const dn = dayNumber(day)
+  const step = [11, 7, 13, 17, 19, 23, 1].find((s) => gcd(s, n) === 1) ?? 1
+  const index = (((dn * step + 5) % n) + n) % n
+  const plain = signals[index] ?? ''
+  const cipher = SIGNAL_CIPHERS[((dn % SIGNAL_CIPHERS.length) + SIGNAL_CIPHERS.length) % SIGNAL_CIPHERS.length]!
+  const shift = 3 + (((dn % 11) + 11) % 11)
+  const key = keys.length ? keys[((dn % keys.length) + keys.length) % keys.length]! : 'DECODER'
+  const opts = { shift, key }
+  const encoded = applyCipher(cipher, plain, 'encode', opts)
+  const hint =
+    cipher === 'caesar' ? `CAESAR · SHIFT ${shift}`
+    : cipher === 'vigenere' ? `VIGENERE · KEY ${key}`
+    : cipher === 'atbash' ? 'ATBASH · MIRROR ALPHABET'
+    : cipher === 'base64' ? 'BASE64'
+    : cipher === 'hex' ? 'HEX BYTES'
+    : 'BINARY BYTES'
+  return {
+    day, index, plain, cipher, hint, encoded,
+    ...(cipher === 'caesar' ? { shift } : {}),
+    ...(cipher === 'vigenere' ? { key } : {}),
+  }
+}
+
+/** Uppercase, letters and digits only: "the gate, is OPEN!" → "THEGATEISOPEN". */
+export function normalizeAnswer(text: string): string {
+  return text.toUpperCase().replace(/[^A-Z0-9]/g, '')
+}
+
+export function answerMatches(answer: string, plain: string): boolean {
+  const a = normalizeAnswer(answer)
+  return a.length > 0 && a === normalizeAnswer(plain)
+}
+
+export type SolveResult = { progress: Progress; correct: boolean; already: boolean }
+
+export function solveSignal(p: Progress, signal: DailySignal, answer: string): SolveResult {
+  if (p.solved.includes(signal.day)) return { progress: p, correct: answerMatches(answer, signal.plain), already: true }
+  if (!answerMatches(answer, signal.plain)) return { progress: p, correct: false, already: false }
+  return { progress: { ...p, solved: [...p.solved, signal.day] }, correct: true, already: false }
+}
+
+// ---------- codes ----------
+
+/** "DECODER:vein-7q4k" → "VEIN-7Q4K"; anything else → null. */
+export function parseUnlockPayload(text: string): string | null {
+  const m = /^\s*DECODER\s*:\s*([A-Za-z0-9-]{3,40})\s*$/i.exec(text)
+  return m ? normalizeCode(m[1]!) : null
+}
+
+export function normalizeCode(code: string): string {
+  return code.trim().toUpperCase().replace(/\s+/g, '')
+}
+
+export async function hashCode(code: string): Promise<string> {
+  const data = new TextEncoder().encode(`decoder:${normalizeCode(code)}`)
+  const buf = await globalThis.crypto.subtle.digest('SHA-256', data)
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export type RedeemResult =
+  | { status: 'unlocked'; itemId: string; progress: Progress }
+  | { status: 'already'; itemId: string; progress: Progress }
+  | { status: 'unknown'; progress: Progress }
+
+export async function redeemCode(p: Progress, code: string, table: Readonly<Record<string, string>>): Promise<RedeemResult> {
+  const h = await hashCode(code)
+  const itemId = table[h]
+  if (!itemId) return { status: 'unknown', progress: p }
+  if (p.codes.includes(h) || p.unlocked.includes(itemId)) {
+    return { status: 'already', itemId, progress: p.codes.includes(h) ? p : { ...p, codes: [...p.codes, h] } }
+  }
+  return { status: 'unlocked', itemId, progress: { ...p, codes: [...p.codes, h], unlocked: [...p.unlocked, itemId] } }
+}
+
+// ---------- countdown ----------
+
+export type Countdown = { live: boolean; d: number; h: number; m: number; s: number }
+
+export function countdown(ms: number, releaseMs: number): Countdown {
+  const left = Math.max(0, releaseMs - ms)
+  const total = Math.floor(left / 1000)
+  return {
+    live: ms >= releaseMs,
+    d: Math.floor(total / 86_400),
+    h: Math.floor((total % 86_400) / 3600),
+    m: Math.floor((total % 3600) / 60),
+    s: total % 60,
+  }
+}
+
+export function formatCountdown(c: Countdown): string {
+  if (c.live) return 'TRANSMISSION LIVE'
+  const p2 = (n: number) => String(n).padStart(2, '0')
+  return `RELEASE IN ${p2(c.d)}D ${p2(c.h)}H ${p2(c.m)}M ${p2(c.s)}S`
+}

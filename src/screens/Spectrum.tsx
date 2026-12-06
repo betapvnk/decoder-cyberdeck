@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { phosphorRgba } from '../lib/skin'
 import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { useGuide } from '../hooks/useGuide'
@@ -91,14 +92,14 @@ export function Spectrum() {
       for (let i = 0; i < n; i += 1) {
         const x = gap + i * (barW + gap)
         const bh = levels[i]! * (plotH - 4)
-        ctx.fillStyle = 'rgba(57,255,20,0.85)'
+        ctx.fillStyle = phosphorRgba(0.85)
         ctx.fillRect(x, plotH - bh, Math.max(1, barW), bh)
         const py = plotH - peaks[i]! * (plotH - 4)
-        ctx.fillStyle = '#39ff14'
+        ctx.fillStyle = phosphorRgba(1)
         ctx.fillRect(x, py - 2, Math.max(1, barW), 2)
       }
 
-      ctx.fillStyle = 'rgba(57,255,20,0.65)'
+      ctx.fillStyle = phosphorRgba(0.65)
       ctx.font = '9px "Share Tech Mono", ui-monospace, monospace'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'top'

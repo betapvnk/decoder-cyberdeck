@@ -6,6 +6,9 @@ import { Meter } from '../components/Meter'
 import { Sparkline } from '../components/ui/Sparkline'
 import { SAMPLE_SYS } from '../data/sample'
 import { formatUptime } from '../lib/session'
+import { ALBUM_TITLE } from '../data/album'
+import { RELEASE_MS, syncUnlocks } from '../hooks/useProgress'
+import { countdown, formatCountdown } from '../lib/progress'
 import { getTelemetry, toneFor, type MeterTone, type Telemetry } from '../lib/telemetry'
 
 type History = Record<keyof Omit<Telemetry, 'uptimeMs'>, number[]>
@@ -41,9 +44,16 @@ export function Sys() {
   const [snap, setSnap] = useState<Telemetry>(() => getTelemetry())
   const [hist, setHist] = useState<History>(seedHist)
 
+  const [now, setNow] = useState(() => Date.now())
+  const release = countdown(now, RELEASE_MS)
+  useEffect(() => {
+    if (release.live) syncUnlocks()
+  }, [release.live])
+
   useEffect(() => {
     const tick = () => {
       const next = getTelemetry()
+      setNow(Date.now())
       setSnap(next)
       setHist((prev) => push(prev, next, SAMPLE_SYS.sparkPoints))
     }
@@ -137,6 +147,13 @@ export function Sys() {
         </div>
       </header>
       <GuidePanel id="sys" open={guide.open} onClose={guide.close} />
+      <div className={`sys-album ${release.live ? 'is-live' : ''}`} role="timer" aria-label="Album release countdown">
+        <span className="sys-album-prompt" aria-hidden="true">&gt;</span>
+        <span className="sys-album-text">
+          <span>ALBUM: {ALBUM_TITLE} //</span> <span className="sys-album-time">{formatCountdown(release)}</span>
+        </span>
+        <span className="sys-album-cursor" aria-hidden="true" />
+      </div>
       <div className="sys-uptime">
         <span className="label">UPTIME</span>
         <span className="value">{formatUptime(snap.uptimeMs)}</span>

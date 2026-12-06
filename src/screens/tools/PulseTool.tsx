@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { phosphorRgba } from '../../lib/skin'
 import { Button } from '../../components/ui/Button'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { STORAGE_CAPS, STORAGE_KEYS, capStart, usePersistentState } from '../../hooks/usePersistentState'
@@ -214,13 +215,13 @@ export function PulseTool() {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
-      ctx.strokeStyle = 'rgba(57,255,20,0.18)'
+      ctx.strokeStyle = phosphorRgba(0.18)
       ctx.lineWidth = 1
       ctx.beginPath()
       ctx.moveTo(0, h / 2)
       ctx.lineTo(w, h / 2)
       ctx.stroke()
-      ctx.strokeStyle = '#39ff14'
+      ctx.strokeStyle = phosphorRgba(1)
       ctx.lineWidth = 1.6
       ctx.beginPath()
       if (modeRef.current !== 'idle') {

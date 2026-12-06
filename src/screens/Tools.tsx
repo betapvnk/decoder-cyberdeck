@@ -5,6 +5,8 @@ import { BackBar } from '../components/ui/BackBar'
 import { SAMPLE_TOOLS, type SampleToolId } from '../data/sample'
 import { useDeckRoute } from '../hooks/useDeckRoute'
 import { useGuide } from '../hooks/useGuide'
+import { SignalTile } from '../components/SignalTile'
+import { ArchiveTool } from './tools/ArchiveTool'
 import { BlackboxTool } from './tools/BlackboxTool'
 import { CipherTool } from './tools/CipherTool'
 import { GhostTool } from './tools/GhostTool'
@@ -13,6 +15,7 @@ import { KeyTool } from './tools/KeyTool'
 import { MetronomeTool } from './tools/MetronomeTool'
 import { PulseTool } from './tools/PulseTool'
 import { ResidueTool } from './tools/ResidueTool'
+import { ScanTool } from './tools/ScanTool'
 import { SignalTool } from './tools/SignalTool'
 import { UplinkTool } from './tools/UplinkTool'
 import { TunerTool } from './tools/TunerTool'
@@ -29,6 +32,8 @@ const PANELS: Record<SampleToolId, ComponentType> = {
   uplink: UplinkTool,
   tuner: TunerTool,
   metronome: MetronomeTool,
+  scan: ScanTool,
+  archive: ArchiveTool,
 }
 
 function ToolScreen({
@@ -71,6 +76,7 @@ function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
         </div>
       </header>
       <GuidePanel id="tools" open={guide.open} onClose={guide.close} />
+      <SignalTile />
       <div className="tool-grid">
         {SAMPLE_TOOLS.map((item, i) => (
           <button
