@@ -70,6 +70,8 @@ const HELP_LINES = [
   '  date                 local clock',
   '  whoami               operator identity',
   '  history              commands this session',
+  '  tuner                open the chromatic tuner',
+  '  metronome            open the metronome',
   '  open <screen>        jump to a deck screen or tool',
   '  guide [screen]       print a screen guide, or open it',
   '  clear                wipe the buffer',
@@ -97,6 +99,10 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId }> = 
   uplink: { screen: 'tools', tool: 'uplink' },
   focus: { screen: 'tools', tool: 'uplink' },
   pomodoro: { screen: 'tools', tool: 'uplink' },
+  tuner: { screen: 'tools', tool: 'tuner' },
+  tune: { screen: 'tools', tool: 'tuner' },
+  metronome: { screen: 'tools', tool: 'metronome' },
+  metro: { screen: 'tools', tool: 'metronome' },
 }
 
 function openTargets(): string {
@@ -369,6 +375,15 @@ export function Terminal() {
         }
         enqueue(`opening ${target.tool ? `tools/${target.tool}` : target.screen} ...`)
         window.setTimeout(() => navigate(target.screen, target.tool ?? null), reduced ? 0 : 280)
+        return
+      }
+      case 'tuner':
+      case 'tune':
+      case 'metronome':
+      case 'metro': {
+        const tool = cmd.startsWith('tun') ? 'tuner' : 'metronome'
+        enqueue(`opening tools/${tool} ...`)
+        window.setTimeout(() => navigate('tools', tool), reduced ? 0 : 280)
         return
       }
       default:

@@ -61,6 +61,16 @@ export const SAMPLE_TOOLS = [
     name: 'UPLINK',
     blurb: 'Hold an uplink: a focus timer with a soft hum.',
   },
+  {
+    id: 'tuner',
+    name: 'TUNER',
+    blurb: 'Chromatic tuner from the mic, with guitar, bass, uke.',
+  },
+  {
+    id: 'metronome',
+    name: 'METRONOME',
+    blurb: 'Steady click, 30-300 BPM, tap tempo, odd meters.',
+  },
 ] as const
 
 export type SampleToolId = (typeof SAMPLE_TOOLS)[number]['id']

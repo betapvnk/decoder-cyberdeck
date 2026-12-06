@@ -5,7 +5,7 @@ Vertical CRT-style green phosphor cyberdeck interface. A portrait, phone-like de
 ## Screens
 
 - **Terminal** — working command line with typewriter output, command history (up/down), a blinking block cursor, and a boot banner on first load. Mobile-friendly input (16px type, `enterKeyHint=send`).
-- **Tools** — eight utilities in a grid. Tapping one opens its panel at `#/tools/<id>` with a back control.
+- **Tools** — utilities in a grid. Tapping one opens its panel at `#/tools/<id>` with a back control.
   - **Signal** — frequency tuner, strength meter, sweep, and lock-on near 440 MHz (simulated).
   - **Key** — key generator from `crypto.getRandomValues` (hex, Base32, passphrase) with copy.
   - **Pulse** — real heart rate from the phone camera (fingertip PPG, torch on where supported): live filtered pulse trace, ACQUIRING → LOCKED BPM, signal quality, last 3 readings saved locally; tap-to-sync fallback. Signal processing is pure and unit-tested (`src/lib/ppg.ts`, `npm test`). For fun & curiosity, not a medical device.
@@ -14,6 +14,8 @@ Vertical CRT-style green phosphor cyberdeck interface. A portrait, phone-like de
   - **Blackbox** — event recorder: record/stop, timestamped playback, clear (session-only).
   - **Cipher** — real encode/decode for Caesar (shift), ROT13, Vigenère (key), Atbash, Base64, binary, and hex.
   - **Hash** — live SHA-1 / SHA-256 / SHA-384 / SHA-512 of typed text via Web Crypto, with copy.
+  - **Tuner** — chromatic tuner from the mic (`#/tools/tuner`): YIN pitch detection with parabolic interpolation (`src/lib/pitch.ts`), note + octave, Hz, cents needle, IN TUNE lock within ±5¢, A4 reference 430–450 Hz, noise gate, and guitar / bass / ukulele string presets that highlight the nearest string. The mic is released on STOP, unmount and page hidden. Settings in `decoder:v1:tuner-settings`.
+  - **Metronome** — Web Audio click on a lookahead scheduler driven by the audio clock (`src/lib/metronome.ts`), 30–300 BPM (+/-, slider, tap tempo), 2/4 3/4 4/4 5/4 6/8 7/8 with accented downbeat and group accents, subdivisions (none / 8ths / triplets / 16ths), a phosphor beat indicator, and a visual-only mode. Settings in `decoder:v1:metronome-settings`. On iPhone the silent switch can mute the click.
 - **Oracle** — Past / Present / Future consultation in a warm horoscope voice with cyber metaphor (signal, reboot, firewall, and friends). Optional question, a 1.5–2.5s consultation sequence (scan pulse, typed status lines, staggered glyph reveal), and a pull from the **12 Core Fragments** (Staff, Wing, Vein, Circle, Fracture, Triangle, Hum, Coil, Gate, Residue, Mirror, Mark) with vibe tags, position-specific horoscope readings, a stitched transmission, a vibe check, a Fragments index, and session history.
 - **Logs** — live sample stream (new entries every few seconds), filter chips by channel and level, pause/resume, clear, autoscroll, and an entry count.
 - **SYS** — live fluctuating sample stats: core temp, voltage, uptime, memory, link, CPU load, fan, and SNR, each with a meter, sparkline, and warn/alert thresholds.
@@ -31,6 +33,8 @@ Vertical CRT-style green phosphor cyberdeck interface. A portrait, phone-like de
 | `decode <text>` | Base64 decode |
 | `hash <text>` | SHA-256 digest |
 | `oracle` | Horoscope pull from the 12 Core Fragments |
+| `tuner` | Open the chromatic tuner |
+| `metronome` | Open the metronome |
 | `guide [screen]` | Print a screen guide, and open it |
 | `ping` | Uplink echo (sample RTTs) |
 | `uptime` | Time since this session boot |
@@ -139,7 +143,7 @@ src/
   screens/
     Terminal.tsx
     Tools.tsx
-    tools/                # Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink
+    tools/                # Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink, Tuner, Metronome
     Oracle.tsx
     Logs.tsx
     Sys.tsx

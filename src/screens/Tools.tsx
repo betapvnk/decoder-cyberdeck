@@ -10,10 +10,12 @@ import { CipherTool } from './tools/CipherTool'
 import { GhostTool } from './tools/GhostTool'
 import { HashTool } from './tools/HashTool'
 import { KeyTool } from './tools/KeyTool'
+import { MetronomeTool } from './tools/MetronomeTool'
 import { PulseTool } from './tools/PulseTool'
 import { ResidueTool } from './tools/ResidueTool'
 import { SignalTool } from './tools/SignalTool'
 import { UplinkTool } from './tools/UplinkTool'
+import { TunerTool } from './tools/TunerTool'
 
 const PANELS: Record<SampleToolId, ComponentType> = {
   signal: SignalTool,
@@ -25,6 +27,8 @@ const PANELS: Record<SampleToolId, ComponentType> = {
   cipher: CipherTool,
   hash: HashTool,
   uplink: UplinkTool,
+  tuner: TunerTool,
+  metronome: MetronomeTool,
 }
 
 function ToolScreen({
