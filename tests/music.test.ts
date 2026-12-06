@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { TRACKS, UNLOCKS, CODE_UNLOCKS } from '../src/data/album.ts'
 import { applyUnlocks, emptyProgress, hashCode, redeemCode, solveSignal, dailySignal } from '../src/lib/progress.ts'
 import { SIGNALS, SIGNAL_KEYS } from '../src/data/album.ts'
+import { beatIndex, beatPhase, beatScale } from '../src/lib/beat.ts'
 import { activeLine, formatClock, nextIndex, restoreIndex, unlockedIndexes, vizBars } from '../src/lib/playlist.ts'
 
 const out: string[] = []
@@ -19,8 +20,12 @@ for (const t of TRACKS) {
   assert.ok(t.lyrics.every((l, i) => i === 0 || l.t >= t.lyrics[i - 1]!.t), `${t.slug} cue times ascend`)
   assert.ok(t.lyrics.at(-1)!.t < t.durationSec)
   assert.ok(!/tears on ember/i.test(JSON.stringify({ ...t, lyrics: undefined })), 'old title nowhere in metadata')
+  assert.equal(t.artist, 'mXm')
+  assert.equal(t.art, 'art/elara.webp')
+  assert.ok(t.bpm >= 70 && t.bpm <= 180, `${t.slug} bpm ${t.bpm} in 70-180`)
+  assert.ok(Number.isFinite(t.beatOffset) && t.beatOffset >= 0)
 }
-out.push('3 tracks in order, lyrics with section labels, timed cues ascend')
+out.push('3 tracks in order, lyrics with section labels, timed cues ascend, Elara art, mXm, BPM')
 
 // --- unlock gating ---
 {
@@ -89,7 +94,27 @@ out.push('3 tracks in order, lyrics with section labels, timed cues ascend')
   assert.equal(bars.length, 32)
   assert.ok(bars.every((b) => b >= 0 && b <= 1))
   assert.deepEqual(bars, vizBars(32, 12.3, 0.4, 1), 'deterministic')
-  out.push('lyric cue lookup, clock format, visualizer bars in range')
+    out.push('lyric cue lookup, clock format, visualizer bars in range')
+}
+
+// --- beat clock (cover bounce), no audio ---
+{
+  assert.equal(beatPhase(0, 120, 0), 0)
+  assert.equal(beatPhase(0.5, 120, 0), 0) // 120 BPM: 0.5s is exactly the next beat
+  assert.ok(Math.abs(beatPhase(0.25, 120, 0) - 0.5) < 1e-9)
+  assert.ok(Math.abs(beatPhase(0.1, 120, 0.1)) < 1e-9)
+  // negative time wraps into [0, 1)
+  const wrapped = beatPhase(-0.125, 120, 0)
+  assert.ok(Math.abs(wrapped - 0.75) < 1e-9)
+  assert.equal(beatPhase(1, 0, 0), 0)
+  assert.equal(beatIndex(0, 120, 0), 0)
+  assert.equal(beatIndex(0.99, 120, 0), 1)
+  assert.equal(beatIndex(1.0, 120, 0), 2)
+  assert.equal(beatScale(0, 0.05), 1.05)
+  assert.equal(beatScale(1, 0.05), 1)
+  assert.ok(beatScale(0.25, 0.05) < beatScale(0, 0.05))
+  assert.ok(beatScale(0.25, 0.05) > beatScale(1, 0.05))
+  out.push('beat phase / index wrap; bounce eases from 1.05 back to 1')
 }
 
 console.log(out.map((l) => `✓ ${l}`).join('\n'))

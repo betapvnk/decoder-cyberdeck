@@ -1935,6 +1935,179 @@
   color: var(--phosphor-dim);
 }
 
+.tx-cover {
+  width: 100%;
+  margin: 8px 0 0;
+  aspect-ratio: 5 / 4;
+  max-height: 210px;
+}
+
+.tx-cover-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #000;
+  border: var(--hairline);
+  box-shadow: inset 0 0 48px rgba(0, 0, 0, 0.45);
+}
+
+.tx-cover-bounce {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 54%;
+  will-change: transform;
+}
+
+.tx-cover-bounce picture,
+.tx-cover-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tx-cover-img {
+  object-fit: cover;
+  object-position: center 42%;
+}
+
+.tx-cover-crt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.tx-cover-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.22) 0px,
+    rgba(0, 0, 0, 0.22) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+}
+
+.tx-cover-rgb {
+  position: absolute;
+  inset: -2px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 40, 80, 0.22),
+    transparent 28%,
+    transparent 72%,
+    rgba(0, 255, 230, 0.2)
+  );
+  mix-blend-mode: screen;
+  opacity: 0.45;
+}
+
+.tx-cover.is-kick .tx-cover-rgb {
+  opacity: 0.85;
+  transform: translateX(3px);
+}
+
+.tx-cover.is-kick .tx-cover-scanlines {
+  opacity: 0.85;
+  transform: translateX(-2px);
+}
+
+.tx-cover-bloom {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 42%, rgba(255, 180, 255, 0.22), transparent 58%);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+}
+
+.tx-cover-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 46%, rgba(0, 0, 0, 0.62) 100%);
+}
+
+.tx-cover-curve {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 60px 8px rgba(0, 0, 0, 0.5),
+    inset 0 24px 30px rgba(255, 255, 255, 0.07);
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.08), transparent 42%);
+}
+
+.tx-cover-flicker {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  mix-blend-mode: overlay;
+  opacity: 0;
+  animation: tx-crt-flicker 3.6s steps(2, end) infinite;
+}
+
+@keyframes tx-crt-flicker {
+  0%,
+  87%,
+  100% { opacity: 0; }
+  90% { opacity: 0.07; }
+  93% { opacity: 0; }
+  96% { opacity: 0.04; }
+}
+
+.tx-cover.is-glow .tx-cover-bloom {
+  animation: tx-crt-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes tx-crt-glow {
+  0%,
+  100% { opacity: 0.5; }
+  50% { opacity: 0.95; }
+}
+
+.tx-cover.is-locked .tx-cover-bounce {
+  filter: blur(14px) contrast(1.35) saturate(1.25) brightness(0.62);
+  animation: tx-lock-glitch 1.2s steps(2, end) infinite;
+}
+
+@keyframes tx-lock-glitch {
+  0%,
+  80%,
+  100% { transform: translateX(0); }
+  85% { transform: translateX(-3px); }
+  90% { transform: translateX(4px); }
+}
+
+.tx-cover-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  letter-spacing: 0.2em;
+  color: var(--phosphor-bright);
+  text-shadow: var(--glow-text), 0 0 8px #000;
+  background: repeating-linear-gradient(
+    -12deg,
+    transparent 0 8px,
+    rgba(0, 0, 0, 0.18) 8px 10px
+  );
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-cover-flicker,
+  .tx-cover.is-glow .tx-cover-bloom,
+  .tx-cover.is-locked .tx-cover-bounce {
+    animation: none;
+  }
+}
+
 .tx-viz,
 .tx-lyrics {
   display: block;
@@ -1943,6 +2116,10 @@
   margin: 8px 0;
   border: var(--hairline);
   background: #000;
+}
+
+.tx-viz {
+  height: 88px;
 }
 
 .tx-lyrics {
@@ -2028,6 +2205,35 @@
   color: inherit;
   font: inherit;
   text-align: left;
+}
+
+.tx-row-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tx-thumb {
+  width: 40px;
+  height: 32px;
+  flex-shrink: 0;
+  object-fit: cover;
+  object-position: center 42%;
+  border: var(--hairline);
+  background: #000;
+}
+
+.tx-thumb.is-locked {
+  filter: blur(3px) brightness(0.55) contrast(1.3) saturate(1.15);
 }
 
 button.tx-row-btn {

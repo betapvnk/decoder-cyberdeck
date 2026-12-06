@@ -129,6 +129,22 @@ export type Track = {
   durationSec: number
   /** Relative to the site base, e.g. audio/bolt-in-the-dark.m4a. Swap for a CDN URL later if you like. */
   src: string
+  /**
+   * Cover art, relative to the site base. Every track uses Elara for now:
+   * `art/elara.webp` (player), `art/elara.jpg` (fallback), and
+   * `art/elara-256.jpg` / `art/elara-512.jpg` (Media Session / lock screen).
+   * Swap in a hi-res still by replacing those four files; keep the 5:4 player
+   * image and the square 256/512 lock-screen images.
+   */
+  art: string
+  /** Beats per minute, used to bounce the cover in time with playback. */
+  bpm: number
+  /**
+   * Seconds from the start of the file to beat 0 of the grid.
+   * Bounce phase is `((currentTime - beatOffset) * bpm / 60) % 1`.
+   * 0 means the beat grid starts at the beginning of the file.
+   */
+  beatOffset: number
   /** How to unlock, shown on the locked row. */
   hint: string
   /** Section labels like [Verse 1] are lines starting with '['. t = seconds from the start. */
@@ -139,16 +155,25 @@ export type Track = {
  * TRANSMISSIONS playlist, in play order. Audio lives in public/audio/ as AAC .m4a
  * (re-encoded from the originals so iPhones can play them). The files are public
  * on purpose: this is a game, and leaking is part of it.
+ *
+ * BPM was measured on this box with librosa 0.10 (ffmpeg decode to 22.05 kHz mono,
+ * onset-envelope autocorrelation with parabolic interpolation). Peaks below 70 BPM
+ * were doubled into the 70–180 range. beatOffset is 0: onsets in these demos are
+ * not tight enough to a single pickup to publish a first-beat offset with
+ * confidence. Re-measure if a mastered file replaces a demo.
  */
 export const TRACKS: readonly Track[] = [
   {
     id: 'track-01',
     slug: 'bolt-in-the-dark',
     title: 'Bolt in the Dark',
-    artist: 'DECODER',
+    artist: 'mXm',
     album: 'DECODER',
     durationSec: 312,
     src: 'audio/bolt-in-the-dark.m4a',
+    art: 'art/elara.webp',
+    bpm: 94.22,
+    beatOffset: 0,
     hint: 'FIRST TRANSMISSION · FREE',
     lyrics: [
       { t: 22.3, text: '[Verse 1]' },
@@ -230,10 +255,13 @@ export const TRACKS: readonly Track[] = [
     id: 'track-02',
     slug: 'ghost-meets-machine',
     title: 'Ghost Meets Machine',
-    artist: 'DECODER',
+    artist: 'mXm',
     album: 'DECODER',
     durationSec: 213,
     src: 'audio/ghost-meets-machine.m4a',
+    art: 'art/elara.webp',
+    bpm: 118.36,
+    beatOffset: 0,
     hint: 'SOLVE YOUR FIRST SIGNAL OF THE DAY (TOOLS)',
     lyrics: [
       { t: 17.3, text: 'A divine nuisance with a cause' },
@@ -284,10 +312,13 @@ export const TRACKS: readonly Track[] = [
     id: 'track-03',
     slug: 'a-greater-simulation',
     title: 'A Greater Simulation',
-    artist: 'DECODER',
+    artist: 'mXm',
     album: 'DECODER',
     durationSec: 270,
     src: 'audio/a-greater-simulation.m4a',
+    art: 'art/elara.webp',
+    bpm: 132.43,
+    beatOffset: 0,
     hint: 'SCAN A DECODER: CODE FOUND IN THE WILD',
     lyrics: [
       { t: 43.2, text: '[Verse 1]' },

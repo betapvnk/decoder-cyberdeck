@@ -55,8 +55,10 @@ export function trackUrl(track: Track): string {
   return `${import.meta.env.BASE_URL}${track.src}`
 }
 
-function artUrl(size: number): string {
-  return new URL(`${import.meta.env.BASE_URL}art/decoder-${size}.png`, window.location.href).href
+/** Media Session artwork: `art/elara.webp` → `art/elara-256.jpg` and `art/elara-512.jpg`. */
+function artUrl(track: Track, size: number): string {
+  const base = track.art.replace(/\.(webp|jpe?g|png)$/i, '')
+  return new URL(`${import.meta.env.BASE_URL}${base}-${size}.jpg`, window.location.href).href
 }
 
 export function unlockedIds(): readonly string[] {
@@ -101,7 +103,7 @@ function updateMetadata(): void {
     title: t.title,
     artist: t.artist,
     album: t.album,
-    artwork: [96, 256, 512].map((s) => ({ src: artUrl(s), sizes: `${s}x${s}`, type: 'image/png' })),
+    artwork: [256, 512].map((s) => ({ src: artUrl(t, s), sizes: `${s}x${s}`, type: 'image/jpeg' })),
   })
 }
 

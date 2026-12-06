@@ -65,7 +65,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,jpg,webp,ico,woff2,webmanifest}'],
           // Never precache the album audio (~13 MB): it streams on demand. With no
           // runtime route for /audio/, the browser fetches it natively, so Range
           // requests (seeking, iOS playback) hit the network untouched.
