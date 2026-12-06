@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { STORAGE_CAPS, STORAGE_KEYS, capStart, usePersistentState } from '../../hooks/usePersistentState'
+import { cameraError, cameraUnavailable, releaseStream, requestBackCamera, watchVideoFrames, type TorchCaps, type TorchConstraint } from '../../lib/camera'
 import { PpgTracker, type PpgPhase } from '../../lib/ppg'
 import { formatStamp } from '../../lib/session'
 
@@ -22,19 +23,7 @@ function isReadings(value: unknown): value is PulseReading[] {
   )
 }
 
-type TorchCaps = MediaTrackCapabilities & { torch?: boolean }
-type TorchConstraint = MediaTrackConstraintSet & { torch?: boolean }
-
-function cameraError(err: unknown): string {
-  const name = err && typeof err === 'object' && 'name' in err ? String((err as { name: unknown }).name) : ''
-  if (name === 'NotAllowedError' || name === 'SecurityError')
-    return 'Camera permission was blocked. Allow camera access for this site in your browser settings and try again, or use TAP TO SYNC.'
-  if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError')
-    return 'No camera found on this device. Use TAP TO SYNC instead.'
-  if (name === 'NotReadableError' || name === 'AbortError')
-    return 'The camera is busy (another app may be using it). Close it and try again, or use TAP TO SYNC.'
-  return 'Could not start the camera. Use TAP TO SYNC instead.'
-}
+const TAP_FALLBACK = 'use TAP TO SYNC instead'
 
 export function PulseTool() {
   const reduced = usePrefersReducedMotion()
@@ -70,13 +59,7 @@ export function PulseTool() {
     frameLoopRef.current = null
     const stream = streamRef.current
     streamRef.current = null
-    if (stream) {
-      for (const track of stream.getVideoTracks()) {
-        const caps = (track.getCapabilities?.() ?? {}) as TorchCaps
-        if (caps.torch) track.applyConstraints({ advanced: [{ torch: false } as TorchConstraint] }).catch(() => {})
-      }
-      for (const track of stream.getTracks()) track.stop()
-    }
+    releaseStream(stream)
     const video = videoRef.current
     if (video) video.srcObject = null
     trackerRef.current.reset()
@@ -90,12 +73,9 @@ export function PulseTool() {
 
   const startScan = useCallback(async () => {
     setError(null)
-    if (!window.isSecureContext) {
-      setError('The camera only works on a secure (https) page. Open the deck from its https link, or use TAP TO SYNC.')
-      return
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError('This browser does not give web apps camera access. Use TAP TO SYNC instead.')
+    const unavailable = cameraUnavailable(TAP_FALLBACK)
+    if (unavailable) {
+      setError(unavailable)
       return
     }
     setMode('starting')
@@ -103,18 +83,10 @@ export function PulseTool() {
     const live = () => sessionRef.current === session
     let stream: MediaStream
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 160 },
-          height: { ideal: 120 },
-          frameRate: { ideal: 30 },
-        },
-      })
+      stream = await requestBackCamera()
     } catch (err) {
       if (!live()) return
-      setError(cameraError(err))
+      setError(cameraError(err, 'use TAP TO SYNC'))
       setMode('idle')
       return
     }
@@ -162,10 +134,6 @@ export function PulseTool() {
     off.width = SIZE
     off.height = SIZE
     const octx = off.getContext('2d', { willReadFrequently: true })
-    let cancelled = false
-    let raf = 0
-    let vfc = 0
-    let lastMediaTime = -1
     let lastUi = 0
 
     const sample = (now: number) => {
@@ -192,32 +160,7 @@ export function PulseTool() {
       }
     }
 
-    const hasVfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
-    if (hasVfc) {
-      const onFrame = (now: number) => {
-        if (cancelled) return
-        sample(now)
-        vfc = video.requestVideoFrameCallback(onFrame)
-      }
-      vfc = video.requestVideoFrameCallback(onFrame)
-    } else {
-      const onRaf = (now: number) => {
-        if (cancelled) return
-        if (video.currentTime !== lastMediaTime) {
-          lastMediaTime = video.currentTime
-          sample(now)
-        }
-        raf = requestAnimationFrame(onRaf)
-      }
-      raf = requestAnimationFrame(onRaf)
-    }
-    frameLoopRef.current = {
-      cancel: () => {
-        cancelled = true
-        cancelAnimationFrame(raf)
-        if (hasVfc && vfc) video.cancelVideoFrameCallback(vfc)
-      },
-    }
+    frameLoopRef.current = { cancel: watchVideoFrames(video, sample) }
   }, [])
 
   // Release the camera and torch on unmount (route change) and when the page is hidden.

@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   oracleHistory: 'decoder:v2:oracle-history',
   guidesSeen: 'decoder:v1:guides-seen',
   pulseReadings: 'decoder:v1:pulse-readings',
+  residueSnapshots: 'decoder:v1:residue-snapshots',
 } as const
 
 export const STORAGE_CAPS = {
@@ -16,6 +17,7 @@ export const STORAGE_CAPS = {
   blackboxEntries: 200,
   oracleHistory: 50,
   pulseReadings: 10,
+  residueSnapshots: 5,
 } as const
 
 export function readStored<T>(key: string, fallback: T, validate?: (value: unknown) => value is T): T {
