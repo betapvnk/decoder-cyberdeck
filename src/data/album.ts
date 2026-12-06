@@ -4,7 +4,8 @@
  * Everything the band needs to fill in lives here. Anything marked
  * PLACEHOLDER is safe to replace without touching code.
  *
- *  1. RELEASE_DATE      — drives the SYS countdown + Terminal `countdown`.
+ *  1. RELEASE_DATE      — drives the SYS countdown, the Terminal banner, and `countdown`.
+ *  1b. ALBUM_LINK       — DistroKid HyperFollow / streaming URL, or null.
  *  2. SIGNALS           — one is picked per local day, encoded with a deck
  *                         cipher, and cracked in CIPHER. Swap in lyric fragments.
  *  3. UNLOCKS           — ARCHIVE items (tracks, skins, oracle flavour, messages)
@@ -21,6 +22,11 @@
 export const RELEASE_DATE = '2027-02-13T00:00:00-08:00'
 export const RELEASE_IS_PLACEHOLDER = true
 export const ALBUM_TITLE = 'DECODER'
+
+/** DistroKid HyperFollow (or the streaming / pre-save page). Null until the band
+ *  sends the URL. The Terminal banner's LISTEN NOW link and the Early Access
+ *  PRE-SAVE row use this; when it is null they fall back to TRANSMISSIONS. */
+export const ALBUM_LINK: string | null = null
 
 /** PLACEHOLDER signals: short (≤ 30 chars) so binary/hex stay readable. Swap for lyric fragments. */
 export const SIGNALS_ARE_PLACEHOLDER = true

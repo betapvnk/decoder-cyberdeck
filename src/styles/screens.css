@@ -2079,3 +2079,114 @@ button.tx-row-btn {
     transition: none;
   }
 }
+
+/* Terminal album countdown + Early Access (blue accent only) */
+.album-banner {
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0 0 8px;
+  padding: 7px 8px 6px;
+  border: 1px solid color-mix(in srgb, var(--phosphor-blue) 55%, black);
+  background: color-mix(in srgb, black 88%, var(--phosphor-blue));
+  box-shadow: 0 0 8px rgba(var(--phosphor-blue-rgb) / 0.35),
+    0 0 24px rgba(var(--phosphor-blue-rgb) / 0.12);
+  color: var(--phosphor-blue);
+}
+
+.album-banner-clock {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 6px rgba(var(--phosphor-blue-rgb) / 0.75),
+    0 0 16px rgba(var(--phosphor-blue-rgb) / 0.35);
+}
+
+.album-banner-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--phosphor-blue-bright);
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.album-banner-link:hover,
+.album-banner-link:focus-visible {
+  color: #fff;
+  outline: none;
+  text-shadow: 0 0 8px rgba(var(--phosphor-blue-rgb) / 0.8);
+}
+
+.album-banner-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 11px;
+  background: var(--phosphor-blue);
+  box-shadow: 0 0 6px rgba(var(--phosphor-blue-rgb) / 0.7);
+  animation: signal-blink 1s steps(2, end) infinite;
+}
+
+.album-banner-cursor.is-still,
+.album-banner.is-live .album-banner-clock {
+  /* live state just holds the glow; cursor still blinks unless reduced */
+}
+
+.early-access-layer {
+  --phosphor: var(--phosphor-blue);
+  --phosphor-bright: var(--phosphor-blue-bright);
+  --phosphor-dim: var(--phosphor-blue-dim);
+  --phosphor-rgb: var(--phosphor-blue-rgb);
+  --glow-text: 0 0 6px rgba(var(--phosphor-blue-rgb) / 0.75),
+    0 0 16px rgba(var(--phosphor-blue-rgb) / 0.35);
+  --glow-box: 0 0 8px rgba(var(--phosphor-blue-rgb) / 0.35),
+    0 0 24px rgba(var(--phosphor-blue-rgb) / 0.12);
+  --hairline: 1px solid color-mix(in srgb, var(--phosphor-blue) 42%, black);
+  background: color-mix(in srgb, black 92%, var(--phosphor-blue));
+  color: var(--phosphor);
+  z-index: 21;
+}
+
+.early-access-layer .guide-panel-head {
+  background: color-mix(in srgb, black 92%, var(--phosphor-blue));
+}
+
+.early-access-layer .guide-panel-body section {
+  margin-bottom: 14px;
+}
+
+.early-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.early-soon {
+  opacity: 0.92;
+}
+
+.early-soon .ui-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album-banner-cursor {
+    animation: none;
+  }
+}

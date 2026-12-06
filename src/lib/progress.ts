@@ -292,3 +292,24 @@ export function formatCountdown(c: Countdown): string {
   const p2 = (n: number) => String(n).padStart(2, '0')
   return `RELEASE IN ${p2(c.d)}D ${p2(c.h)}H ${p2(c.m)}M ${p2(c.s)}S`
 }
+
+/** Compact clock for the Terminal album banner: `69D 05H 29M 17S`. */
+export function formatBannerClock(c: Countdown): string {
+  if (c.live) return 'TRANSMISSION LIVE'
+  const p2 = (n: number) => String(n).padStart(2, '0')
+  return `${p2(c.d)}D ${p2(c.h)}H ${p2(c.m)}M ${p2(c.s)}S`
+}
+
+/** The next unearned streak unlock, based on the best streak (unlocks are permanent). */
+export function nextStreakMilestone(
+  best: number,
+  items: readonly UnlockItem[],
+): { days: number; title: string } | null {
+  let found: { days: number; title: string } | null = null
+  for (const it of items) {
+    const r = it.requirement
+    if (r.type !== 'streak' || r.days <= best) continue
+    if (!found || r.days < found.days) found = { days: r.days, title: it.title }
+  }
+  return found
+}

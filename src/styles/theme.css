@@ -14,6 +14,13 @@
   --phosphor-rgb: 57 255 20;
   --phosphor-hot: #ff2a3c;
   --phosphor-hot-rgb: 255 42 60;
+  /* Electric blue used only by the Terminal album banner + Early Access panel.
+     Stays blue under AMBER/GHOST. ICE already uses cyan phosphor, so that skin
+     remaps this to a deeper royal that still reads as a distinct accent. */
+  --phosphor-blue: #3d8bff;
+  --phosphor-blue-bright: #b4d0ff;
+  --phosphor-blue-dim: #1a4a99;
+  --phosphor-blue-rgb: 61 139 255;
   /* Vein line + Fracture break only. Set to var(--phosphor) or add
      data-oracle-accent="off" on <html> to render those marks in lime. */
   --oracle-accent: var(--phosphor-hot);
@@ -777,6 +784,10 @@
   --phosphor-faint: #0b3340;
   --phosphor-rgb: 111 227 255;
   --bg-panel: #00060a;
+  --phosphor-blue: #3a4eff;
+  --phosphor-blue-bright: #b0b8ff;
+  --phosphor-blue-dim: #182080;
+  --phosphor-blue-rgb: 58 78 255;
 }
 
 :root[data-skin='ghost'] {

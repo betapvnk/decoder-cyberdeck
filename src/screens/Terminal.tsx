@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { AlbumCountdownBanner } from '../components/AlbumCountdownBanner'
+import { EarlyAccessPanel } from '../components/EarlyAccessPanel'
 import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { useGuide } from '../hooks/useGuide'
@@ -74,7 +76,7 @@ const HELP_LINES = [
   '  uplink               focus timer status, then open it',
   '  signal               today\'s coded signal (crack it in CIPHER)',
   '  solve <answer>       submit the decoded signal',
-  '  countdown            album release countdown',
+  '  countdown            album release clock, then early access',
   '  play [n]             play a transmission (album track)',
   '  pause                pause the music',
   '  tracks               list tracks and lock state',
@@ -145,6 +147,7 @@ function albumStatusLines(): string[] {
 export function Terminal() {
   const guide = useGuide('terminal')
   const { navigate } = useDeckRoute()
+  const [earlyOpen, setEarlyOpen] = useState(false)
   const reduced = usePrefersReducedMotion()
   const [lines, setLines] = usePersistentState<Line[]>(
     STORAGE_KEYS.terminalScrollback,
@@ -334,6 +337,7 @@ export function Terminal() {
       }
       case 'countdown':
         enqueue(`ALBUM: ${ALBUM_TITLE} // ${formatRelease(countdown(Date.now(), RELEASE_MS))}`)
+        setEarlyOpen(true)
         return
       case 'redeem': {
         const code = parseUnlockPayload(args) ?? (args ? normalizeCode(args) : '')
@@ -553,6 +557,8 @@ export function Terminal() {
         </div>
       </header>
       <GuidePanel id="terminal" open={guide.open} onClose={guide.close} />
+      <EarlyAccessPanel open={earlyOpen} onClose={() => setEarlyOpen(false)} />
+      <AlbumCountdownBanner onUnlockEarly={() => setEarlyOpen(true)} />
       <div
         className="term-scroll"
         ref={scrollRef}

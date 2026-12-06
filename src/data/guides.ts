@@ -52,12 +52,15 @@ export const GUIDES: Record<GuideId, Guide> = {
     steps: [
       'Type a command in the line at the bottom and press Enter (or Send).',
       'Start with help to see every command.',
+      'The blue banner under the title is the album countdown. Tap “or click here to unlock it early” for the EARLY ACCESS panel, or type countdown.',
       'Use the up and down arrows to walk back through commands you already ran.',
       'Try open oracle or open cipher to jump straight to another screen.',
       'Type clear if you want a fresh buffer. Your command history still stays saved.',
     ],
     see: [
-      { label: 'ALBUM COMMANDS', text: 'signal shows today\'s coded message, solve <answer> submits it, countdown shows the album release clock, redeem <code> enters a DECODER code, and status now includes your streak.' },
+      { label: 'COUNTDOWN BANNER', text: 'A blue two-line clock pinned under the title: COUNTDOWN TO DECODER ALBUM, ticking down to release. After release it reads TRANSMISSION LIVE with a LISTEN NOW link.' },
+      { label: 'EARLY ACCESS', text: 'Open it from the banner or with the countdown command. It shows your live Oracle streak and the next milestone, how many signals you have cracked, buttons to SCAN and ARCHIVE, and a coming-soon supporter unlock. The daily game stays free.' },
+      { label: 'ALBUM COMMANDS', text: 'signal shows today\'s coded message, solve <answer> submits it, countdown shows the album release clock and opens Early Access, redeem <code> enters a DECODER code, and status now includes your streak.' },
       {
         label: 'BOOT LINES',
         text: 'A short welcome the first time, or “session restored” when your earlier scrollback comes back.',

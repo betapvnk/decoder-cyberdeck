@@ -3,7 +3,8 @@ process.env.TZ = 'America/Los_Angeles'
 import assert from 'node:assert/strict'
 import { CODE_UNLOCKS, SIGNALS, SIGNAL_KEYS, UNLOCKS } from '../src/data/album.ts'
 import {
-  answerMatches, applyUnlocks, countdown, dailySignal, dayKey, emptyProgress, formatCountdown, hashCode,
+  answerMatches, applyUnlocks, countdown, dailySignal, dayKey, emptyProgress, formatBannerClock, formatCountdown, hashCode,
+  nextStreakMilestone,
   normalizeAnswer, parseUnlockPayload, recordPull, redeemCode, sanitizeProgress, solveSignal, streakStatus, weekKey,
 } from '../src/lib/progress.ts'
 import { applyCipher } from '../src/lib/textCodec.ts'
@@ -130,6 +131,13 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   const rel = at('2027-02-13T00:00:00')
   assert.equal(formatCountdown(countdown(rel - (23 * 86400 + 4 * 3600 + 11 * 60 + 9) * 1000, rel)), 'RELEASE IN 23D 04H 11M 09S')
   assert.equal(formatCountdown(countdown(rel + 1, rel)), 'TRANSMISSION LIVE')
+  assert.equal(formatBannerClock(countdown(rel - (69 * 86400 + 5 * 3600 + 29 * 60 + 17) * 1000, rel)), '69D 05H 29M 17S')
+  assert.equal(formatBannerClock(countdown(rel + 1, rel)), 'TRANSMISSION LIVE')
+  const mile0 = nextStreakMilestone(0, UNLOCKS)
+  assert.ok(mile0 && mile0.days === 3, 'first streak milestone is 3 days')
+  const mile6 = nextStreakMilestone(6, UNLOCKS)
+  assert.ok(mile6 && mile6.days === 7, 'next after 6 is 7')
+  assert.equal(nextStreakMilestone(30, UNLOCKS), null)
   const u = applyUnlocks(emptyProgress(), UNLOCKS, rel + 1000, rel)
   assert.deepEqual(u.newly.sort(), ['track-01', 'track-title'])
   const s = sanitizeProgress({ streak: { current: 3, lastDay: 'bad' }, skin: 'neon', solved: ['2026-12-01', 5] })
