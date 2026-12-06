@@ -17,24 +17,9 @@ export const SAMPLE_TERMINAL_BOOT_LINES = [
 
 export const SAMPLE_TOOLS = [
   {
-    id: 'signal',
-    name: 'SIGNAL',
-    blurb: 'Sweep RF / link channels and flag a lock.',
-  },
-  {
-    id: 'key',
-    name: 'KEY',
-    blurb: 'Generate session keys from the entropy pool.',
-  },
-  {
     id: 'pulse',
     name: 'PULSE',
     blurb: 'Heartbeat trace with tap-to-sync BPM.',
-  },
-  {
-    id: 'ghost',
-    name: 'GHOST',
-    blurb: 'EMF / anomaly detector with spike log.',
   },
   {
     id: 'residue',
@@ -42,39 +27,24 @@ export const SAMPLE_TOOLS = [
     blurb: 'Residual-energy heatmap over the last drop.',
   },
   {
-    id: 'blackbox',
-    name: 'BLACKBOX',
-    blurb: 'Event recorder with timestamped playback.',
-  },
-  {
     id: 'cipher',
     name: 'CIPHER',
-    blurb: 'Encode / decode payloads with deck ciphers.',
+    blurb: 'Ciphers, random keys and SHA hashes.',
   },
   {
-    id: 'hash',
-    name: 'HASH',
-    blurb: 'Live SHA digests of typed text.',
+    id: 'calc',
+    name: 'CALC',
+    blurb: 'Everyday calculator: tip split, units, FX, dates, BPM.',
+  },
+  {
+    id: 'tune',
+    name: 'TUNE',
+    blurb: 'Mic tuner and metronome, in one tool.',
   },
   {
     id: 'uplink',
     name: 'UPLINK',
     blurb: 'Hold an uplink: a focus timer with a soft hum.',
-  },
-  {
-    id: 'tuner',
-    name: 'TUNER',
-    blurb: 'Chromatic tuner from the mic, with guitar, bass, uke.',
-  },
-  {
-    id: 'metronome',
-    name: 'METRONOME',
-    blurb: 'Steady click, 30-300 BPM, tap tempo, odd meters.',
-  },
-  {
-    id: 'transmissions',
-    name: 'TRANSMISSIONS',
-    blurb: 'Album tracks. More open as you play.',
   },
   {
     id: 'scan',
@@ -87,9 +57,25 @@ export const SAMPLE_TOOLS = [
     blurb: 'Unlocked tracks, skins and messages.',
   },
   {
-    id: 'calc',
-    name: 'CALC',
-    blurb: 'Everyday calculator: tip split, units, FX, dates, BPM.',
+    id: 'transmissions',
+    name: 'TRANSMISSIONS',
+    blurb: 'Album tracks. More open as you play.',
+  },
+  // Shelved for v2 (see src/data/features.ts). Code and routes are kept.
+  {
+    id: 'signal',
+    name: 'SIGNAL',
+    blurb: 'Sweep RF / link channels and flag a lock.',
+  },
+  {
+    id: 'ghost',
+    name: 'GHOST',
+    blurb: 'EMF / anomaly detector with spike log.',
+  },
+  {
+    id: 'blackbox',
+    name: 'BLACKBOX',
+    blurb: 'Event recorder with timestamped playback.',
   },
 ] as const
 
@@ -159,65 +145,6 @@ export {
   type FragmentId,
   type FragmentId as OracleSymbolId,
 } from './fragments'
-
-export const SAMPLE_LOG_CHANNELS = ['SYS', 'RF', 'ORCL', 'NET', 'BUS'] as const
-export type SampleLogChannel = (typeof SAMPLE_LOG_CHANNELS)[number]
-
-export const SAMPLE_LOG_LEVELS = ['INFO', 'WARN', 'ALERT'] as const
-export type SampleLogLevel = (typeof SAMPLE_LOG_LEVELS)[number]
-
-/** SAMPLE: templates for the live log stream. */
-export const SAMPLE_LOG_TEMPLATES: { ch: SampleLogChannel; level: SampleLogLevel; msg: string }[] = [
-  { ch: 'SYS', level: 'INFO', msg: 'watchdog pat — core nominal' },
-  { ch: 'SYS', level: 'INFO', msg: 'memory scrub pass complete' },
-  { ch: 'SYS', level: 'WARN', msg: 'core temp approaching warm band' },
-  { ch: 'RF', level: 'INFO', msg: 'sweep 118–132 MHz clean' },
-  { ch: 'RF', level: 'INFO', msg: 'carrier lock attempted, no hold' },
-  { ch: 'RF', level: 'WARN', msg: 'spurious peak at 440.2' },
-  { ch: 'RF', level: 'ALERT', msg: 'burst faded before decode' },
-  { ch: 'ORCL', level: 'INFO', msg: 'lattice idle, awaiting consult' },
-  { ch: 'ORCL', level: 'INFO', msg: 'glyph buffer flushed' },
-  { ch: 'NET', level: 'INFO', msg: 'uplink keepalive rtt 19ms' },
-  { ch: 'NET', level: 'WARN', msg: 'retry on frame 0x1C4' },
-  { ch: 'NET', level: 'ALERT', msg: 'handshake timeout, recovered' },
-  { ch: 'BUS', level: 'INFO', msg: 'operator input on TERM' },
-  { ch: 'BUS', level: 'INFO', msg: 'buffer watermark 41%' },
-  { ch: 'BUS', level: 'WARN', msg: 'CRC mismatch, packet dropped' },
-]
-
-/** SAMPLE: seed entries shown before the live stream appends. */
-export const SAMPLE_LOGS = [
-  { t: '00:00:04', ch: 'SYS', level: 'INFO', msg: 'deck boot, node 07 online' },
-  { t: '00:00:09', ch: 'NET', level: 'INFO', msg: 'uplink handshake complete' },
-  { t: '00:00:13', ch: 'RF', level: 'INFO', msg: 'spectrum idle, noise floor -41 dB' },
-  { t: '00:00:18', ch: 'ORCL', level: 'INFO', msg: 'oracle lattice standby' },
-  { t: '00:00:22', ch: 'BUS', level: 'INFO', msg: 'operator shell attached' },
-] as const
-
-export const SAMPLE_SYS = {
-  tempBaseC: 41.8,
-  tempWarn: 55,
-  tempAlert: 70,
-  voltBase: 5.02,
-  voltWarnLow: 4.82,
-  voltAlertLow: 4.7,
-  memUsedPct: 37,
-  memWarn: 75,
-  memAlert: 90,
-  linkPct: 88,
-  linkWarn: 50,
-  linkAlert: 25,
-  cpuBasePct: 24,
-  cpuWarn: 70,
-  cpuAlert: 88,
-  fanBaseRpm: 2140,
-  fanWarn: 3200,
-  fanAlert: 3800,
-  snrBaseDb: 21.4,
-  snrWarn: 12,
-  snrAlert: 8,
-  sparkPoints: 36,
-} as const
 
 export const SAMPLE_SPECTRUM = {
   bands: 24,

@@ -13,6 +13,7 @@ import { useSyncExternalStore } from 'react'
 import { TRACKS, type Track } from '../data/album'
 import { getProgress } from '../hooks/useProgress'
 import { STORAGE_KEYS, readStored, writeStored } from '../hooks/usePersistentState'
+import { logEvent } from '../hooks/useEvents'
 import { nextIndex, restoreIndex, REPEAT_MODES, type RepeatMode } from './playlist'
 
 export type PlayerState = {
@@ -133,6 +134,18 @@ function onEnded(): void {
   save(true)
 }
 
+let lastPlayLog: { id: string; at: number } | null = null
+
+/** One LOGS line per listen: a new track, or the same one again after a 10 minute gap. */
+function logPlay(): void {
+  const t = TRACKS[state.index]
+  if (!t) return
+  const now = Date.now()
+  if (lastPlayLog && lastPlayLog.id === t.id && now - lastPlayLog.at < 10 * 60_000) return
+  lastPlayLog = { id: t.id, at: now }
+  logEvent('track', `PLAYED · ${t.title.toUpperCase()}`, { t: now })
+}
+
 function friendly(err: unknown): string {
   const name = err && typeof err === 'object' && 'name' in err ? String((err as { name: unknown }).name) : ''
   if (name === 'NotAllowedError') return 'Tap PLAY to start. Your browser needs a tap before it will play sound.'
@@ -204,6 +217,7 @@ export function initPlayer(): void {
     positionState()
   })
   a.addEventListener('play', () => {
+    logPlay()
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'
     patch({ playing: true, started: true, error: null })
     positionState()

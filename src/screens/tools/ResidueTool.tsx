@@ -4,6 +4,7 @@ import { SAMPLE_RESIDUE } from '../../data/sample'
 import { Button } from '../../components/ui/Button'
 import { Segmented } from '../../components/ui/Segmented'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
+import { logEvent } from '../../hooks/useEvents'
 import { STORAGE_CAPS, STORAGE_KEYS, capStart, usePersistentState } from '../../hooks/usePersistentState'
 import { cameraError, cameraUnavailable, releaseStream, requestBackCamera, watchVideoFrames } from '../../lib/camera'
 import {
@@ -248,6 +249,7 @@ export function ResidueTool() {
       hot: v.stats.hot,
     }
     setSnaps((prev) => [snap, ...prev])
+    logEvent('residue', 'RESIDUE · SNAPSHOT SAVED', { id: snap.id })
   }
 
   // ---- what the grid shows ----

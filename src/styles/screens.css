@@ -2190,3 +2190,123 @@ button.tx-row-btn {
     animation: none;
   }
 }
+
+/* Tool tabs (CIPHER / KEY / HASH, TUNER / METRONOME) */
+.tool-tabs {
+  margin-bottom: 8px;
+}
+
+/* LOGS: real activity feed */
+.feed-item {
+  grid-template-columns: 3.4em 5.6em 1fr;
+}
+
+.feed-item.is-milestone .log-msg {
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+}
+
+.feed-item:not(.is-milestone) .log-msg {
+  color: color-mix(in srgb, var(--phosphor) 82%, black);
+}
+
+.feed-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 0 2px;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: var(--phosphor-dim);
+  background: #000;
+  border-bottom: 1px solid color-mix(in srgb, var(--phosphor) 22%, black);
+}
+
+.feed-empty {
+  margin-top: 10px;
+  padding: 14px 12px;
+  border: var(--hairline);
+}
+
+.feed-empty-line {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-shadow: var(--glow-text);
+}
+
+.feed-empty-hint {
+  margin: 0 0 12px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--phosphor-dim);
+}
+
+.feed-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 12px;
+  margin-left: 4px;
+  vertical-align: -1px;
+  background: var(--phosphor);
+  animation: signal-blink 1s steps(2, end) infinite;
+}
+
+/* SYS: real stats */
+.sys-today {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border: var(--hairline);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--phosphor-dim);
+}
+
+.sys-today .label {
+  letter-spacing: 0.22em;
+}
+
+.sys-today .is-done {
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+}
+
+.sys-today .is-risk {
+  margin-left: auto;
+  color: var(--warn);
+}
+
+.sys-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+
+.sys-stat {
+  padding: 8px 10px;
+  border: var(--hairline);
+}
+
+.sys-stat dt {
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: var(--phosphor-dim);
+}
+
+.sys-stat dd {
+  margin: 4px 0 0;
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--glow-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-cursor {
+    animation: none;
+  }
+}

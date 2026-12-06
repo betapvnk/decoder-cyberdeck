@@ -2,21 +2,20 @@
  * In-app newbie guides for every screen and tool.
  * Edit copy here; the Guide panel and the Terminal `guide` command both read this.
  */
+import { isShelved } from './features'
 
-export const GUIDE_IDS = [
+/** Every guide that has data, shelved tools included. */
+export const ALL_GUIDE_IDS = [
   'terminal',
   'tools',
   'signal',
-  'key',
   'pulse',
   'ghost',
   'residue',
   'blackbox',
   'cipher',
-  'hash',
   'uplink',
-  'tuner',
-  'metronome',
+  'tune',
   'scan',
   'archive',
   'transmissions',
@@ -28,7 +27,10 @@ export const GUIDE_IDS = [
   'spectrum',
 ] as const
 
-export type GuideId = (typeof GUIDE_IDS)[number]
+export type GuideId = (typeof ALL_GUIDE_IDS)[number]
+
+/** Guide topics people can see: shelved v2 tools are hidden (their data stays below). */
+export const GUIDE_IDS: readonly GuideId[] = ALL_GUIDE_IDS.filter((id) => !isShelved(id))
 
 export type GuideSee = {
   label: string
@@ -67,11 +69,11 @@ export const GUIDES: Record<GuideId, Guide> = {
       },
       {
         label: 'COMMANDS',
-        text: 'help, status, scan, encode / decode (Base64), hash (SHA-256), calc <expr>, oracle, uplink, ping, uptime, date, whoami, history, open <screen>, clear, and guide <screen>.',
+        text: 'help, status, scan, encode / decode (Base64), hash (SHA-256), calc <expr>, oracle, uplink, tune, ping, uptime, date, whoami, history, open <screen>, clear, and guide <screen>.',
       },
       {
         label: 'SCAN / STATUS / PING',
-        text: 'These print a flavorful snapshot of the deck. The numbers are sample readings for the beta, not a live radio.',
+        text: 'SCAN and PING are playful readouts, not a live radio. STATUS prints your real uptime, streak, signals and unlocks, and points you to SYS for the full numbers.',
       },
       {
         label: 'HISTORY',
@@ -83,11 +85,11 @@ export const GUIDES: Record<GuideId, Guide> = {
   tools: {
     id: 'tools',
     title: 'TOOLS',
-    what: 'A rack of little modules — tuners, metronomes, keys, ciphers, a calculator, a focus timer, and the like — you can open one at a time.',
+    what: 'A rack of everyday modules — a pulse reader, a light map, ciphers, a calculator, a tuner and metronome, a focus timer, and the album tools — you can open one at a time.',
     steps: [
       'Tap a tile to open that tool.',
       'Use the ◀ TOOLS button at the top to come back to this grid.',
-      'Start with the INCOMING SIGNAL and TRANSMISSIONS at the top, then open any tool: Signal, Key, Pulse, Ghost, Residue, Blackbox, Cipher, Hash, Uplink, Tuner, Metronome, Scan, Archive or Calc.',
+      'Start with the INCOMING SIGNAL and TRANSMISSIONS at the top, then open any tool: Pulse, Residue, Cipher, Calc, Tune, Uplink, Scan or Archive.',
       'Each tool has its own ? guide once you are inside.',
     ],
     see: [
@@ -95,18 +97,14 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'TRANSMISSIONS', text: 'The album music player, shown as a tile under INCOMING SIGNAL. Tap PLAY right there, or open the full player with lyrics.' },
       { label: 'SCAN', text: 'A real QR code reader. Codes that start with DECODER: unlock hidden items.' },
       { label: 'ARCHIVE', text: 'Everything you have unlocked: track teasers, deck skins, Oracle extras and messages.' },
-      { label: 'SIGNAL', text: 'A sample RF tuner you can sweep until it “locks.”' },
-      { label: 'KEY', text: 'Makes real random keys and passphrases you can copy.' },
       { label: 'PULSE', text: 'A heartbeat trace you can tap to a beat.' },
-      { label: 'GHOST', text: 'A playful EMF / anomaly meter with a spike log.' },
       { label: 'RESIDUE', text: 'A residual-energy heatmap you can scan.' },
-      { label: 'BLACKBOX', text: 'A recorder that keeps timestamped notes on this device.' },
-      { label: 'CIPHER', text: 'Real encode / decode for several classic ciphers.' },
-      { label: 'HASH', text: 'Live SHA digests of whatever you type.' },
+      { label: 'CIPHER', text: 'Real encode / decode for classic ciphers, plus a random key maker (KEY tab) and live SHA hashes (HASH tab).' },
+      { label: 'TUNE', text: 'A mic tuner and a metronome in one tool. Switch with the TUNER / METRONOME tabs.' },
       { label: 'UPLINK', text: 'A focus timer you hold like an uplink, with an optional ambient hum.' },
       { label: 'CALC', text: 'A daily-use calculator: math, tip splits, units, currency, dates, and BPM.' },
     ],
-    tip: 'From the Terminal you can skip the grid and type open cipher, open key, and so on.',
+    tip: 'From the Terminal you can skip the grid and type open cipher, open tune, and so on.',
   },
   signal: {
     id: 'signal',
@@ -127,23 +125,6 @@ export const GUIDES: Record<GuideId, Guide> = {
       },
     ],
     tip: 'The lock point is baked in for the beta, so you can always find it. Real airwaves are not being scanned.',
-  },
-  key: {
-    id: 'key',
-    title: 'KEY',
-    what: 'A key maker. It rolls a fresh random value using the browser’s real crypto, then shows it so you can copy it.',
-    steps: [
-      'Pick a FORMAT: HEX, BASE32, or PHRASE (a short word passphrase).',
-      'Set the length — BYTES for hex and base32 (8–32), or WORDS for a phrase (4–10).',
-      'Tap GENERATE any time you want a new one. Changing format or length also rolls a new key.',
-      'Tap COPY to put it on the clipboard.',
-    ],
-    see: [
-      { label: 'OUTPUT', text: 'The current key, in the format you picked.' },
-      { label: 'GENERATE', text: 'Draws a new key. Nothing is saved unless you copy it.' },
-      { label: 'ENTROPY NOTE', text: 'The hint at the bottom is literal: keys come from crypto.getRandomValues.' },
-    ],
-    tip: 'These are real random keys, but this screen does not store them. Copy anything you want to keep.',
   },
   pulse: {
     id: 'pulse',
@@ -222,37 +203,26 @@ export const GUIDES: Record<GuideId, Guide> = {
   cipher: {
     id: 'cipher',
     title: 'CIPHER',
-    what: 'A real encoder and decoder for several classic ciphers. What you type is transformed right here in the browser.',
+    what: 'Your code workshop: a real encoder and decoder for classic ciphers, a random key maker, and a SHA hash tool, all in one place. What you type is transformed right here in the browser.',
     steps: [
-      'Pick a CIPHER: Caesar, ROT13, Vigenère, Atbash, Base64, Binary, or Hex.',
+      'Pick a TOOL tab at the top: CIPHER (the default), KEY or HASH.',
+      'On the CIPHER tab, pick a CIPHER: Caesar, ROT13, Vigenère, Atbash, Base64, Binary, or Hex.',
       'Choose MODE — ENCODE to scramble, DECODE to come back.',
       'If you picked Caesar, set the SHIFT (0–25). For Vigenère, type a KEY.',
       'Type or paste your text in INPUT. The OUTPUT updates as you go.',
       'Tap COPY to grab the output. If decode fails, you will see a short error instead.',
+      'KEY tab: choose HEX, BASE32 or PHRASE, set the length, and tap GENERATE for a fresh random key. COPY puts it on the clipboard.',
+      'HASH tab: choose SHA-1, SHA-256, SHA-384 or SHA-512, type text, and the DIGEST updates live. COPY grabs it.',
     ],
     see: [
       { label: 'CAESAR / ROT13 / ATBASH', text: 'Letter-shift ciphers. ROT13 is a fixed 13-step Caesar. Atbash flips the alphabet.' },
       { label: 'VIGENERE', text: 'Uses your KEY to shift letters. Needs a key to work.' },
       { label: 'BASE64 / BINARY / HEX', text: 'Turns text into those encodings, or back again in DECODE.' },
       { label: 'OUTPUT', text: 'The live result, or an error if the input cannot be decoded with that cipher.' },
+      { label: 'KEY', text: 'Real random keys from the browser’s crypto (crypto.getRandomValues). Nothing is saved unless you copy it.' },
+      { label: 'HASH', text: 'A fingerprint of your text. The same input and algorithm always give the same digest, and you cannot turn a digest back into text.' },
     ],
-    tip: 'These are real transforms, not a demo. They are for play and puzzle-solving, not for hiding anything important.',
-  },
-  hash: {
-    id: 'hash',
-    title: 'HASH',
-    what: 'A live fingerprint maker. It runs a real SHA hash of whatever you type, using the browser’s Web Crypto.',
-    steps: [
-      'Pick an ALGO: SHA-1, SHA-256, SHA-384, or SHA-512.',
-      'Type or paste text in INPUT. The DIGEST updates on its own.',
-      'Tap COPY to put the hex digest on the clipboard.',
-    ],
-    see: [
-      { label: 'ALGO', text: 'Which SHA family to use. Longer names make longer digests.' },
-      { label: 'DIGEST', text: 'The hash as hexadecimal. Same input and algo always give the same digest.' },
-      { label: 'BYTE COUNT', text: 'The hint under the box tells you how many bytes the digest is (half the hex length).' },
-    ],
-    tip: 'A hash is a fingerprint, not a lockbox — you cannot turn the digest back into the original text.',
+    tip: 'Today’s INCOMING SIGNAL opens here with CRACK IN CIPHER. These are real transforms for play and puzzle-solving, not for hiding anything important.',
   },
   uplink: {
     id: 'uplink',
@@ -273,49 +243,29 @@ export const GUIDES: Record<GuideId, Guide> = {
     ],
     tip: 'The timer follows the clock, not background ticking, so it stays honest if you lock the phone or refresh the page. A focus session is only logged if you actually finish it.',
   },
-  tuner: {
-    id: 'tuner',
-    title: 'TUNER',
-    what: 'A chromatic tuner that listens through your microphone and tells you which note you are playing and whether it is flat or sharp. Works for guitar, bass, ukulele, a violin, or just your own voice.',
+  tune: {
+    id: 'tune',
+    title: 'TUNE',
+    what: 'Two music helpers in one tool. TUNER listens through your microphone and tells you which note you are playing and whether it is flat or sharp. METRONOME gives you a steady click to practice with.',
     steps: [
-      'Tap START TUNER and allow the microphone when your phone asks.',
-      'Play or sing one note at a time and let it ring. The big letter is the note the deck hears.',
-      'Watch the needle. Left of center means flat (too low), right means sharp (too high). Nudge your string or pitch until it sits in the middle.',
-      'When the readout says IN TUNE and the box glows, you are within 5 cents of perfect.',
-      'Playing guitar, bass or ukulele? Pick it under INSTRUMENT. The strings show up as a row, and the closest one lights up so you know which string you are tuning.',
-      'Tap STOP when you are done. The microphone also switches off if you leave the screen.',
+      'Pick a tab at the top: TUNER or METRONOME. Only the open tab is running, so the mic and the click stop when you switch.',
+      'TUNER: tap START TUNER and allow the microphone. Play or sing one note at a time and let it ring. The big letter is the note the deck hears.',
+      'Watch the needle. Left of center means flat (too low), right means sharp (too high). When the readout says IN TUNE and the box glows, you are within 5 cents of perfect.',
+      'Playing guitar, bass or ukulele? Pick it under INSTRUMENT. The strings show up as a row, and the closest one lights up.',
+      'METRONOME: set the BPM with − and +, the slider, or TAP TEMPO along to a song. Pick a TIME SIGNATURE (4/4, 3/4, 6/8, 7/8 and more) and an optional SUBDIVISION.',
+      'Tap START. The first beat of each bar is higher and brighter so you always know where “one” is. Tap STOP when you are done. Settings are saved for next time.',
     ],
     see: [
-      { label: 'NOTE', text: 'The nearest note name and octave, like A4 or E2. A # means a sharp note, the black keys on a piano.' },
-      { label: 'HZ', text: 'The exact pitch the mic heard, in vibrations per second. Concert A is 440 Hz.' },
+      { label: 'NOTE / HZ', text: 'The nearest note name and octave, like A4 or E2, and the exact pitch the mic heard. Concert A is 440 Hz.' },
       { label: 'CENTS', text: 'How far off you are. 100 cents is one whole piano key, so 5 cents is a tiny sliver. A plus means sharp, a minus means flat.' },
       { label: 'NEEDLE', text: 'Slides along a scale from −50 to +50 cents. The bright band in the middle is the IN TUNE zone.' },
-      { label: 'STRINGS', text: 'In a guitar, bass or ukulele preset, the target strings with their pitches. The nearest one is highlighted, and the cents readout is measured against that string.' },
-      { label: 'A4 REFERENCE', text: 'What pitch the note A above middle C should be. 440 Hz is standard. Slide it between 430 and 450 if your band, piano or recording uses a different reference.' },
-      { label: 'NO SIGNAL', text: 'The deck only shows a note when it hears a clear, steady pitch. Silence, room hiss and loud background talk are ignored on purpose.' },
-    ],
-    tip: 'Pluck one string at a time and let it ring for a moment. Hold the phone close to the sound, and go somewhere quiet. If the mic is blocked, allow microphone access for this site in your browser settings.',
-  },
-  metronome: {
-    id: 'metronome',
-    title: 'METRONOME',
-    what: 'A steady click you can practice with, so your playing stays in time. Pick a speed and a beat pattern, then hit START and play along.',
-    steps: [
-      'Set the speed in BPM (beats per minute) with the − and + buttons, the slider, or by tapping TAP TEMPO along to a song. Hold − or + to move faster.',
-      'Pick a TIME SIGNATURE. 4/4 is the usual pop and rock count. 3/4 is a waltz. 6/8 and 7/8 are the lopsided ones.',
-      'Optional: add a SUBDIVISION to hear extra clicks between the beats, like 8ths (two per beat), triplets (three) or 16ths (four).',
-      'Tap START. The first beat of each bar is higher and brighter so you always know where “one” is.',
-      'Tap STOP when you are finished. Your settings are saved for next time.',
-    ],
-    see: [
+      { label: 'STRINGS', text: 'In a guitar, bass or ukulele preset, the target strings with their pitches. The nearest one is highlighted.' },
+      { label: 'A4 REFERENCE', text: 'What pitch the note A above middle C should be. 440 Hz is standard. Slide it between 430 and 450 if your band or recording uses a different reference.' },
       { label: 'BEAT LIGHTS', text: 'One box per beat in the bar. The lit box is the beat you are on, and the tall one on the left is beat one.' },
-      { label: 'BPM', text: 'Beats per minute. 60 is one click per second. Slow songs sit around 60 to 80, and fast ones go past 140. The range here is 30 to 300.' },
-      { label: 'TAP TEMPO', text: 'Tap a few times at your own pace and the deck works out the BPM for you. If you stop for two seconds it starts counting again.' },
-      { label: 'ACCENTS', text: 'Beat one is the strongest click. In 5/4, 6/8 and 7/8 there is also a medium click where each group of beats starts, like 1-2-3 4-5 for 5/4.' },
-      { label: 'X/8 TIMES', text: 'In 6/8 and 7/8 each beat is an eighth note, so BPM counts eighths. 6/8 at 120 feels like two big beats at 40 per minute.' },
-      { label: 'VISUAL ONLY', text: 'Turns the sound off and leaves just the flashing lights. Handy in a quiet room or when you are playing along with headphones.' },
+      { label: 'BPM / TAP TEMPO', text: 'Beats per minute, 30 to 300. Tap a few times at your own pace and the deck works out the BPM. If you stop for two seconds it starts counting again.' },
+      { label: 'VISUAL ONLY', text: 'Turns the click sound off and leaves just the flashing lights. Handy in a quiet room.' },
     ],
-    tip: 'No sound on an iPhone? The silent switch on the side can mute web audio. Flip it so no orange shows, turn the volume up, or use VISUAL ONLY. The click keeps its time even if the screen is busy, but it can pause if you lock your phone.',
+    tip: 'Tuner: go somewhere quiet, pluck one string at a time, and hold the phone close. If the mic is blocked, allow microphone access for this site in your browser settings. Metronome: no sound on an iPhone? The silent switch can mute web audio, so flip it or use VISUAL ONLY.',
   },
   scan: {
     id: 'scan',
@@ -432,39 +382,41 @@ export const GUIDES: Record<GuideId, Guide> = {
   logs: {
     id: 'logs',
     title: 'LOGS',
-    what: 'A live-looking event stream from the deck. New lines arrive on their own, and they are sample messages for the beta.',
+    what: 'Your activity feed. Every line is something you really did on this deck: unlocks, streak days, signals decoded, codes redeemed, tracks played, Oracle consults, pulse readings and more. Nothing is simulated.',
     steps: [
-      'Watch the list grow. A new line shows up every few seconds while LIVE is on.',
-      'Tap a channel chip (SYS, RF, ORCL, NET, BUS) to show or hide that source.',
-      'Tap a level chip (INFO, WARN, ALERT) to filter by seriousness.',
-      'Flip the LIVE toggle to pause, or AUTOSCROLL if you want to read without being pulled to the bottom.',
-      'CLEAR empties the list. It will start filling again unless you are paused.',
+      'Read the feed from the top. The newest line is first, grouped by day.',
+      'Tap a filter chip to narrow it: ALBUM (unlocks, codes, skins, tracks), DAILY (streak, signals, Oracle) or TOOLS (Pulse, Residue, Uplink). ALL shows everything.',
+      'Gold lines are things you earned: an unlock or a redeemed code.',
+      'CLEAR wipes the feed (tap it twice). Your progress, streak and unlocks are not touched.',
+      'Nothing yet? Consult the Oracle, crack today’s signal or play a transmission, and the first lines appear here.',
     ],
     see: [
-      { label: 'COUNTER', text: 'The title tag is visible lines over the total lines, after filters.' },
-      { label: 'TIME', text: 'Each line is stamped with session uptime.' },
-      { label: 'CHANNEL / LEVEL', text: 'Where the note “came from” and how loud it is. The wording is sample flavor.' },
+      { label: 'COUNTER', text: 'The title tag is the lines you can see over the total lines kept.' },
+      { label: 'TIME', text: 'The clock time on your device. “--:--” means only the day was known, and EARLIER means it happened before the feed started.' },
+      { label: 'TAG', text: 'What kind of event it was: UNLOCK, CODE, SKIN, STREAK, SIGNAL, ORACLE, TRACK, PULSE, RESIDUE or UPLINK.' },
     ],
-    tip: 'If the list looks empty, check that at least one channel and one level chip are still on.',
+    tip: 'The feed lives only on this device and keeps the latest 400 lines. Use the Oracle and the daily signal to watch it fill.',
   },
   sys: {
     id: 'sys',
     title: 'SYS',
-    what: 'A dashboard for “node 07.” Uptime is the real time since you opened this session. The other meters are simulated readings for the beta.',
+    what: 'Your deck status: the album countdown, how long this session has been running, and your real numbers: streak, signals, unlocks, tracks and more. Everything here is read from this device.',
     steps: [
-      'Glance at UPTIME first — that one is a real clock for this visit.',
-      'Read each row: a current value plus a little sparkline of recent history.',
-      'Watch the bar color. It stays calm in the normal band and warms up toward a warning or alert.',
-      'Let it sit for a few seconds — the numbers drift on a half-second tick.',
+      'Check the ALBUM line at the top for the time left until the album DECODER is out.',
+      'UPTIME is how long you have had the deck open this visit. It ticks every second.',
+      'Read the OPERATOR block: your streak, signals solved, Oracle consults, codes redeemed and so on.',
+      'The two bars show how much of the ARCHIVE and the TRANSMISSIONS you have unlocked.',
+      'TODAY tells you if you have already consulted the Oracle and cracked the signal, so your streak stays safe.',
     ],
     see: [
-      { label: 'ALBUM COUNTDOWN', text: 'The top line counts down to the release of the album DECODER. When it hits zero it reads TRANSMISSION LIVE and unlocks something in the ARCHIVE.' },
-      { label: 'UPTIME', text: 'Hours, minutes, and seconds since this session booted. This one is real.' },
-      { label: 'CORE TEMP / VOLTAGE / FAN', text: 'Sample “hardware” vitals, with bars and sparklines.' },
-      { label: 'MEMORY / CPU LOAD', text: 'Sample usage percentages.' },
-      { label: 'LINK / SNR', text: 'Sample link quality and signal-to-noise. Lower link or SNR is the unhappy direction.' },
+      { label: 'ALBUM COUNTDOWN', text: 'Counts down to the release of the album DECODER. When it hits zero it reads TRANSMISSION LIVE and unlocks something in the ARCHIVE.' },
+      { label: 'UPTIME', text: 'Hours, minutes and seconds since this session booted.' },
+      { label: 'STREAK / BEST', text: 'Days in a row you consulted the Oracle, and your longest run. One missed day a week is forgiven.' },
+      { label: 'SIGNALS', text: 'Daily coded signals you have solved.' },
+      { label: 'UNLOCKS / TRACKS', text: 'ARCHIVE items and album tracks unlocked, out of the total.' },
+      { label: 'PLAYS / FOCUS / PULSE', text: 'Track listens and focus minutes since the activity feed started, and the Pulse readings saved on this device.' },
     ],
-    tip: 'Nothing here is reading your actual phone’s temperature or battery. It is a living prop for the deck.',
+    tip: 'These numbers never leave your phone. To earn more of them: consult the Oracle daily, crack the signal, and scan codes you find in the wild.',
   },
   scope: {
     id: 'scope',
@@ -512,26 +464,26 @@ export const GUIDE_ALIASES: Record<string, GuideId> = {
   tools: 'tools',
   tool: 'tools',
   signal: 'signal',
-  key: 'key',
-  keys: 'key',
+  key: 'cipher',
+  keys: 'cipher',
   pulse: 'pulse',
   ghost: 'ghost',
   residue: 'residue',
   blackbox: 'blackbox',
   box: 'blackbox',
   cipher: 'cipher',
-  hash: 'hash',
+  hash: 'cipher',
   uplink: 'uplink',
   focus: 'uplink',
   pomodoro: 'uplink',
   timer: 'uplink',
-  tuner: 'tuner',
-  tune: 'tuner',
-  tuning: 'tuner',
-  metronome: 'metronome',
-  metro: 'metronome',
-  click: 'metronome',
-  bpm: 'metronome',
+  tuner: 'tune',
+  tune: 'tune',
+  tuning: 'tune',
+  metronome: 'tune',
+  metro: 'tune',
+  click: 'tune',
+  bpm: 'tune',
   scan: 'scan',
   qr: 'scan',
   archive: 'archive',
@@ -561,7 +513,8 @@ export function isGuideId(value: string): value is GuideId {
 
 export function resolveGuideId(value: string): GuideId | null {
   const key = value.trim().toLowerCase()
-  return GUIDE_ALIASES[key] ?? null
+  const id = GUIDE_ALIASES[key]
+  return id && !isShelved(id) ? id : null
 }
 
 export function formatGuideLines(guide: Guide): string[] {

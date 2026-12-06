@@ -4,6 +4,8 @@ import { Segmented } from '../../components/ui/Segmented'
 import { Field, TextArea } from '../../components/ui/Field'
 import { Slider } from '../../components/ui/Slider'
 import { applyCipher, CIPHERS, type CipherId } from '../../lib/textCodec'
+import { HashTool } from './HashTool'
+import { KeyTool } from './KeyTool'
 
 const MODES = [
   { id: 'encode' as const, label: 'ENCODE' },
@@ -27,7 +29,7 @@ function takePrefill(): Prefill | null {
   }
 }
 
-export function CipherTool() {
+function CipherPanel() {
   const [prefill] = useState(takePrefill)
   const [cipher, setCipher] = useState<CipherId>(prefill?.cipher ?? 'caesar')
   const [mode, setMode] = useState<'encode' | 'decode'>(prefill?.mode ?? 'encode')
@@ -83,5 +85,25 @@ export function CipherTool() {
         <pre className="tool-output">{error ?? (output || ' ')}</pre>
       </div>
     </div>
+  )
+}
+
+const TABS = [
+  { id: 'cipher' as const, label: 'CIPHER' },
+  { id: 'key' as const, label: 'KEY' },
+  { id: 'hash' as const, label: 'HASH' },
+]
+type Tab = (typeof TABS)[number]['id']
+
+/** CIPHER hub: text ciphers, plus the random key generator and SHA hashing as extra tabs. */
+export function CipherTool({ sub }: { sub?: string | null }) {
+  const [tab, setTab] = useState<Tab>(TABS.some((t) => t.id === sub) ? (sub as Tab) : 'cipher')
+  return (
+    <>
+      <div className="tool-body tool-tabs">
+        <Segmented label="TOOL" value={tab} options={TABS} onChange={setTab} />
+      </div>
+      {tab === 'cipher' ? <CipherPanel /> : tab === 'key' ? <KeyTool /> : <HashTool />}
+    </>
   )
 }

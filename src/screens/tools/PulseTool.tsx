@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { phosphorRgba } from '../../lib/skin'
 import { Button } from '../../components/ui/Button'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
+import { logEvent } from '../../hooks/useEvents'
 import { STORAGE_CAPS, STORAGE_KEYS, capStart, usePersistentState } from '../../hooks/usePersistentState'
 import { cameraError, cameraUnavailable, releaseStream, requestBackCamera, watchVideoFrames, type TorchCaps, type TorchConstraint } from '../../lib/camera'
 import { PpgTracker, type PpgPhase } from '../../lib/ppg'
@@ -195,6 +196,7 @@ export function PulseTool() {
     const id = scanIdRef.current
     savedRef.current = { id, at: now }
     setReadings((prev) => [{ id, at: formatStamp(now), bpm: view.bpm!, q }, ...prev.filter((r) => r.id !== id)])
+    logEvent('pulse', `PULSE · ${Math.round(view.bpm!)} BPM · Q ${q}%`, { id, t: now })
   }, [mode, view.phase, view.bpm, view.confidence, setReadings])
 
   useEffect(() => {

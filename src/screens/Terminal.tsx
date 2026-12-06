@@ -22,7 +22,7 @@ import { evaluate } from '../lib/calc'
 import { pickConsultStatus } from '../lib/oracleConsult'
 import { formatTerminalSpread, hashSpread, pullSpread } from '../lib/oracleSpread'
 import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
-import { getTelemetry } from '../lib/telemetry'
+import { isShelved } from '../data/features'
 import { ALBUM_TITLE, TRACKS, UNLOCKS } from '../data/album'
 import { getPlayerState, pause as pausePlayer, play as playPlayer, playIndex } from '../lib/player'
 import { formatClock, unlockedIndexes } from '../lib/playlist'
@@ -86,14 +86,14 @@ const HELP_LINES = [
   '  date                 local clock',
   '  whoami               operator identity',
   '  history              commands this session',
-  '  tuner                open the chromatic tuner',
-  '  metronome            open the metronome',
+  '  tune                 open the tuner (metronome is the other tab)',
+  '  metronome            open the metronome tab of TUNE',
   '  open <screen>        jump to a deck screen or tool',
   '  guide [screen]       print a screen guide, or open it',
   '  clear                wipe the buffer',
 ]
 
-const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId }> = {
+const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId; sub?: string }> = {
   terminal: { screen: 'terminal' },
   term: { screen: 'terminal' },
   tools: { screen: 'tools' },
@@ -105,20 +105,20 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId }> = 
   spectrum: { screen: 'spectrum' },
   spec: { screen: 'spectrum' },
   signal: { screen: 'tools', tool: 'signal' },
-  key: { screen: 'tools', tool: 'key' },
+  key: { screen: 'tools', tool: 'cipher', sub: 'key' },
   pulse: { screen: 'tools', tool: 'pulse' },
   ghost: { screen: 'tools', tool: 'ghost' },
   residue: { screen: 'tools', tool: 'residue' },
   blackbox: { screen: 'tools', tool: 'blackbox' },
   cipher: { screen: 'tools', tool: 'cipher' },
-  hash: { screen: 'tools', tool: 'hash' },
+  hash: { screen: 'tools', tool: 'cipher', sub: 'hash' },
   uplink: { screen: 'tools', tool: 'uplink' },
   focus: { screen: 'tools', tool: 'uplink' },
   pomodoro: { screen: 'tools', tool: 'uplink' },
-  tuner: { screen: 'tools', tool: 'tuner' },
-  tune: { screen: 'tools', tool: 'tuner' },
-  metronome: { screen: 'tools', tool: 'metronome' },
-  metro: { screen: 'tools', tool: 'metronome' },
+  tuner: { screen: 'tools', tool: 'tune', sub: 'tuner' },
+  tune: { screen: 'tools', tool: 'tune' },
+  metronome: { screen: 'tools', tool: 'tune', sub: 'metronome' },
+  metro: { screen: 'tools', tool: 'tune', sub: 'metronome' },
   scan: { screen: 'tools', tool: 'scan' },
   qr: { screen: 'tools', tool: 'scan' },
   archive: { screen: 'tools', tool: 'archive' },
@@ -131,7 +131,10 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId }> = 
 }
 
 function openTargets(): string {
-  return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + Object.keys(OPEN_ALIASES).filter(isToolId).join(', ')
+  const tools = Object.entries(OPEN_ALIASES)
+    .filter(([key, t]) => t.tool && key === t.tool && !isShelved(t.tool))
+    .map(([key]) => key)
+  return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + tools.join(', ')
 }
 
 function albumStatusLines(): string[] {
@@ -265,13 +268,11 @@ export function Terminal() {
         setBusy(false)
         return
       case 'status': {
-        const t = getTelemetry()
         enqueue([
-          `NODE 07   UPLINK OK   CORE ${t.tempC.toFixed(1)}C`,
-          `volt ${t.volt.toFixed(2)}V   mem ${t.memPct.toFixed(0)}%   link ${t.linkPct.toFixed(0)}%`,
-          `cpu ${t.cpuPct.toFixed(0)}%   fan ${Math.round(t.fanRpm)} rpm   snr ${t.snrDb.toFixed(1)} dB`,
-          `uptime ${formatUptime(t.uptimeMs)}`,
+          'NODE 07   UPLINK OK',
+          `uptime ${formatUptime(getUptimeMs())}`,
           ...albumStatusLines(),
+          'full numbers: open sys',
         ])
         return
       }
@@ -499,22 +500,23 @@ export function Terminal() {
           return
         }
         const key = args.toLowerCase().replace(/^#\/?/, '')
-        const target = OPEN_ALIASES[key] ?? (isScreenId(key) ? { screen: key } : null)
+        const found = OPEN_ALIASES[key] ?? (isScreenId(key) ? { screen: key } : null)
+        const target = found && !(found.screen === 'tools' && 'tool' in found && found.tool && isShelved(found.tool)) ? found : null
         if (!target) {
           enqueue(`unknown target '${args}'. ${openTargets()}`)
           return
         }
-        enqueue(`opening ${target.tool ? `tools/${target.tool}` : target.screen} ...`)
-        window.setTimeout(() => navigate(target.screen, target.tool ?? null), reduced ? 0 : 280)
+        enqueue(`opening ${'tool' in target && target.tool ? `tools/${target.tool}` : target.screen} ...`)
+        window.setTimeout(() => navigate(target.screen, 'tool' in target ? target.tool ?? null : null, 'sub' in target ? target.sub ?? null : null), reduced ? 0 : 280)
         return
       }
       case 'tuner':
       case 'tune':
       case 'metronome':
       case 'metro': {
-        const tool = cmd.startsWith('tun') ? 'tuner' : 'metronome'
-        enqueue(`opening tools/${tool} ...`)
-        window.setTimeout(() => navigate('tools', tool), reduced ? 0 : 280)
+        const sub = cmd.startsWith('metro') ? 'metronome' : 'tuner'
+        enqueue(`opening tools/tune (${sub}) ...`)
+        window.setTimeout(() => navigate('tools', 'tune', sub), reduced ? 0 : 280)
         return
       }
       default:

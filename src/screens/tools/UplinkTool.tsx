@@ -3,6 +3,7 @@ import { Button } from '../../components/ui/Button'
 import { Segmented } from '../../components/ui/Segmented'
 import { Slider } from '../../components/ui/Slider'
 import { Toggle } from '../../components/ui/Toggle'
+import { logEvent } from '../../hooks/useEvents'
 import { STORAGE_CAPS, STORAGE_KEYS, capEnd, usePersistentState } from '../../hooks/usePersistentState'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import {
@@ -109,6 +110,9 @@ export function UplinkTool() {
     (events: TickEvent[]) => {
       const additions = events.filter((e) => e.type === 'focus-complete').map((e) => e.entry)
       if (additions.length) setLog((prev) => [...prev, ...additions])
+      for (const e of additions) {
+        logEvent('uplink', `FOCUS COMPLETE · ${Math.max(1, Math.round(e.durationMs / 60_000))} MIN`, { id: e.id, t: e.endedAt })
+      }
       announce(events)
     },
     [announce, setLog],

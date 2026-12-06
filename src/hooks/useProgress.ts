@@ -5,6 +5,8 @@ import {
   type DailySignal, type Progress, type RedeemResult,
 } from '../lib/progress'
 import { applySkin } from '../lib/skin'
+import { diffProgress } from '../lib/events'
+import { eventHelpers, logEvent, logEvents } from './useEvents'
 import { STORAGE_KEYS, readStored, writeStored } from './usePersistentState'
 
 /** Shared album-layer progress store (decoder:v1:progress), synced across tabs. */
@@ -17,8 +19,10 @@ const listeners = new Set<() => void>()
 function commit(next: Progress): void {
   if (next === state) return
   const skinChanged = next.skin !== state.skin
+  const events = diffProgress(state, next, Date.now(), eventHelpers)
   state = next
   writeStored(STORAGE_KEYS.progress, state)
+  logEvents(events)
   if (skinChanged) applySkin(state.skin)
   listeners.forEach((fn) => fn())
 }
@@ -55,6 +59,7 @@ export function syncUnlocks(ms = Date.now()): string[] {
 export function logOraclePull(ms = Date.now()) {
   const r = recordPull(state, ms)
   const u = withUnlocks(r.progress, ms)
+  logEvent('oracle', `ORACLE CONSULTED · #${u.progress.pulls}`, { t: ms })
   commit(u.progress)
   return { counted: r.counted, graceUsed: r.graceUsed, streak: u.progress.streak.current, newly: u.newly }
 }

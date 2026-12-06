@@ -3,137 +3,62 @@ import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { useGuide } from '../hooks/useGuide'
 import { Meter } from '../components/Meter'
-import { Sparkline } from '../components/ui/Sparkline'
-import { SAMPLE_SYS } from '../data/sample'
-import { formatUptime } from '../lib/session'
-import { ALBUM_TITLE } from '../data/album'
-import { RELEASE_MS, syncUnlocks } from '../hooks/useProgress'
-import { countdown, formatCountdown } from '../lib/progress'
-import { getTelemetry, toneFor, type MeterTone, type Telemetry } from '../lib/telemetry'
+import { ALBUM_TITLE, TRACKS, UNLOCKS } from '../data/album'
+import { RELEASE_MS, syncUnlocks, useProgress } from '../hooks/useProgress'
+import { useEvents } from '../hooks/useEvents'
+import { STORAGE_KEYS, readStored } from '../hooks/usePersistentState'
+import { formatUptime, getUptimeMs } from '../lib/session'
+import { countdown, dayKey, formatCountdown, streakStatus } from '../lib/progress'
+import { unlockedIndexes } from '../lib/playlist'
+import { isCompletedFocus } from '../lib/uplink'
 
-type History = Record<keyof Omit<Telemetry, 'uptimeMs'>, number[]>
+type Stat = { label: string; value: string }
 
-const KEYS = ['tempC', 'volt', 'memPct', 'linkPct', 'cpuPct', 'fanRpm', 'snrDb'] as const
-
-function emptyHist(): History {
-  const h = {} as History
-  for (const k of KEYS) h[k] = []
-  return h
-}
-
-function seedHist(): History {
-  const h = emptyHist()
-  const now = Date.now()
-  for (let i = SAMPLE_SYS.sparkPoints; i >= 0; i -= 1) {
-    const snap = getTelemetry(now - i * 500)
-    for (const k of KEYS) h[k].push(snap[k])
+function localCounts(): { pulse: number; focusMin: number } {
+  const pulse = readStored<unknown>(STORAGE_KEYS.pulseReadings, [])
+  const log = readStored<unknown>(STORAGE_KEYS.uplinkLog, [])
+  const done = Array.isArray(log) ? log.filter(isCompletedFocus) : []
+  return {
+    pulse: Array.isArray(pulse) ? pulse.length : 0,
+    focusMin: Math.round(done.reduce((sum, e) => sum + e.durationMs, 0) / 60_000),
   }
-  return h
 }
 
-function push(hist: History, snap: Telemetry, cap: number): History {
-  const next = { ...hist }
-  for (const k of KEYS) {
-    next[k] = [...hist[k], snap[k]].slice(-cap)
-  }
-  return next
-}
+const n2 = (n: number) => String(n).padStart(2, '0')
 
 export function Sys() {
   const guide = useGuide('sys')
-  const [snap, setSnap] = useState<Telemetry>(() => getTelemetry())
-  const [hist, setHist] = useState<History>(seedHist)
-
+  const progress = useProgress()
+  const events = useEvents()
   const [now, setNow] = useState(() => Date.now())
   const release = countdown(now, RELEASE_MS)
+
   useEffect(() => {
     if (release.live) syncUnlocks()
   }, [release.live])
 
   useEffect(() => {
-    const tick = () => {
-      const next = getTelemetry()
-      setNow(Date.now())
-      setSnap(next)
-      setHist((prev) => push(prev, next, SAMPLE_SYS.sparkPoints))
-    }
-    tick()
-    const id = window.setInterval(tick, 500)
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
   }, [])
 
-  const rows: {
-    key: (typeof KEYS)[number]
-    label: string
-    value: string
-    ratio: number
-    tone: MeterTone
-    min: number
-    max: number
-  }[] = [
-    {
-      key: 'tempC',
-      label: 'CORE TEMP',
-      value: `${snap.tempC.toFixed(1)} C`,
-      ratio: snap.tempC / 100,
-      tone: toneFor(snap.tempC, SAMPLE_SYS.tempWarn, SAMPLE_SYS.tempAlert),
-      min: 30,
-      max: 90,
-    },
-    {
-      key: 'volt',
-      label: 'VOLTAGE',
-      value: `${snap.volt.toFixed(2)} V`,
-      ratio: (snap.volt - 4.5) / 0.8,
-      tone: toneFor(snap.volt, SAMPLE_SYS.voltWarnLow, SAMPLE_SYS.voltAlertLow, true),
-      min: 4.7,
-      max: 5.3,
-    },
-    {
-      key: 'memPct',
-      label: 'MEMORY',
-      value: `${snap.memPct.toFixed(0)}%`,
-      ratio: snap.memPct / 100,
-      tone: toneFor(snap.memPct, SAMPLE_SYS.memWarn, SAMPLE_SYS.memAlert),
-      min: 0,
-      max: 100,
-    },
-    {
-      key: 'linkPct',
-      label: 'LINK',
-      value: `${snap.linkPct.toFixed(0)}%`,
-      ratio: snap.linkPct / 100,
-      tone: toneFor(snap.linkPct, SAMPLE_SYS.linkWarn, SAMPLE_SYS.linkAlert, true),
-      min: 0,
-      max: 100,
-    },
-    {
-      key: 'cpuPct',
-      label: 'CPU LOAD',
-      value: `${snap.cpuPct.toFixed(0)}%`,
-      ratio: snap.cpuPct / 100,
-      tone: toneFor(snap.cpuPct, SAMPLE_SYS.cpuWarn, SAMPLE_SYS.cpuAlert),
-      min: 0,
-      max: 100,
-    },
-    {
-      key: 'fanRpm',
-      label: 'FAN',
-      value: `${Math.round(snap.fanRpm)} RPM`,
-      ratio: snap.fanRpm / 4200,
-      tone: toneFor(snap.fanRpm, SAMPLE_SYS.fanWarn, SAMPLE_SYS.fanAlert),
-      min: 800,
-      max: 4200,
-    },
-    {
-      key: 'snrDb',
-      label: 'SNR',
-      value: `${snap.snrDb.toFixed(1)} dB`,
-      ratio: snap.snrDb / 40,
-      tone: toneFor(snap.snrDb, SAMPLE_SYS.snrWarn, SAMPLE_SYS.snrAlert, true),
-      min: 4,
-      max: 40,
-    },
+  const streak = streakStatus(progress, now)
+  const today = dayKey(now)
+  const solvedToday = progress.solved.includes(today)
+  const have = UNLOCKS.filter((u) => progress.unlocked.includes(u.id)).length
+  const tracksOpen = unlockedIndexes(TRACKS, progress.unlocked).length
+  const { pulse, focusMin } = localCounts()
+  const plays = events.filter((e) => e.k === 'track').length
+
+  const stats: Stat[] = [
+    { label: 'STREAK', value: `${n2(streak.current)} DAYS` },
+    { label: 'BEST', value: `${n2(streak.best)} DAYS` },
+    { label: 'SIGNALS SOLVED', value: n2(progress.solved.length) },
+    { label: 'ORACLE CONSULTS', value: n2(progress.pulls) },
+    { label: 'CODES REDEEMED', value: n2(progress.codes.length) },
+    { label: 'TRACK PLAYS', value: n2(plays) },
+    { label: 'PULSE READINGS', value: n2(pulse) },
+    { label: 'FOCUS MINUTES', value: String(focusMin) },
   ]
 
   return (
@@ -156,21 +81,26 @@ export function Sys() {
       </div>
       <div className="sys-uptime">
         <span className="label">UPTIME</span>
-        <span className="value">{formatUptime(snap.uptimeMs)}</span>
+        <span className="value">{formatUptime(getUptimeMs(now))}</span>
       </div>
       <div className="sys-stack">
-        {rows.map((row) => (
-          <div key={row.key} className={`sys-row is-${row.tone}`}>
-            <Meter label={row.label} value={row.value} ratio={row.ratio} tone={row.tone} />
-            <Sparkline
-              values={hist[row.key]}
-              min={row.min}
-              max={row.max}
-              tone={row.tone}
-              label={`${row.label} history`}
-            />
-          </div>
-        ))}
+        <Meter label="ARCHIVE UNLOCKED" value={`${have}/${UNLOCKS.length}`} ratio={have / Math.max(1, UNLOCKS.length)} />
+        <Meter label="TRANSMISSIONS OPEN" value={`${tracksOpen}/${TRACKS.length}`} ratio={tracksOpen / Math.max(1, TRACKS.length)} />
+        <div className="sys-today" aria-label="Today">
+          <span className="label">TODAY</span>
+          <span className={streak.pulledToday ? 'is-done' : ''}>ORACLE {streak.pulledToday ? '✓' : '·'}</span>
+          <span className={solvedToday ? 'is-done' : ''}>SIGNAL {solvedToday ? '✓' : '·'}</span>
+          {streak.atRisk ? <span className="is-risk">STREAK AT RISK</span> : null}
+        </div>
+        <dl className="sys-stats">
+          {stats.map((s) => (
+            <div key={s.label} className="sys-stat">
+              <dt>{s.label}</dt>
+              <dd>{s.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="ui-hint">read from this device · nothing leaves your phone</p>
       </div>
     </section>
   )

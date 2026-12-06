@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react'
 import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { BackBar } from '../components/ui/BackBar'
+import { HUB_FEATURED, isShelved } from '../data/features'
 import { SAMPLE_TOOLS, type SampleToolId } from '../data/sample'
 import { useDeckRoute } from '../hooks/useDeckRoute'
 import { useGuide } from '../hooks/useGuide'
@@ -13,28 +14,22 @@ import { BlackboxTool } from './tools/BlackboxTool'
 import { CalcTool } from './tools/CalcTool'
 import { CipherTool } from './tools/CipherTool'
 import { GhostTool } from './tools/GhostTool'
-import { HashTool } from './tools/HashTool'
-import { KeyTool } from './tools/KeyTool'
-import { MetronomeTool } from './tools/MetronomeTool'
 import { PulseTool } from './tools/PulseTool'
 import { ResidueTool } from './tools/ResidueTool'
 import { ScanTool } from './tools/ScanTool'
 import { SignalTool } from './tools/SignalTool'
+import { TuneTool } from './tools/TuneTool'
 import { UplinkTool } from './tools/UplinkTool'
-import { TunerTool } from './tools/TunerTool'
 
-const PANELS: Record<SampleToolId, ComponentType> = {
+const PANELS: Record<SampleToolId, ComponentType<{ sub?: string | null }>> = {
   signal: SignalTool,
-  key: KeyTool,
   pulse: PulseTool,
   ghost: GhostTool,
   residue: ResidueTool,
   blackbox: BlackboxTool,
   cipher: CipherTool,
-  hash: HashTool,
   uplink: UplinkTool,
-  tuner: TunerTool,
-  metronome: MetronomeTool,
+  tune: TuneTool,
   scan: ScanTool,
   archive: ArchiveTool,
   transmissions: TransmissionsTool,
@@ -68,13 +63,18 @@ function ToolScreen({
   )
 }
 
+/** Tiles in the grid: everything not shelved for v2 and not shown as a featured tile. */
+const HUB_TOOLS = SAMPLE_TOOLS.filter((t) => !isShelved(t.id) && !(HUB_FEATURED as readonly string[]).includes(t.id))
+/** Modules on the hub: the grid plus INCOMING SIGNAL and the featured tiles. */
+const HUB_COUNT = HUB_TOOLS.length + 1 + HUB_FEATURED.length
+
 function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
   const guide = useGuide('tools')
   return (
     <section className="screen screen-tools">
       <header className="screen-title">
         <span>
-          TOOLS <span className="tag">{SAMPLE_TOOLS.length} MODULES</span>
+          TOOLS <span className="tag">{HUB_COUNT} MODULES</span>
         </span>
         <div className="screen-title-actions">
           <GuideButton id="tools" open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />
@@ -84,7 +84,7 @@ function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
       <SignalTile />
       <TransmissionsTile />
       <div className="tool-grid">
-        {SAMPLE_TOOLS.map((item, i) => (
+        {HUB_TOOLS.map((item, i) => (
           <button
             key={item.id}
             type="button"
@@ -102,14 +102,14 @@ function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
 }
 
 export function Tools() {
-  const { tool, navigate } = useDeckRoute()
+  const { tool, sub, navigate } = useDeckRoute()
   const active = SAMPLE_TOOLS.find((t) => t.id === tool)
   const Panel = tool ? PANELS[tool] : null
 
   if (Panel && active) {
     return (
       <ToolScreen id={active.id} name={active.name} onBack={() => navigate('tools')}>
-        <Panel />
+        <Panel key={`${active.id}:${sub ?? ''}`} sub={sub} />
       </ToolScreen>
     )
   }
