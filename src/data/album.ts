@@ -108,8 +108,8 @@ export const UNLOCKS: readonly UnlockItem[] = [
 
 /** PLACEHOLDER code table: sha256('decoder:' + CODE) → unlock id. Plain codes are kept off-repo. */
 export const CODE_UNLOCKS: Readonly<Record<string, string>> = {
-  '75b0edca110249d3fca885110ff3fedbf79aadcfe47b6d7f97f645c9d08ba24b': 'track-03',
-  'c6fd176560957ca81e9492a8de7fcf12256b6152d76df564ebeb3d2591dc092d': 'message-02',
+  '15b139805346ac26d5f771af706664c6df4a4cc6d7dcdb9b022be09329329f5e': 'track-03',
+  '5e06cc75904b80bb8c4f2f598535d42dd16e0e6b14196c512c8799a64ce54e5c': 'message-02',
   '0b77d485d14038c8b430879c219d7a879c691901035329ef82752281e0535c4f': 'track-05',
   '796f34ae1a0f6625ad421ff11ee83359e1b34f7de2a07146c4d46012103513eb': 'skin-ghost',
 }

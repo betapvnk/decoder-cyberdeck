@@ -236,7 +236,7 @@ export function solveSignal(p: Progress, signal: DailySignal, answer: string): S
 
 // ---------- codes ----------
 
-/** "DECODER:vein-7q4k" → "VEIN-7Q4K"; anything else → null. */
+/** "DECODER:abcd-1234" → "ABCD-1234"; anything else → null. */
 export function parseUnlockPayload(text: string): string | null {
   const m = /^\s*DECODER\s*:\s*([A-Za-z0-9-]{3,40})\s*$/i.exec(text)
   return m ? normalizeCode(m[1]!) : null

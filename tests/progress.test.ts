@@ -100,24 +100,29 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   out.push('solve: case-insensitive, punctuation/space-insensitive, one solve per day')
 }
 
-// --- unlock hashing ---
+// --- unlock hashing (test-only codes; real codes never live in the repo) ---
 {
-  assert.equal(parseUnlockPayload('DECODER:vein-7q4k'), 'VEIN-7Q4K')
-  assert.equal(parseUnlockPayload('  decoder : GATE-2MX9 '), 'GATE-2MX9')
+  assert.equal(parseUnlockPayload('DECODER:test-0001'), 'TEST-0001')
+  assert.equal(parseUnlockPayload('  decoder : TEST-0002 '), 'TEST-0002')
   assert.equal(parseUnlockPayload('https://example.com'), null)
-  const h = await hashCode('vein-7q4k')
-  assert.equal(h, '75b0edca110249d3fca885110ff3fedbf79aadcfe47b6d7f97f645c9d08ba24b')
-  assert.equal(CODE_UNLOCKS[h], 'track-03')
-  for (const id of Object.values(CODE_UNLOCKS)) assert.ok(UNLOCKS.some((u) => u.id === id && u.requirement.type === 'code'), id)
+  const h = await hashCode('test-0001')
+  const { createHash } = await import('node:crypto')
+  assert.equal(h, createHash('sha256').update('decoder:TEST-0001').digest('hex'), 'sha256("decoder:" + CODE)')
+  // shipped table: only hashes, all pointing at code-type unlocks
+  for (const [hash, id] of Object.entries(CODE_UNLOCKS)) {
+    assert.match(hash, /^[0-9a-f]{64}$/)
+    assert.ok(UNLOCKS.some((u) => u.id === id && u.requirement.type === 'code'), id)
+  }
+  const table = { [h]: 'track-03' }
   let p = emptyProgress()
-  let r = await redeemCode(p, 'VEIN-7Q4K', CODE_UNLOCKS)
+  let r = await redeemCode(p, 'TEST-0001', table)
   assert.equal(r.status, 'unlocked'); p = r.progress
   assert.ok(p.unlocked.includes('track-03'))
-  r = await redeemCode(p, 'vein-7q4k', CODE_UNLOCKS)
+  r = await redeemCode(p, ' test-0001 ', table)
   assert.equal(r.status, 'already')
-  r = await redeemCode(p, 'NOT-A-CODE', CODE_UNLOCKS)
+  r = await redeemCode(p, 'NOT-A-CODE', table)
   assert.equal(r.status, 'unknown')
-  out.push('codes: DECODER:<code> parsing, SHA-256 match, redeem once, unknown rejected')
+  out.push('codes: DECODER:<code> parsing, SHA-256 match, redeem once, unknown rejected, shipped table is hash-only')
 }
 
 // --- countdown + release unlock + sanitize ---
