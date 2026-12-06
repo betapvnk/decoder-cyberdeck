@@ -298,7 +298,7 @@ export const GUIDES: Record<GuideId, Guide> = {
     steps: [
       'Tap PLAY to start the first transmission, Bolt in the Dark. You can also tap any unlocked track in the list.',
       'Watch Elara on the cover: she bounces on the beat behind a color CRT glass. The bounce follows the song time, so it stays on beat if you pause or skip.',
-      'Use ◀◀ and ▶▶ to skip, and drag the seek bar to jump around. REPEAT cycles ALL (loop the unlocked tracks), ONE (loop this track) and OFF (stop after the last one).',
+      'Drag or tap the time bar to jump around in the song. Times on either side are how far you are and the total length. ◀◀ restarts if you are more than 3 seconds in, otherwise it goes to the previous unlocked track. ▶▶ skips to the next unlocked one. −10 and +10 jump ten seconds. REPEAT cycles ALL (loop the unlocked tracks), ONE (loop this track) and OFF (stop after the last one).',
       'Tap LYRICS to read along. The line being sung lights up and the text scrolls by itself. Swipe it if you want to look ahead, and it will follow again after a few seconds.',
       'Locked tracks show [LOCKED] TRANSMISSION 02, a hint, and a blurred, glitched cover so the art is not spoiled. Tap a locked row to preview it. Solve the INCOMING SIGNAL in Tools to open the second one, and scan a DECODER: code with SCAN to open the third.',
       'Keep playing while you use the rest of the deck. A NOW PLAYING strip appears at the bottom of the screen, and the lock screen shows Elara with play, pause, skip and seek controls.',

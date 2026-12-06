@@ -4,7 +4,7 @@ import { TRACKS, UNLOCKS, CODE_UNLOCKS } from '../src/data/album.ts'
 import { applyUnlocks, emptyProgress, hashCode, redeemCode, solveSignal, dailySignal } from '../src/lib/progress.ts'
 import { SIGNALS, SIGNAL_KEYS } from '../src/data/album.ts'
 import { beatIndex, beatPhase, beatScale } from '../src/lib/beat.ts'
-import { activeLine, formatClock, nextIndex, restoreIndex, unlockedIndexes, vizBars } from '../src/lib/playlist.ts'
+import { activeLine, formatClock, nextIndex, restoreIndex, timeAtClientX, unlockedIndexes, vizBars } from '../src/lib/playlist.ts'
 
 const out: string[] = []
 const rel = Date.parse('2027-02-13T00:00:00-08:00')
@@ -89,12 +89,19 @@ out.push('3 tracks in order, lyrics with section labels, timed cues ascend, Elar
   assert.equal(activeLine(lines, lines[3]!.t + 0.01), 3)
   assert.equal(activeLine(lines, 9999), lines.length - 1)
   assert.equal(formatClock(312), '5:12')
+  assert.equal(formatClock(0), '0:00')
   assert.equal(formatClock(NaN), '0:00')
+  assert.equal(formatClock(NaN, '--:--'), '--:--')
+  assert.equal(formatClock(undefined as unknown as number, '--:--'), '--:--')
+  assert.equal(timeAtClientX(50, 0, 100, 200), 100)
+  assert.equal(timeAtClientX(-10, 0, 100, 200), 0)
+  assert.equal(timeAtClientX(150, 0, 100, 200), 200)
+  assert.equal(timeAtClientX(50, 0, 0, 200), 0)
   const bars = vizBars(32, 12.3, 0.4, 1)
   assert.equal(bars.length, 32)
   assert.ok(bars.every((b) => b >= 0 && b <= 1))
   assert.deepEqual(bars, vizBars(32, 12.3, 0.4, 1), 'deterministic')
-    out.push('lyric cue lookup, clock format, visualizer bars in range')
+    out.push('lyric cue lookup, clock format including --:--, seek mapping, visualizer bars in range')
 }
 
 // --- beat clock (cover bounce), no audio ---

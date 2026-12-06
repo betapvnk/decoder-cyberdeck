@@ -21,6 +21,8 @@ export type PlayerState = {
   playing: boolean
   time: number
   duration: number
+  /** True once the audio element has reported a finite duration (loadedmetadata). */
+  durationReady: boolean
   repeat: RepeatMode
   /** True once the user has pressed play this session (drives the NOW PLAYING strip). */
   started: boolean
@@ -31,7 +33,7 @@ type Saved = { id: string | null; time: number; repeat: RepeatMode }
 
 let audio: HTMLAudioElement | null = null
 let ready = false
-let state: PlayerState = { index: 0, playing: false, time: 0, duration: TRACKS[0]?.durationSec ?? 0, repeat: 'all', started: false, error: null }
+let state: PlayerState = { index: 0, playing: false, time: 0, duration: TRACKS[0]?.durationSec ?? 0, durationReady: false, repeat: 'all', started: false, error: null }
 const listeners = new Set<() => void>()
 let lastEmit = 0
 let lastSave = 0
@@ -110,7 +112,7 @@ function updateMetadata(): void {
 function load(index: number): void {
   const a = audio!
   const t = TRACKS[index]!
-  state = { ...state, index, time: 0, duration: t.durationSec, error: null }
+  state = { ...state, index, time: 0, duration: t.durationSec, durationReady: false, error: null }
   a.src = trackUrl(t)
   updateMetadata()
   emit()
@@ -193,7 +195,9 @@ export function initPlayer(): void {
   audio = a
 
   a.addEventListener('loadedmetadata', () => {
-    if (Number.isFinite(a.duration) && a.duration > 0) state = { ...state, duration: a.duration }
+    if (Number.isFinite(a.duration) && a.duration > 0) {
+      state = { ...state, duration: a.duration, durationReady: true }
+    }
     if (pendingSeek != null) {
       a.currentTime = Math.min(pendingSeek, Math.max(0, a.duration - 1))
       pendingSeek = null
@@ -202,7 +206,7 @@ export function initPlayer(): void {
     positionState()
   })
   a.addEventListener('durationchange', () => {
-    if (Number.isFinite(a.duration) && a.duration > 0) patch({ duration: a.duration }, false)
+    if (Number.isFinite(a.duration) && a.duration > 0) patch({ duration: a.duration, durationReady: true }, false)
   })
   a.addEventListener('timeupdate', () => {
     state = { ...state, time: a.currentTime }

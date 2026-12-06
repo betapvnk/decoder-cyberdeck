@@ -64,9 +64,17 @@ export function activeLine(lines: readonly { t: number }[], time: number): numbe
   return ans
 }
 
-export function formatClock(sec: number): string {
-  const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0))
+export function formatClock(sec: number, empty = '0:00'): string {
+  if (!Number.isFinite(sec)) return empty
+  const s = Math.max(0, Math.floor(sec))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** Map a pointer's clientX to a time in [0, duration] along a horizontal bar. */
+export function timeAtClientX(clientX: number, left: number, width: number, duration: number): number {
+  if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(width) || width <= 0) return 0
+  const ratio = Math.min(1, Math.max(0, (clientX - left) / width))
+  return ratio * duration
 }
 
 /** Procedural visualizer bars (0–1). Not audio analysis, so it never touches the output path. */

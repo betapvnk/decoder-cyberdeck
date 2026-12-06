@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ElaraCover } from '../../components/ElaraCover'
+import { SeekBar } from '../../components/SeekBar'
 import { Visualizer } from '../../components/Visualizer'
 import { Button } from '../../components/ui/Button'
 import { Segmented } from '../../components/ui/Segmented'
@@ -7,7 +8,7 @@ import { TRACKS } from '../../data/album'
 import { useDeckRoute } from '../../hooks/useDeckRoute'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { useProgress } from '../../hooks/useProgress'
-import { cycleRepeat, next, pause, playIndex, prev, seek, toggle, usePlayer } from '../../lib/player'
+import { cycleRepeat, next, pause, playIndex, prev, seek, seekBy, toggle, usePlayer } from '../../lib/player'
 import { activeLine, formatClock, unlockedIndexes } from '../../lib/playlist'
 
 const VIEWS = [
@@ -79,36 +80,34 @@ export function TransmissionsTool() {
         title={track.title}
       />
 
-      <div className="tx-seek">
-        <span className="tx-time">{formatClock(peek == null ? p.time : 0)}</span>
-        <input
-          className="ui-slider"
-          type="range"
-          min={0}
-          max={Math.max(1, Math.floor(duration))}
-          step={1}
-          value={Math.min(Math.floor(peek == null ? p.time : 0), Math.floor(duration))}
-          aria-label="Seek"
-          onChange={(e) => {
-            if (peek != null) return
-            seek(Number(e.target.value))
-          }}
-        />
-        <span className="tx-time">-{formatClock(Math.max(0, duration - (peek == null ? p.time : 0)))}</span>
-      </div>
+      <SeekBar
+        time={peek == null ? p.time : 0}
+        duration={duration}
+        ready={peek == null && p.durationReady}
+        disabled={peek != null || !trackOpen}
+        onSeek={seek}
+      />
 
       <div className="tx-controls">
         <Button variant="ghost" onClick={() => void run(prev)} aria-label="Previous track">
           ◀◀
         </Button>
-        <Button onClick={() => void run(toggle)} aria-label={p.playing && peek == null ? 'Pause' : 'Play'}>
+        <Button className="tx-play" onClick={() => void run(toggle)} aria-label={p.playing && peek == null ? 'Pause' : 'Play'}>
           {p.playing && peek == null ? 'PAUSE' : 'PLAY'}
         </Button>
         <Button variant="ghost" onClick={() => void run(next)} aria-label="Next track">
           ▶▶
         </Button>
+      </div>
+      <div className="tx-skip">
+        <Button variant="ghost" onClick={() => { if (peek == null) seekBy(-10) }} aria-label="Back 10 seconds">
+          −10
+        </Button>
         <Button variant="ghost" onClick={cycleRepeat} aria-label={`Repeat ${p.repeat}`}>
           REPEAT {p.repeat.toUpperCase()}
+        </Button>
+        <Button variant="ghost" onClick={() => { if (peek == null) seekBy(10) }} aria-label="Forward 10 seconds">
+          +10
         </Button>
       </div>
       {note || p.error ? (

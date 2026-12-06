@@ -1939,7 +1939,7 @@
   width: 100%;
   margin: 8px 0 0;
   aspect-ratio: 5 / 4;
-  max-height: 210px;
+  max-height: 168px;
 }
 
 .tx-cover-stage {
@@ -2154,12 +2154,74 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 6px 0;
+  margin: 2px 0 4px;
 }
 
-.tx-seek .ui-slider {
+.tx-seek-hit {
+  position: relative;
   flex: 1;
   min-width: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.tx-seek-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  background: color-mix(in srgb, var(--phosphor) 18%, black);
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.55), 0 0 6px rgba(var(--phosphor-rgb) / 0.15);
+  overflow: visible;
+}
+
+.tx-seek-buf,
+.tx-seek-play {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tx-seek-buf {
+  background: color-mix(in srgb, var(--phosphor) 38%, black);
+}
+
+.tx-seek-play {
+  background: var(--phosphor);
+  box-shadow: 0 0 8px rgba(var(--phosphor-rgb) / 0.55);
+}
+
+.tx-seek-thumb {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  background: var(--phosphor-bright);
+  box-shadow: 0 0 10px rgba(var(--phosphor-rgb) / 0.75);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.tx-seek.is-drag .tx-seek-thumb {
+  width: 22px;
+  height: 22px;
+}
+
+.tx-seek-hit:focus-visible {
+  outline: none;
+}
+
+.tx-seek-hit:focus-visible .tx-seek-track {
+  box-shadow: 0 0 0 1px var(--phosphor), 0 0 8px rgba(var(--phosphor-rgb) / 0.45);
+}
+
+.tx-seek.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .tx-time {
@@ -2176,12 +2238,20 @@
 
 .tx-controls {
   display: grid;
-  grid-template-columns: 1fr 1.6fr 1fr;
+  grid-template-columns: 1fr 1.8fr 1fr;
   gap: 6px;
 }
 
-.tx-controls > :last-child {
-  grid-column: 1 / -1;
+.tx-play {
+  min-height: 48px;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+}
+
+.tx-skip {
+  display: grid;
+  grid-template-columns: 1fr 1.8fr 1fr;
+  gap: 6px;
 }
 
 .tx-list {
@@ -2287,6 +2357,16 @@ button.tx-row-btn {
   background: #020602;
   font-size: 10px;
   letter-spacing: 0.12em;
+}
+
+.np-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 2px;
+  background: var(--phosphor);
+  box-shadow: 0 0 6px rgba(var(--phosphor-rgb) / 0.7);
+  pointer-events: none;
 }
 
 .np-open {
