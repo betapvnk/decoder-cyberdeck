@@ -54,8 +54,9 @@ const ICONS: Record<ScreenId, ReactNode> = {
   ),
   transmissions: (
     <Icon>
-      <circle cx="12" cy="16.5" r="1.6" fill="currentColor" stroke="none" />
-      <path d="M8.8 13.2a4.6 4.6 0 0 1 6.4 0M6.4 10.4a8 8 0 0 1 11.2 0M4 7.6a11.5 11.5 0 0 1 16 0" />
+      <path d="M8.5 18.5V6.2L20 4.5v12.5" />
+      <circle cx="5.8" cy="18.5" r="2.7" fill="currentColor" stroke="none" />
+      <circle cx="17.3" cy="17" r="2.7" fill="currentColor" stroke="none" />
     </Icon>
   ),
 }
