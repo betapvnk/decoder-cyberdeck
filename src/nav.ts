@@ -4,8 +4,7 @@ export const SCREENS = [
   { id: 'oracle', label: 'ORCL', title: 'ORACLE' },
   { id: 'logs', label: 'LOGS', title: 'LOGS' },
   { id: 'sys', label: 'SYS', title: 'SYS' },
-  { id: 'scope', label: 'SCOPE', title: 'SCOPE' },
-  { id: 'spectrum', label: 'SPEC', title: 'SPECTRUM' },
+  { id: 'transmissions', label: 'TRNS', title: 'TRANSMISSIONS' },
 ] as const
 
 export type ScreenId = (typeof SCREENS)[number]['id']

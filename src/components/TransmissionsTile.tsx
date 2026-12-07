@@ -28,7 +28,7 @@ export function TransmissionsTile() {
         <Button compact onClick={() => void toggle()}>
           {p.playing ? 'PAUSE' : 'PLAY'}
         </Button>
-        <Button variant="ghost" compact onClick={() => navigate('tools', 'transmissions')}>
+        <Button variant="ghost" compact onClick={() => navigate('transmissions')}>
           OPEN PLAYER
         </Button>
       </div>

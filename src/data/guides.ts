@@ -85,16 +85,16 @@ export const GUIDES: Record<GuideId, Guide> = {
   tools: {
     id: 'tools',
     title: 'TOOLS',
-    what: 'A rack of everyday modules — a pulse reader, a light map, ciphers, a calculator, a tuner and metronome, a focus timer, and the album tools — you can open one at a time.',
+    what: 'A rack of everyday modules — a pulse reader, a light map, ciphers, a calculator, a tuner and metronome, an oscilloscope, a spectrum analyzer, a focus timer, and the album archive — you can open one at a time.',
     steps: [
       'Tap a tile to open that tool.',
       'Use the ◀ TOOLS button at the top to come back to this grid.',
-      'Start with the INCOMING SIGNAL and TRANSMISSIONS at the top, then open any tool: Pulse, Residue, Cipher, Calc, Tune, Uplink, Scan or Archive.',
+      'Start with the INCOMING SIGNAL at the top, then open any tool: Pulse, Residue, Cipher, Calc, Tune, Scope, Spectrum, Uplink, Scan or Archive.',
       'Each tool has its own ? guide once you are inside.',
     ],
     see: [
       { label: 'INCOMING SIGNAL', text: 'A new coded message every day. Tap CRACK IN CIPHER to decode it, then type the answer and tap SOLVE. Solved signals unlock things in the ARCHIVE.' },
-      { label: 'TRANSMISSIONS', text: 'The album music player, shown as a tile under INCOMING SIGNAL. Tap PLAY right there, or open the full player with lyrics.' },
+      { label: 'SCOPE / SPECTRUM', text: 'An oscilloscope and a spectrum analyzer, now in this grid. Sample waves by default, or your mic if you allow it.' },
       { label: 'SCAN', text: 'A real QR code reader. Everyday codes drop loot (3 a day). Codes that start with DECODER: unlock hidden items and do not count against that cap.' },
       { label: 'ARCHIVE', text: 'Everything you have unlocked: track teasers, deck skins, Oracle extras and messages.' },
       { label: 'PULSE', text: 'A heartbeat trace you can tap to a beat.' },
@@ -104,7 +104,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'UPLINK', text: 'A focus timer you hold like an uplink. Finish sessions to raise the signal, and sometimes decode a drop.' },
       { label: 'CALC', text: 'A daily-use calculator: math, tip splits, units, currency, dates, and BPM.' },
     ],
-    tip: 'From the Terminal you can skip the grid and type open cipher, open tune, and so on.',
+    tip: 'The album player is TRNS on the bottom bar, not a tile here. From the Terminal you can skip the grid and type open cipher, open tune, open scope, and so on.',
   },
   signal: {
     id: 'signal',
@@ -296,7 +296,7 @@ export const GUIDES: Record<GuideId, Guide> = {
     title: 'TRANSMISSIONS',
     what: 'The music player for the album DECODER. Elara, the singer in mXm and the face of the album, is on every cover. Tracks start locked, and you open them by playing the deck: the first one is free, the next opens when you solve a Signal of the Day, and a hidden one opens with a QR code found in the wild.',
     steps: [
-      'A compact TRANSMISSION 00 // TEASER sits at the top. Tap the poster to expand it and play the coming-soon clip of Elara, with sound. Playing the teaser pauses the album tracks, and hitting PLAY on a track pauses the teaser.',
+      'Open it from the TRNS button on the bottom bar. A compact TRANSMISSION 00 // TEASER sits at the top. Tap the poster to expand it and play the coming-soon clip of Elara, with sound. Playing the teaser pauses the album tracks, and hitting PLAY on a track pauses the teaser.',
       'Tap PLAY to start the first transmission, Bolt in the Dark. You can also tap any unlocked track in the list.',
       'Watch Elara on the cover: she bounces on the beat behind a color CRT glass. The bounce follows the song time, so it stays on beat if you pause or skip.',
       'Drag or tap the time bar to jump around in the song. Times on either side are how far you are and the total length. ◀◀ restarts if you are more than 3 seconds in, otherwise it goes to the previous unlocked track. ▶▶ skips to the next unlocked one. −10 and +10 jump ten seconds. REPEAT cycles ALL (loop the unlocked tracks), ONE (loop this track) and OFF (stop after the last one).',
@@ -309,10 +309,10 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'ELARA', text: 'The cover art of Elara, bouncing on each beat with a color CRT filter (scanlines, a faint color fringe, bloom and a curved glass). It uses the song time and the track tempo, not a live audio analyzer, so playback still works with the screen locked. If you prefer reduced motion, the bounce stops and the glass just glows softly.' },
       { label: 'VISUAL', text: 'Phosphor bars under the cover that pulse with the song and the beat. It is a visual effect that moves with the playback time and the lyrics, not a live analysis of the sound.' },
       { label: 'LYRICS', text: 'Section labels like [Verse 1] and [Chorus] stay in the text so you can see where you are.' },
-      { label: 'NOW PLAYING', text: 'A small strip at the bottom of other screens while music is going. Tap it to come back to the player. On the lock screen, Elara is the artwork and the artist is mXm.' },
+      { label: 'NOW PLAYING', text: 'A small strip at the bottom of other screens while music is going. Tap it, or the TRNS button on the bar, to come back to the player. On the lock screen, Elara is the artwork and the artist is mXm.' },
       { label: 'BACKGROUND PLAY', text: 'Music keeps going if you switch apps or lock the screen, and it moves on to the next unlocked track by itself.' },
     ],
-    tip: 'On iPhone, background and lock-screen play works best when you open the deck in Safari. The home-screen app can pause the music when you lock the phone on some iOS versions. If it stops, open the lock-screen controls or come back and tap PLAY. The silent switch can also mute web audio, so flip it so no orange shows.',
+    tip: 'TRNS on the bottom bar always opens this player. On iPhone, background and lock-screen play works best when you open the deck in Safari. The home-screen app can pause the music when you lock the phone on some iOS versions. If it stops, open the lock-screen controls or come back and tap PLAY. The silent switch can also mute web audio, so flip it so no orange shows.',
   },
   archive: {
     id: 'archive',
@@ -432,8 +432,9 @@ export const GUIDES: Record<GuideId, Guide> = {
   scope: {
     id: 'scope',
     title: 'SCOPE',
-    what: 'An oscilloscope — a graph of a wave over time. It can play a built-in sample wave, or try to listen to your microphone.',
+    what: 'An oscilloscope — a graph of a wave over time — now a module in Tools. It can play a built-in sample wave, or try to listen to your microphone.',
     steps: [
+      'Open SCOPE from the Tools grid (it used to live on the bottom bar).',
       'Pick a WAVE (sine, square, saw, triangle, or noise) when you are on the sample source.',
       'Use FREQ, AMP, and TIMEBASE to change how the sample wave looks.',
       'Tap RUN / STOP to freeze or restart the trace.',
@@ -441,30 +442,31 @@ export const GUIDES: Record<GuideId, Guide> = {
       'Read FREQ, VPP, and RMS under the screen — live measurements of what you are seeing.',
     ],
     see: [
-      { label: 'SAMPLE / MIC TAG', text: 'The title tag tells you which source is driving the trace.' },
+      { label: 'SAMPLE / MIC TAG', text: 'The tag above the trace tells you which source is driving it.' },
       { label: 'FREQ / VPP / RMS', text: 'Estimated frequency, peak-to-peak amplitude, and RMS level of the current trace.' },
       { label: 'FREQ & TIMEBASE', text: 'Locked out while the mic is live, because those sliders belong to the sample generator.' },
       { label: 'AMP', text: 'Scales the vertical size of the trace, for both sample and mic.' },
     ],
-    tip: 'The built-in waves are a demo signal. MIC is the one that tries to show the real world, and only after you allow it.',
+    tip: 'SCOPE sits in Tools, next to TUNE and SPECTRUM. The built-in waves are a demo signal. MIC is the one that tries to show the real world, and only after you allow it.',
   },
   spectrum: {
     id: 'spectrum',
     title: 'SPECTRUM',
-    what: 'A spectrum analyzer — bars that show how much energy sits in each frequency band. Sample animation by default, or your mic if you allow it.',
+    what: 'A spectrum analyzer — bars that show how much energy sits in each frequency band — now a module in Tools. Sample animation by default, or your mic if you allow it.',
     steps: [
+      'Open SPECTRUM from the Tools grid (it used to live on the bottom bar as SPEC).',
       'Watch the bars dance. The default view is a sample spectrum for the beta.',
       'Turn MIC on to try a live analysis of whatever the microphone hears.',
       'Use BANDS to choose how many bars you see (12 to 48).',
       'Use DECAY to control how quickly a bar falls after a peak — lower is snappier, higher is smoother.',
     ],
     see: [
-      { label: 'SAMPLE / MIC TAG', text: 'The title tag shows which source is driving the bars.' },
+      { label: 'SAMPLE / MIC TAG', text: 'The tag above the bars shows which source is driving them.' },
       { label: 'BANDS', text: 'How finely the spectrum is split. More bands, more detail.' },
       { label: 'DECAY', text: 'How long a peak lingers before the bar drops.' },
       { label: 'MIC ERROR', text: 'If the browser blocks the mic, a short hint appears and the sample view stays on.' },
     ],
-    tip: 'If the bars look “fake,” check the title tag. SAMPLE means the demo; MIC means it is listening.',
+    tip: 'SPECTRUM sits in Tools, next to SCOPE. If the bars look “fake,” check the SAMPLE / MIC tag. SAMPLE means the demo; MIC means it is listening.',
   },
 }
 
@@ -501,6 +503,8 @@ export const GUIDE_ALIASES: Record<string, GuideId> = {
   vault: 'archive',
   unlocks: 'archive',
   transmissions: 'transmissions',
+  trns: 'transmissions',
+  xmit: 'transmissions',
   music: 'transmissions',
   tracks: 'transmissions',
   player: 'transmissions',

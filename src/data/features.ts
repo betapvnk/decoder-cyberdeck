@@ -31,4 +31,10 @@ export const TOOL_TABS = {
 } as const
 
 /** Tools shown as a featured tile above the grid instead of in it. */
-export const HUB_FEATURED = ['transmissions'] as const
+export const HUB_FEATURED: readonly string[] = []
+
+/**
+ * Still in SAMPLE_TOOLS (routes and types stay valid) but not listed in the hub,
+ * because TRANSMISSIONS now lives on the bottom bar as TRNS.
+ */
+export const HUB_BAR = ['transmissions'] as const

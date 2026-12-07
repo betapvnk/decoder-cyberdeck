@@ -6,8 +6,8 @@ import { formatClock } from '../lib/playlist'
 /** Slim strip at the bottom of the screen content (never in the locked header or toolbar). */
 export function NowPlaying() {
   const p = usePlayer()
-  const { screen, tool, navigate } = useDeckRoute()
-  if (!p.started || (screen === 'tools' && tool === 'transmissions')) return null
+  const { screen, navigate } = useDeckRoute()
+  if (!p.started || screen === 'transmissions') return null
   const track = TRACKS[p.index]
   if (!track) return null
   const dur = p.durationReady && p.duration > 0 ? p.duration : 0
@@ -15,7 +15,7 @@ export function NowPlaying() {
   return (
     <div className={`now-playing${p.playing ? ' is-on' : ''}`} role="region" aria-label="Now playing">
       <div className="np-progress" style={{ width: `${pct}%` }} aria-hidden="true" />
-      <button type="button" className="np-open" onClick={() => navigate('tools', 'transmissions')}>
+      <button type="button" className="np-open" onClick={() => navigate('transmissions')}>
         <span className="np-eq" aria-hidden="true">
           <i />
           <i />

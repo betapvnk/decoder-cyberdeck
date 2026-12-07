@@ -21,7 +21,7 @@ export function AlbumCountdownBanner({ onUnlockEarly }: { onUnlockEarly: () => v
 
   const listen = () => {
     if (ALBUM_LINK) window.open(ALBUM_LINK, '_blank', 'noopener,noreferrer')
-    else navigate('tools', 'transmissions')
+    else navigate('transmissions')
   }
 
   return (

@@ -2,13 +2,11 @@ import type { ComponentType, ReactNode } from 'react'
 import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { BackBar } from '../components/ui/BackBar'
-import { HUB_FEATURED, isShelved } from '../data/features'
+import { HUB_BAR, HUB_FEATURED, isShelved } from '../data/features'
 import { SAMPLE_TOOLS, type SampleToolId } from '../data/sample'
 import { useDeckRoute } from '../hooks/useDeckRoute'
 import { useGuide } from '../hooks/useGuide'
 import { SignalTile } from '../components/SignalTile'
-import { TransmissionsTile } from '../components/TransmissionsTile'
-import { TransmissionsTool } from './tools/TransmissionsTool'
 import { ArchiveTool } from './tools/ArchiveTool'
 import { BlackboxTool } from './tools/BlackboxTool'
 import { CalcTool } from './tools/CalcTool'
@@ -19,7 +17,10 @@ import { ResidueTool } from './tools/ResidueTool'
 import { ScanTool } from './tools/ScanTool'
 import { SignalTool } from './tools/SignalTool'
 import { TuneTool } from './tools/TuneTool'
+import { TransmissionsTool } from './tools/TransmissionsTool'
 import { UplinkTool } from './tools/UplinkTool'
+import { Scope } from './Scope'
+import { Spectrum } from './Spectrum'
 
 const PANELS: Record<SampleToolId, ComponentType<{ sub?: string | null }>> = {
   signal: SignalTool,
@@ -34,6 +35,8 @@ const PANELS: Record<SampleToolId, ComponentType<{ sub?: string | null }>> = {
   archive: ArchiveTool,
   transmissions: TransmissionsTool,
   calc: CalcTool,
+  scope: Scope,
+  spectrum: Spectrum,
 }
 
 function ToolScreen({
@@ -64,8 +67,9 @@ function ToolScreen({
 }
 
 /** Tiles in the grid: everything not shelved for v2 and not shown as a featured tile. */
-const HUB_TOOLS = SAMPLE_TOOLS.filter((t) => !isShelved(t.id) && !(HUB_FEATURED as readonly string[]).includes(t.id))
-/** Modules on the hub: the grid plus INCOMING SIGNAL and the featured tiles. */
+const HUB_HIDDEN = new Set<string>([...HUB_FEATURED, ...HUB_BAR])
+const HUB_TOOLS = SAMPLE_TOOLS.filter((t) => !isShelved(t.id) && !HUB_HIDDEN.has(t.id))
+/** Modules on the hub: the grid plus INCOMING SIGNAL and any featured tiles. */
 const HUB_COUNT = HUB_TOOLS.length + 1 + HUB_FEATURED.length
 
 function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
@@ -82,7 +86,6 @@ function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
       </header>
       <GuidePanel id="tools" open={guide.open} onClose={guide.close} />
       <SignalTile />
-      <TransmissionsTile />
       <div className="tool-grid">
         {HUB_TOOLS.map((item, i) => (
           <button

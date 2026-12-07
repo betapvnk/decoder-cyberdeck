@@ -92,7 +92,8 @@
   overflow: hidden;
 }
 
-.screen-tools:has(.tool-body.tx) .ui-back {
+.screen-tools:has(.tool-body.tx) .ui-back,
+.screen-tx .screen-title {
   flex: none;
   margin-bottom: 8px;
 }
@@ -2158,7 +2159,8 @@
 }
 
 @media (max-height: 740px) {
-  .screen-tools:has(.tool-body.tx) .ui-back {
+  .screen-tools:has(.tool-body.tx) .ui-back,
+  .screen-tx .screen-title {
     margin-bottom: 4px;
     padding-bottom: 4px;
   }

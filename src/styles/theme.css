@@ -280,7 +280,8 @@
   padding-bottom: 8px;
 }
 
-.screen-title .tag {
+.screen-title .tag,
+.tool-status .tag {
   letter-spacing: 0.12em;
   font-size: 10px;
   color: var(--phosphor-dim);
@@ -398,7 +399,7 @@
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   height: var(--toolbar-h);
   min-height: var(--toolbar-h);
   max-height: var(--toolbar-h);
@@ -416,9 +417,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   color: var(--phosphor-dim);
   padding: 6px 0 4px;
+  min-height: 44px;
   border-top: 2px solid transparent;
 }
 

@@ -42,6 +42,16 @@ export const SAMPLE_TOOLS = [
     blurb: 'Mic tuner and metronome, in one tool.',
   },
   {
+    id: 'scope',
+    name: 'SCOPE',
+    blurb: 'Oscilloscope. Sample wave or your mic.',
+  },
+  {
+    id: 'spectrum',
+    name: 'SPECTRUM',
+    blurb: 'Frequency bars. Sample animation or your mic.',
+  },
+  {
     id: 'uplink',
     name: 'UPLINK',
     blurb: 'Hold an uplink. Finish sessions to raise the signal.',

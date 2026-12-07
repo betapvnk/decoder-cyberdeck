@@ -8,8 +8,7 @@ import { NowPlaying } from './components/NowPlaying'
 import { DeckRouteProvider, useDeckRoute } from './hooks/useDeckRoute'
 import { Logs } from './screens/Logs'
 import { Oracle } from './screens/Oracle'
-import { Scope } from './screens/Scope'
-import { Spectrum } from './screens/Spectrum'
+import { Transmissions } from './screens/Transmissions'
 import { Sys } from './screens/Sys'
 import { Terminal } from './screens/Terminal'
 import { Tools } from './screens/Tools'
@@ -21,8 +20,7 @@ const SCREENS: Record<ScreenId, ComponentType> = {
   oracle: Oracle,
   logs: Logs,
   sys: Sys,
-  scope: Scope,
-  spectrum: Spectrum,
+  transmissions: Transmissions,
 }
 
 function Deck() {

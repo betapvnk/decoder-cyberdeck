@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import { hashFor, parseDeckHash } from '../src/lib/deckRoute.ts'
+import { SCREENS } from '../src/nav.ts'
+
+const labels = SCREENS.map((s) => s.label)
+assert.deepEqual(labels, ['TERM', 'TOOLS', 'ORCL', 'LOGS', 'SYS', 'TRNS'])
+assert.equal(SCREENS.length, 6)
+assert.equal(SCREENS.find((s) => s.id === 'transmissions')?.title, 'TRANSMISSIONS')
+assert.ok(!SCREENS.some((s) => s.id === 'scope' || s.id === 'spectrum'))
+
+function route(hash: string, redirected = false) {
+  const got = parseDeckHash(hash)
+  assert.equal(got.redirected, redirected, `${hash} redirected`)
+  return got.route
+}
+
+assert.deepEqual(route('#/transmissions'), { screen: 'transmissions', tool: null, sub: null })
+assert.deepEqual(route('#/tools/transmissions', true), { screen: 'transmissions', tool: null, sub: null })
+assert.deepEqual(route('#/trns', true), { screen: 'transmissions', tool: null, sub: null })
+assert.deepEqual(route('#/scope', true), { screen: 'tools', tool: 'scope', sub: null })
+assert.deepEqual(route('#/spectrum', true), { screen: 'tools', tool: 'spectrum', sub: null })
+assert.deepEqual(route('#/spec', true), { screen: 'tools', tool: 'spectrum', sub: null })
+assert.deepEqual(route('#/tools/scope'), { screen: 'tools', tool: 'scope', sub: null })
+assert.deepEqual(route('#/tools/spectrum'), { screen: 'tools', tool: 'spectrum', sub: null })
+assert.deepEqual(route('#/tools/pulse'), { screen: 'tools', tool: 'pulse', sub: null })
+assert.deepEqual(route('#/tools/cipher/key'), { screen: 'tools', tool: 'cipher', sub: 'key' })
+assert.deepEqual(route('#/tools/key', true), { screen: 'tools', tool: 'cipher', sub: 'key' })
+assert.deepEqual(route('#/oracle'), { screen: 'oracle', tool: null, sub: null })
+
+assert.equal(hashFor('transmissions'), '#/transmissions')
+assert.equal(hashFor('tools', 'transmissions'), '#/transmissions')
+assert.equal(hashFor('tools', 'scope'), '#/tools/scope')
+assert.equal(hashFor('tools', 'spectrum'), '#/tools/spectrum')
+assert.equal(hashFor('tools', 'cipher', 'hash'), '#/tools/cipher/hash')
+assert.equal(hashFor('sys'), '#/sys')
+
+console.log('deckRoute tests passed')

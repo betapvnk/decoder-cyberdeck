@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { phosphorRgba } from '../lib/skin'
-import { GuideButton } from '../components/GuideButton'
-import { GuidePanel } from '../components/GuidePanel'
-import { useGuide } from '../hooks/useGuide'
 import { Slider } from '../components/ui/Slider'
 import { Toggle } from '../components/ui/Toggle'
 import { SAMPLE_SPECTRUM } from '../data/sample'
@@ -11,7 +8,6 @@ import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { clamp } from '../lib/telemetry'
 
 export function Spectrum() {
-  const guide = useGuide('spectrum')
   const reduced = usePrefersReducedMotion()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [bands, setBands] = useState<number>(SAMPLE_SPECTRUM.bands)
@@ -120,16 +116,10 @@ export function Spectrum() {
   }, [reduced, mic.fftSize])
 
   return (
-    <section className="screen screen-spectrum">
-      <header className="screen-title">
-        <span>
-          SPECTRUM <span className="tag">{micOn && mic.active ? 'MIC' : 'SAMPLE'}</span>
-        </span>
-        <div className="screen-title-actions">
-          <GuideButton id="spectrum" open={guide.open} unseen={guide.unseen} onToggle={guide.toggle} />
-        </div>
-      </header>
-      <GuidePanel id="spectrum" open={guide.open} onClose={guide.close} />
+    <div className="tool-body spectrum-tool">
+      <p className="tool-status">
+        <span className="tag">{micOn && mic.active ? 'MIC' : 'SAMPLE'}</span>
+      </p>
       <div className="spec-frame">
         <canvas ref={canvasRef} aria-label="Spectrum analyzer" />
       </div>
@@ -154,6 +144,6 @@ export function Spectrum() {
         onChange={setDecay}
         format={(v) => v.toFixed(2)}
       />
-    </section>
+    </div>
   )
 }

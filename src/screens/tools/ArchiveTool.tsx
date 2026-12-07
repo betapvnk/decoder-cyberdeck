@@ -110,7 +110,7 @@ export function ArchiveTool() {
                             >
                               {player.playing && player.index === TRACKS.findIndex((t) => t.id === item.id) ? 'PAUSE' : 'PLAY'}
                             </Button>
-                            <Button variant="ghost" compact onClick={() => navigate('tools', 'transmissions')}>
+                            <Button variant="ghost" compact onClick={() => navigate('transmissions')}>
                               OPEN IN TRANSMISSIONS
                             </Button>
                           </div>

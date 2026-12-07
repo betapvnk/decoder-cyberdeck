@@ -52,14 +52,10 @@ const ICONS: Record<ScreenId, ReactNode> = {
       <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
     </Icon>
   ),
-  scope: (
+  transmissions: (
     <Icon>
-      <path d="M3 12h3l2-5 3 10 2-5h8" />
-    </Icon>
-  ),
-  spectrum: (
-    <Icon>
-      <path d="M5 18V10M9 18V6M13 18v-8M17 18V8M21 18v-4" />
+      <circle cx="12" cy="16.5" r="1.6" fill="currentColor" stroke="none" />
+      <path d="M8.8 13.2a4.6 4.6 0 0 1 6.4 0M6.4 10.4a8 8 0 0 1 11.2 0M4 7.6a11.5 11.5 0 0 1 16 0" />
     </Icon>
   ),
 }
