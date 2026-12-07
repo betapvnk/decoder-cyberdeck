@@ -30,10 +30,11 @@ export const ALBUM_TITLE = 'DECODER'
 export const ALBUM_LINK: string | null = null
 
 /** Daily Signal of the Day + QR drop fragment pool. Lines must stay ≤ 30 chars
- *  so binary/hex encodings remain readable on a phone. 18 lines are verbatim
- *  from A Greater Simulation; 12 slots are still PLACEHOLDER. */
-export const SIGNALS_ARE_PLACEHOLDER = true
-export const SIGNALS_PLACEHOLDER_COUNT = 12
+ *  so binary/hex encodings remain readable on a phone. All 30 are verbatim
+ *  lyric lines: 18 from A Greater Simulation, 6 from Bolt in the Dark, 6 from
+ *  Ghost Meets Machine. */
+export const SIGNALS_ARE_PLACEHOLDER = false
+export const SIGNALS_PLACEHOLDER_COUNT = 0
 export const SIGNALS: readonly string[] = [
   'Ashes drifting, lost in flight',
   'Hollow be thy name',
@@ -53,19 +54,20 @@ export const SIGNALS: readonly string[] = [
   'If creation is forbidden',
   'Let the future carve our bones',
   'In the hollow light of dawn',
-  // PLACEHOLDER slots — replace when more official lines of ≤ 30 chars arrive
-  'THE SIGNAL WAS ALWAYS ON',
-  'DECODE THE QUIET',
-  'STATIC REMEMBERS YOU',
-  'WE LEFT A TRACE FOR YOU',
-  'THE GATE IS ALREADY OPEN',
-  'RESIDUE IS A LOVE LETTER',
-  'LISTEN UNDER THE HUM',
-  'EVERY CRACK LETS LIGHT IN',
-  'YOUR PULSE IS THE KEY',
-  'MIRRORS LIE KINDLY',
-  'TUNE TO THE SPINE',
-  'THE COIL WANTS TO SING',
+  // Bolt in the Dark
+  'I woke up under glass',
+  'With a barcode on my skin',
+  'Count the bolts',
+  "I'm stuck inside this machine",
+  'Now my heartbeat hits a timer',
+  "Maybe that's still me",
+  // Ghost Meets Machine
+  'A divine nuisance with a cause',
+  'Spectral, digital cyanide',
+  'As ghosts in the machine',
+  'Our hearts will beat forever',
+  'All hail the new flesh',
+  'Coding a nightmare',
 ]
 
 /** Vigenère keys rotated by day (shown in the hint). */
