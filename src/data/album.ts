@@ -111,7 +111,7 @@ export const UNLOCKS: readonly UnlockItem[] = [
   { id: 'track-01', kind: 'track', title: 'TRANSMISSION 01 // BOLT IN THE DARK', text: 'The first transmission. Open TRANSMISSIONS to play it.', requirement: { type: 'free' }, placeholder: false, audioUrl: 'audio/bolt-in-the-dark.m4a' },
   { id: 'message-03', kind: 'message', title: 'MESSAGE // THREE DAYS', text: 'Three days in a row. The signal noticed. (PLACEHOLDER message from the band.)', requirement: { type: 'streak', days: 3 }, placeholder: true },
   { id: 'skin-amber', kind: 'skin', title: 'SKIN // AMBER', text: 'Warm amber phosphor, like a 1983 terminal at 2am. Select it below.', requirement: { type: 'streak', days: 7 }, placeholder: false },
-  { id: 'track-02', kind: 'track', title: 'TRANSMISSION 02 // GHOST MEETS MACHINE', text: 'You cracked a signal, and a ghost answered. Open TRANSMISSIONS to play it.', requirement: { type: 'signals', count: 1 }, placeholder: false, audioUrl: 'audio/ghost-meets-machine.m4a' },
+  { id: 'track-02', kind: 'track', title: 'TRANSMISSION 02 // GHOST MEETS MACHINE', text: 'You finished your first day, and a ghost answered. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 1 }, placeholder: false, audioUrl: 'audio/ghost-meets-machine.m4a' },
   { id: 'oracle-echo', kind: 'oracle', title: 'ORACLE // ECHO', text: 'Your Oracle pulls now carry an extra ECHO line, a whisper from the album under the reading.', requirement: { type: 'streak', days: 14 }, placeholder: false },
   { id: 'skin-ice', kind: 'skin', title: 'SKIN // ICE', text: 'Cold cyan phosphor for late-night decoding. Select it below.', requirement: { type: 'signals', count: 7 }, placeholder: false },
   { id: 'track-03', kind: 'track', title: 'TRANSMISSION 03 // A GREATER SIMULATION', text: 'Found in the wild. Open TRANSMISSIONS to play it.', requirement: { type: 'code' }, placeholder: false, audioUrl: 'audio/a-greater-simulation.m4a' },
@@ -121,6 +121,17 @@ export const UNLOCKS: readonly UnlockItem[] = [
   { id: 'skin-ghost', kind: 'skin', title: 'SKIN // GHOST', text: 'Pale white phosphor. Only from a code found in the wild. Select it below.', requirement: { type: 'code' }, placeholder: false },
   { id: 'message-field', kind: 'message', title: 'MESSAGE // FIELD NOTES', text: 'You keep pointing the deck at the world, and the world answers. Nine field codes. We left this for the ones who look. (PLACEHOLDER message from the band.)', requirement: { type: 'drops', count: 9 }, placeholder: true },
   { id: 'track-title', kind: 'track', title: 'TITLE TRACK // DECODER', text: 'The transmission is live. Go listen. (PLACEHOLDER: add the streaming link as href.)', requirement: { type: 'release' }, placeholder: true },
+]
+
+/** The one unlock road: day milestones on the daily streak, each mapped to an ARCHIVE item. */
+export type RoadStop = { days: number; id: string; title: string; reward: string }
+
+export const ROAD: readonly RoadStop[] = [
+  { days: 1, id: 'track-02', title: 'GHOST MEETS MACHINE', reward: 'DEMO TRACK' },
+  { days: 3, id: 'message-03', title: 'THREE DAYS', reward: 'HIDDEN MESSAGE' },
+  { days: 7, id: 'skin-amber', title: 'AMBER', reward: 'COLOR SKIN' },
+  { days: 14, id: 'oracle-echo', title: 'ORACLE ECHO', reward: 'ORACLE UPGRADE' },
+  { days: 30, id: 'message-01', title: 'THIRTY DAYS', reward: 'BAND MESSAGE' },
 ]
 
 export type LyricLine = { t: number; text: string; /** Start a new stanza before this line. */ stanza?: boolean }
@@ -268,7 +279,7 @@ export const TRACKS: readonly Track[] = [
     art: 'art/elara.webp',
     bpm: 118.36,
     beatOffset: 0,
-    hint: 'SOLVE YOUR FIRST SIGNAL OF THE DAY (TOOLS)',
+    hint: 'FINISH YOUR FIRST DAY · 3 TASKS (TERMINAL)',
     lyrics: [
       { t: 17.3, text: 'A divine nuisance with a cause' },
       { t: 22.1, text: 'Forever trapped inside' },

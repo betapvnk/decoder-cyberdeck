@@ -54,22 +54,22 @@ export const SAMPLE_TOOLS = [
   {
     id: 'uplink',
     name: 'UPLINK',
-    blurb: 'Hold an uplink. Finish sessions to raise the signal.',
+    blurb: 'Focus timer. Finish one to tick off today\'s task.',
   },
   {
     id: 'scan',
     name: 'SCAN',
-    blurb: 'Read QR codes. Everyday codes drop loot. DECODER: codes open the archive.',
+    blurb: 'Scan any QR code for a bonus drop (3 a day).',
   },
   {
     id: 'archive',
-    name: 'ARCHIVE',
-    blurb: 'Unlocked tracks, skins and messages.',
+    name: 'REWARDS',
+    blurb: 'Your songs, skins, messages and the road ahead.',
   },
   {
     id: 'transmissions',
     name: 'TRANSMISSIONS',
-    blurb: 'Album tracks. More open as you play.',
+    blurb: 'Album songs. More open as your streak grows.',
   },
   // Shelved for v2 (see src/data/features.ts). Code and routes are kept.
   {

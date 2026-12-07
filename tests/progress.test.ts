@@ -1,16 +1,26 @@
 /* Album-layer progress tests. Run: npm test */
 process.env.TZ = 'America/Los_Angeles'
 import assert from 'node:assert/strict'
-import { CODE_UNLOCKS, SIGNALS, SIGNALS_PLACEHOLDER_COUNT, SIGNAL_KEYS, UNLOCKS, TRACKS } from '../src/data/album.ts'
+import { CODE_UNLOCKS, ROAD, SIGNALS, SIGNALS_PLACEHOLDER_COUNT, SIGNAL_KEYS, UNLOCKS, TRACKS } from '../src/data/album.ts'
 import {
   answerMatches, applyUnlocks, countdown, dailySignal, dayKey, emptyProgress, formatBannerClock, formatCountdown, hashCode,
-  nextStreakMilestone,
-  normalizeAnswer, parseUnlockPayload, recordPull, redeemCode, sanitizeProgress, solveSignal, streakStatus, weekKey,
+  nextStreakMilestone, dayFromNumber, dayNumber, passBackIn, recordTask, roadStatus, tasksCount, tasksDone,
+  normalizeAnswer, parseUnlockPayload, redeemCode, sanitizeProgress, solveSignal, streakStatus, formatStreak,
+  type Progress, type TaskId,
 } from '../src/lib/progress.ts'
 import { applyCipher } from '../src/lib/textCodec.ts'
 
 const out: string[] = []
 const at = (s: string) => new Date(s).getTime() // local wall-clock (TZ above)
+
+/** Do all three daily tasks on a day (local noon-ish) and return the final result. */
+function finishDay(p: Progress, day: string) {
+  let r = { progress: p, checked: false, completed: false, passUsed: false }
+  for (const [i, task] of (['oracle', 'uplink', 'signal'] as TaskId[]).entries()) {
+    r = recordTask(r.progress, task, at(`${day}T${String(9 + i).padStart(2, '0')}:00:00`))
+  }
+  return r
+}
 
 // --- local-day rollover ---
 assert.equal(dayKey(at('2026-12-05T23:59:59')), '2026-12-05')
@@ -20,49 +30,133 @@ assert.equal(dayKey(Date.parse('2026-12-06T07:30:00Z')), '2026-12-05')
 // DST boundary (Mar 8 2026 has 23 hours) still counts as consecutive
 {
   let p = emptyProgress()
-  p = recordPull(p, at('2026-03-07T22:00:00')).progress
-  p = recordPull(p, at('2026-03-08T22:00:00')).progress
+  p = finishDay(p, '2026-03-07').progress
+  p = finishDay(p, '2026-03-08').progress
   assert.equal(p.streak.current, 2)
 }
 out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DST')
 
-// --- streak: first consult per day counts ---
+// --- TODAY checklist: a day only counts when all three tasks are done ---
 {
   let p = emptyProgress()
-  let r = recordPull(p, at('2026-12-01T09:00:00'))
-  assert.ok(r.counted); p = r.progress
-  r = recordPull(p, at('2026-12-01T21:00:00'))
-  assert.ok(!r.counted, 'second pull same day does not count'); p = r.progress
+  const noon = at('2026-12-01T12:00:00')
+  let r = recordTask(p, 'oracle', noon)
+  assert.ok(r.checked && !r.completed); p = r.progress
+  assert.deepEqual(tasksDone(p, noon), { signal: false, oracle: true, uplink: false })
+  assert.equal(p.streak.current, 0, 'one task is not a day')
+  r = recordTask(p, 'oracle', noon + 1000)
+  assert.ok(!r.checked, 'same task twice is a no-op'); p = r.progress
+  r = recordTask(p, 'uplink', noon + 2000)
+  assert.ok(!r.completed); p = r.progress
+  assert.equal(tasksCount(tasksDone(p, noon)), 2)
+  // the signal counts straight from `solved` (Terminal `solve` writes only that)
+  const solvedOnly = { ...p, solved: ['2026-12-01'] }
+  assert.equal(tasksDone(solvedOnly, noon).signal, true)
+  r = recordTask(solvedOnly, 'signal', noon + 3000)
+  assert.ok(r.completed && !r.passUsed); p = r.progress
   assert.equal(p.streak.current, 1)
-  assert.equal(p.pulls, 2)
-  p = recordPull(p, at('2026-12-02T00:05:00')).progress // just after midnight
-  p = recordPull(p, at('2026-12-03T23:55:00')).progress
+  assert.equal(p.streak.lastDay, '2026-12-01')
+  // a 4th event the same day never double counts
+  r = recordTask(p, 'oracle', noon + 4000)
+  assert.ok(!r.completed); assert.equal(r.progress.streak.current, 1)
+  // tasks reset on a new local day
+  const next = at('2026-12-02T00:05:00')
+  assert.deepEqual(tasksDone(p, next), { signal: false, oracle: false, uplink: false })
+  // midnight boundary: 23:59 and 00:01 are different days
+  const late = recordTask(emptyProgress(), 'oracle', at('2026-12-01T23:59:00')).progress
+  assert.equal(tasksDone(late, at('2026-12-02T00:01:00')).oracle, false)
+  out.push('TODAY: 3 tasks, only a full set completes the day, idempotent, resets at local midnight, signal read from solved')
+}
+
+// --- streak: +1 per complete day, one free pass per 7 days ---
+{
+  let p = emptyProgress()
+  p = finishDay(p, '2026-12-01').progress
+  p = finishDay(p, '2026-12-02').progress
+  p = finishDay(p, '2026-12-03').progress
   assert.equal(p.streak.current, 3)
+  assert.equal(streakStatus(p, at('2026-12-03T22:00:00')).doneToday, true)
   assert.equal(streakStatus(p, at('2026-12-04T08:00:00')).atRisk, true)
-
-  // Grace: Thu 3 → (skip Fri 4) → Sat 5 keeps it alive, once per ISO week
-  r = recordPull(p, at('2026-12-05T10:00:00'))
-  assert.ok(r.graceUsed); p = r.progress
+  assert.equal(formatStreak(3), '▲ 3 DAY STREAK')
+  // miss Dec 4 → Dec 5 completes: free pass covers it, streak still grows
+  assert.equal(streakStatus(p, at('2026-12-05T08:00:00')).passWillCover, true)
+  assert.equal(streakStatus(p, at('2026-12-05T08:00:00')).current, 3, 'still alive with a pass ready')
+  let r = finishDay(p, '2026-12-05')
+  assert.ok(r.completed && r.passUsed); p = r.progress
   assert.equal(p.streak.current, 4)
-  assert.equal(p.streak.graceWeek, weekKey('2026-12-05'))
-  // Second miss in the SAME week resets: Sat 5 → (skip Sun 6) → Mon 7 is a NEW ISO week → grace again allowed
-  r = recordPull(p, at('2026-12-07T10:00:00'))
-  assert.ok(r.graceUsed, 'new ISO week grants a new grace'); p = r.progress
+  assert.equal(p.streak.passDay, '2026-12-04', 'pass covers the missed day')
+  assert.equal(streakStatus(p, at('2026-12-05T22:00:00')).passUsedRecently, true)
+  assert.equal(streakStatus(p, at('2026-12-05T22:00:00')).passBackIn, 6)
+  // another single miss within 7 days: no pass → reset to 1
+  r = finishDay(p, '2026-12-07')
+  assert.ok(!r.passUsed); p = r.progress
+  assert.equal(p.streak.current, 1)
+  assert.equal(p.streak.best, 4)
+  // pass is back exactly 7 days after the covered day (Dec 4 → Dec 11)
+  assert.equal(passBackIn('2026-12-04', '2026-12-10'), 1)
+  assert.equal(passBackIn('2026-12-04', '2026-12-11'), 0)
+  assert.equal(passBackIn(null, '2026-12-11'), 0)
+  p = finishDay(p, '2026-12-08').progress
+  p = finishDay(p, '2026-12-09').progress
+  p = finishDay(p, '2026-12-10').progress
+  assert.equal(p.streak.current, 4)
+  r = finishDay(p, '2026-12-12') // missed Dec 11, pass back since Dec 11 → covers
+  assert.ok(r.passUsed); p = r.progress
   assert.equal(p.streak.current, 5)
-  // Mon 7 → (skip Tue 8) → Wed 9: grace already used this week → reset
-  r = recordPull(p, at('2026-12-09T10:00:00'))
-  assert.ok(!r.graceUsed); p = r.progress
-  assert.equal(p.streak.current, 1)
-  assert.equal(p.streak.best, 5)
-  // Two missed days never use grace
-  p = recordPull(p, at('2026-12-12T10:00:00')).progress
-  assert.equal(p.streak.current, 1)
-  assert.equal(streakStatus(p, at('2026-12-20T10:00:00')).current, 0, 'broken streak reads 0')
-  out.push('streak: one count per day, consecutive +1, one grace day per ISO week, reset after a 2-day gap')
+  // two missed days in a row never use the pass
+  p = finishDay(emptyProgress(), '2026-12-01').progress
+  r = finishDay(p, '2026-12-04')
+  assert.ok(!r.passUsed); assert.equal(r.progress.streak.current, 1)
+  assert.equal(streakStatus(r.progress, at('2026-12-20T10:00:00')).current, 0, 'broken streak reads 0')
+  assert.equal(streakStatus(p, at('2026-12-04T10:00:00')).current, 0, 'two missed days read 0 right away')
+  assert.equal(dayFromNumber(dayNumber('2026-03-08') + 1), '2026-03-09')
+  out.push('streak: +1 per complete day, 1 free pass per 7 days covers one missed day, 2 missed days reset, pass returns after 7 days')
+}
 
-  // milestones unlock
-  const u = applyUnlocks(p, UNLOCKS, at('2026-12-12T10:00:00'), at('2027-01-15T00:00:00'))
-  assert.deepEqual(u.newly.sort(), ['message-03', 'track-01'], 'best 5 → free first transmission + the 3-day milestone')
+// --- migration: existing users keep their streak ---
+{
+  const old = { v: 1, streak: { current: 12, best: 20, lastDay: '2026-12-05', graceWeek: '2026-W49' }, pulls: 40, solved: ['2026-12-05'], unlocked: ['track-01', 'skin-amber'], codes: [], skin: 'amber' }
+  const m = sanitizeProgress(old)
+  assert.equal(m.streak.current, 12); assert.equal(m.streak.best, 20); assert.equal(m.streak.lastDay, '2026-12-05')
+  assert.equal(m.streak.passDay, null, 'old ISO-week grace becomes a fresh free pass')
+  assert.deepEqual(m.daily, { day: null, done: [] })
+  assert.deepEqual(m.unlocked, ['track-01', 'skin-amber']); assert.equal(m.skin, 'amber'); assert.equal(m.pulls, 40)
+  // the day the old rule already counted is never counted twice
+  const today = at('2026-12-05T20:00:00')
+  assert.equal(streakStatus(m, today).doneToday, true)
+  let r = recordTask(m, 'oracle', today)
+  r = recordTask(r.progress, 'uplink', today)
+  r = recordTask(r.progress, 'signal', today)
+  assert.equal(r.progress.streak.current, 12, 'no double count for a day the old rule already credited')
+  // old streak alive since yesterday: finishing today continues it
+  const y = { ...old, streak: { ...old.streak, lastDay: '2026-12-04' } }
+  const r2 = finishDay(sanitizeProgress(y), '2026-12-05')
+  assert.equal(r2.progress.streak.current, 13)
+  // old best stays, junk daily/pass is coerced
+  const j = sanitizeProgress({ streak: { current: 2, passDay: 'nope' }, daily: { day: 5, done: ['oracle', 'bogus', 'oracle'] } })
+  assert.equal(j.streak.passDay, null); assert.deepEqual(j.daily.done, ['oracle']); assert.equal(j.daily.day, null)
+  out.push('migration: old streak/best/lastDay/unlocks kept, graceWeek → fresh pass, no double count, junk coerced')
+}
+
+// --- unlock road ---
+{
+  assert.deepEqual(ROAD.map((r) => r.days), [1, 3, 7, 14, 30])
+  for (const stop of ROAD) {
+    const item = UNLOCKS.find((u) => u.id === stop.id)
+    assert.ok(item && item.requirement.type === 'streak' && item.requirement.days === stop.days, `${stop.id} is a ${stop.days}-day streak unlock`)
+  }
+  let p = emptyProgress()
+  let road = roadStatus(p, ROAD, at('2026-12-01T12:00:00'))
+  assert.equal(road.next?.stop.days, 1); assert.equal(road.next?.inDays, 1)
+  assert.ok(road.stops.every((s) => !s.reached))
+  p = finishDay(p, '2026-12-01').progress
+  p = applyUnlocks(p, UNLOCKS, at('2026-12-01T12:00:00'), at('2027-01-15T00:00:00')).progress
+  assert.ok(p.unlocked.includes('track-02'), 'day 1 opens the second demo')
+  road = roadStatus(p, ROAD, at('2026-12-01T12:00:00'))
+  assert.equal(road.stops[0]!.reached, true); assert.equal(road.next?.stop.days, 3); assert.equal(road.next?.inDays, 2)
+  const all = roadStatus({ ...p, streak: { ...p.streak, best: 30, current: 30 } }, ROAD)
+  assert.equal(all.next, null)
+  out.push('road: 1/3/7/14/30 map to real streak unlocks, NEXT line counts days, day 1 opens the 2nd demo')
 }
 
 // --- deterministic daily signal ---
@@ -151,7 +245,8 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.equal(formatBannerClock(countdown(rel - (69 * 86400 + 5 * 3600 + 29 * 60 + 17) * 1000, rel)), '69D 05H 29M 17S')
   assert.equal(formatBannerClock(countdown(rel + 1, rel)), 'TRANSMISSION LIVE')
   const mile0 = nextStreakMilestone(0, UNLOCKS)
-  assert.ok(mile0 && mile0.days === 3, 'first streak milestone is 3 days')
+  assert.ok(mile0 && mile0.days === 1, 'first streak milestone is day 1')
+  assert.equal(nextStreakMilestone(1, UNLOCKS)?.days, 3)
   const mile6 = nextStreakMilestone(6, UNLOCKS)
   assert.ok(mile6 && mile6.days === 7, 'next after 6 is 7')
   assert.equal(nextStreakMilestone(30, UNLOCKS), null)

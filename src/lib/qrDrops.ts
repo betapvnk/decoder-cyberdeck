@@ -287,11 +287,8 @@ export async function considerQrDrop(
 export type DropSource = 'QR' | 'UPLINK'
 
 export function dropLogLine(drop: AwardedDrop, source: DropSource = 'QR'): string {
-  if (drop.kind === 'shard' && drop.progress) {
-    const p = drop.progress
-    const n = (v: number) => String(v).padStart(2, '0')
-    return `${source} DROP · SHARD ${n(p.have)}/${n(p.cost)} · ${p.label}`
-  }
-  const tag = drop.kind === 'fragment' ? 'FRAGMENT' : drop.kind === 'whisper' ? 'WHISPER' : 'RELIC'
-  return `${source} DROP · ${tag} · ${drop.body}`
+  const via = source === 'UPLINK' ? 'UPLINK' : 'SCAN'
+  if (drop.kind === 'shard') return `BONUS DROP · ${via} · CLOSER TO ${drop.progress?.label ?? drop.body}`
+  const tag = drop.kind === 'fragment' ? 'ALBUM LINE' : drop.kind === 'whisper' ? 'ORACLE WHISPER' : 'RARE FIND'
+  return `BONUS DROP · ${via} · ${tag} · ${drop.body}`
 }

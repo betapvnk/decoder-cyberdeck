@@ -246,11 +246,11 @@ export function ScanTool() {
       <p className="tool-status" role="status">
         {mode === 'starting' ? 'WAKING CAMERA…' : mode === 'scanning' ? 'SEARCHING FOR CODE…' : result ? 'CODE DECODED' : 'READY'}
       </p>
-      <p className={`scan-drops ${left === 0 ? 'is-empty' : ''}`} aria-label={`${left} of ${DROP_CAP} field drops remaining today`}>
-        <span>DROPS {left}/{DROP_CAP} TODAY</span>
+      <p className={`scan-drops ${left === 0 ? 'is-empty' : ''}`} aria-label={`${DROP_CAP - left} of ${DROP_CAP} bonus drops found today`}>
+        <span>Scan any QR code for a bonus drop ({DROP_CAP - left}/{DROP_CAP} today)</span>
         <span className="scan-drops-ticks" aria-hidden="true">
           {Array.from({ length: DROP_CAP }, (_, i) => (
-            <span key={i} className={i < left ? 'drop-tick is-on' : 'drop-tick'} />
+            <span key={i} className={i < DROP_CAP - left ? 'drop-tick is-on' : 'drop-tick'} />
           ))}
         </span>
       </p>
@@ -258,12 +258,12 @@ export function ScanTool() {
       {drop ? <DropReveal drop={drop} reduced={reduced} /> : null}
       {dropNote === 'capped' ? (
         <p className="drop-limit" role="status">
-          DROP LIMIT REACHED — 0/{DROP_CAP} · RESETS AT MIDNIGHT
+          BONUS DROP LIMIT REACHED — {DROP_CAP}/{DROP_CAP} TODAY · RESETS AT MIDNIGHT
         </p>
       ) : null}
       {dropNote === 'duplicate' ? (
         <p className="drop-limit is-dim" role="status">
-          ALREADY LOOTED — THIS CODE IS SPENT
+          ALREADY SCANNED — TRY A DIFFERENT QR CODE
         </p>
       ) : null}
 
@@ -271,7 +271,7 @@ export function ScanTool() {
         <section className="scan-result">
           {result.kind === 'album' ? (
             <>
-              <p className="ui-label">ARCHIVE KEY</p>
+              <p className="ui-label">SECRET CODE</p>
               {result.status === 'unlocked' ? (
                 <p className="scan-album is-ok">KEY ACCEPTED → {result.title}</p>
               ) : result.status === 'already' ? (
@@ -281,7 +281,7 @@ export function ScanTool() {
               )}
               {result.status !== 'unknown' ? (
                 <Button compact onClick={() => navigate('tools', 'archive')}>
-                  VIEW ARCHIVE
+                  VIEW REWARDS
                 </Button>
               ) : null}
             </>
@@ -353,7 +353,7 @@ export function ScanTool() {
         </Button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void onPhoto(e)} />
       </div>
-      <p className="ui-hint">Everyday codes drop loot, up to {DROP_CAP} a day. DECODER: codes open the ARCHIVE and do not count against the cap.</p>
+      <p className="ui-hint">Any QR code can give a bonus drop, up to {DROP_CAP} a day. Secret DECODER: codes open special rewards and do not count toward the {DROP_CAP}.</p>
     </div>
   )
 }

@@ -9,7 +9,9 @@ import { clearEvents, useEvents } from '../hooks/useEvents'
 import { dayLabel, EVENT_LABEL, groupOf, isMilestone, sortFeed, timeLabel, type EventGroup } from '../lib/events'
 
 type Filter = 'ALL' | EventGroup
-const FILTERS: readonly Filter[] = ['ALL', 'ALBUM', 'DAILY', 'TOOLS']
+const FILTERS: readonly Filter[] = ['ALL', 'DAILY', 'ALBUM', 'TOOLS']
+/** Plain names on the chips; the internal group ids stay put. */
+const FILTER_LABEL: Record<Filter, string> = { ALL: 'ALL', DAILY: 'DAILY', ALBUM: 'REWARDS', TOOLS: 'TOOLS' }
 
 /** LOGS: a real activity feed built from what the user actually did on this device. */
 export function Logs() {
@@ -73,11 +75,11 @@ export function Logs() {
             <span aria-hidden="true">&gt; </span>NO ACTIVITY YET<span className="feed-cursor" aria-hidden="true" />
           </p>
           <p className="feed-empty-hint">
-            This feed fills with what you do on the deck: Oracle consults, signals you crack, codes you redeem, tracks you play, pulse readings and focus sessions.
+            This feed fills with what you do on the deck: finished days, Oracle questions, signals you decode, rewards you unlock, bonus drops, songs you play and focus sessions.
           </p>
           <div className="ui-row">
             <Button compact onClick={() => navigate('oracle')}>
-              CONSULT ORACLE
+              ASK THE ORACLE
             </Button>
             <Button compact variant="ghost" onClick={() => navigate('tools')}>
               OPEN TOOLS
@@ -89,7 +91,7 @@ export function Logs() {
           <div className="log-filters">
             <div className="ui-chip-row" role="group" aria-label="Filter">
               {FILTERS.map((f) => (
-                <Chip key={f} label={f} active={filter === f} onClick={() => setFilter(f)} />
+                <Chip key={f} label={FILTER_LABEL[f]} active={filter === f} onClick={() => setFilter(f)} />
               ))}
               <Button variant="ghost" compact onClick={onClear}>
                 {armed ? 'TAP AGAIN' : 'CLEAR'}
@@ -97,7 +99,7 @@ export function Logs() {
             </div>
           </div>
           {visible.length === 0 ? (
-            <p className="ui-hint">nothing in {filter} yet</p>
+            <p className="ui-hint">nothing in {FILTER_LABEL[filter]} yet</p>
           ) : (
             <ul className="log-list feed-list">
               {rows.map((row) =>

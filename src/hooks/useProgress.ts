@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import { CODE_UNLOCKS, RELEASE_DATE, SIGNALS, SIGNAL_KEYS, UNLOCKS, type SkinId } from '../data/album'
 import {
-  applyUnlocks, dailySignal, dayKey, recordPull, redeemCode, sanitizeProgress, solveSignal,
-  type DailySignal, type Progress, type RedeemResult,
+  applyUnlocks, dailySignal, dayKey, recordTask, redeemCode, sanitizeProgress, solveSignal, tasksDone,
+  type DailySignal, type Progress, type RedeemResult, type TaskId, type TaskResult,
 } from '../lib/progress'
 import { applySkin } from '../lib/skin'
 import { diffProgress } from '../lib/events'
-import { eventHelpers, logEvent, logEvents } from './useEvents'
+import { eventHelpers, getEvents, logEvent, logEvents } from './useEvents'
 import { STORAGE_KEYS, readStored, writeStored } from './usePersistentState'
 
 /** Shared album-layer progress store (decoder:v1:progress), synced across tabs. */
@@ -40,6 +40,7 @@ export function getProgress(): Progress {
 export function initProgress(): void {
   applySkin(state.skin)
   syncUnlocks()
+  reconcileToday()
   window.addEventListener('storage', (e) => {
     if (e.key !== STORAGE_KEYS.progress) return
     const next = sanitizeProgress(readStored<unknown>(STORAGE_KEYS.progress, null))
@@ -50,6 +51,62 @@ export function initProgress(): void {
   })
 }
 
+/** The "DAY COMPLETE" moment, shown once when the third daily task lands. */
+export type Celebration = { id: number; streak: number; passUsed: boolean; newly: string[] }
+
+let celebration: Celebration | null = null
+let celebrationSeq = 0
+const celebrationListeners = new Set<() => void>()
+
+function setCelebration(c: Celebration | null): void {
+  celebration = c
+  celebrationListeners.forEach((fn) => fn())
+}
+
+export function dismissCelebration(): void {
+  if (celebration) setCelebration(null)
+}
+
+export function useCelebration(): Celebration | null {
+  return useSyncExternalStore(
+    (fn) => {
+      celebrationListeners.add(fn)
+      return () => celebrationListeners.delete(fn)
+    },
+    () => celebration,
+    () => celebration,
+  )
+}
+
+export type TaskOutcome = { checked: boolean; completed: boolean; passUsed: boolean; streak: number; newly: string[] }
+
+/** Commit a task result, fold in any streak unlocks it earned, and raise the celebration when the day completes. */
+function settle(r: TaskResult, ms: number, quiet = false): TaskOutcome {
+  const u = withUnlocks(r.progress, ms)
+  commit(u.progress)
+  const streak = u.progress.streak.current
+  if (r.completed && !quiet) setCelebration({ id: ++celebrationSeq, streak, passUsed: r.passUsed, newly: u.newly })
+  return { checked: r.checked, completed: r.completed, passUsed: r.passUsed, streak, newly: u.newly }
+}
+
+/**
+ * Check off one of today's three tasks. Tasks only count for the local day they happen on, so a
+ * focus session that finished before midnight and is noticed after it does not count today.
+ */
+export function completeTask(task: TaskId, ms = Date.now()): TaskOutcome | null {
+  if (dayKey(ms) !== dayKey()) return null
+  return settle(recordTask(state, task, ms), ms)
+}
+
+/** Pick up tasks already logged today (events log, solved signal), e.g. right after an update. Silent. */
+export function reconcileToday(ms = Date.now()): void {
+  const today = dayKey(ms)
+  const kinds = new Set(getEvents().filter((e) => e.t > 0 && !e.day && dayKey(e.t) === today).map((e) => e.k))
+  for (const [kind, task] of [['oracle', 'oracle'], ['uplink', 'uplink']] as const) {
+    if (kinds.has(kind) && !tasksDone(state, ms)[task]) settle(recordTask(state, task, ms), ms, true)
+  }
+}
+
 export function syncUnlocks(ms = Date.now()): string[] {
   const r = withUnlocks(state, ms)
   commit(r.progress)
@@ -57,11 +114,9 @@ export function syncUnlocks(ms = Date.now()): string[] {
 }
 
 export function logOraclePull(ms = Date.now()) {
-  const r = recordPull(state, ms)
-  const u = withUnlocks(r.progress, ms)
-  logEvent('oracle', `ORACLE CONSULTED · #${u.progress.pulls}`, { t: ms })
-  commit(u.progress)
-  return { counted: r.counted, graceUsed: r.graceUsed, streak: u.progress.streak.current, newly: u.newly }
+  logEvent('oracle', `ORACLE CONSULTED · #${state.pulls + 1}`, { t: ms })
+  const r = recordTask({ ...state, pulls: state.pulls + 1 }, 'oracle', ms)
+  return settle(r, ms)
 }
 
 export function todaysSignal(ms = Date.now()): DailySignal {
@@ -71,9 +126,11 @@ export function todaysSignal(ms = Date.now()): DailySignal {
 export function submitSignal(answer: string, ms = Date.now()) {
   const signal = todaysSignal(ms)
   const r = solveSignal(state, signal, answer)
-  const u = withUnlocks(r.progress, ms)
-  commit(u.progress)
-  return { correct: r.correct, already: r.already, solved: u.progress.solved.length, newly: u.newly, signal }
+  if (r.correct && !r.already) {
+    const o = settle(recordTask(r.progress, 'signal', ms), ms)
+    return { correct: true, already: false, solved: r.progress.solved.length, newly: o.newly, completed: o.completed, signal }
+  }
+  return { correct: r.correct, already: r.already, solved: state.solved.length, newly: [] as string[], completed: false, signal }
 }
 
 export async function redeem(code: string): Promise<RedeemResult> {

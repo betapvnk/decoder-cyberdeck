@@ -14,6 +14,14 @@ function scramble(len: number, seed: number): string {
 
 type Phase = 'lock' | 'scramble' | 'done'
 
+/** Every drop reads as one plain thing: a BONUS DROP. Kinds only change the headline. */
+function dropHeadline(drop: AwardedDrop): string {
+  if (drop.kind === 'fragment') return 'A LINE FROM THE ALBUM'
+  if (drop.kind === 'whisper') return 'A WHISPER FROM THE ORACLE'
+  if (drop.kind === 'shard') return drop.unlocked.length ? 'REWARD EARNED' : 'ONE STEP CLOSER TO'
+  return 'RARE FIND'
+}
+
 /** Short CRT decode: lock, glyph scramble, then the drop. Reduced motion skips to the result. */
 export function DropReveal({ drop, reduced, source = 'qr' }: { drop: AwardedDrop; reduced: boolean; source?: 'qr' | 'uplink' }) {
   const { navigate } = useDeckRoute()
@@ -42,37 +50,28 @@ export function DropReveal({ drop, reduced, source = 'qr' }: { drop: AwardedDrop
     return () => window.clearInterval(id)
   }, [phase])
 
-  const shownTitle = phase === 'done' ? drop.title : phase === 'lock' ? 'CARRIER LOCK' : scramble(Math.max(8, drop.title.length), tick)
-  const scanning = source === 'uplink' ? 'DECODING UPLINK…' : 'DECODING FIELD CODE…'
+  const headline = dropHeadline(drop)
+  const shownTitle = phase === 'done' ? headline : phase === 'lock' ? 'CARRIER LOCK' : scramble(Math.max(8, headline.length), tick)
+  const scanning = source === 'uplink' ? 'OPENING BONUS DROP…' : 'OPENING BONUS DROP…'
   const shownBody = phase === 'done' ? drop.body : phase === 'scramble' ? scramble(Math.min(32, Math.max(12, drop.body.length)), tick + 3) : scanning
 
   return (
     <section className={`drop-reveal is-${phase}`} aria-live="polite">
       <p className="drop-kicker">
         <span aria-hidden="true">&gt; </span>
-        {phase === 'done' ? 'DROP DECODED' : phase === 'lock' ? 'LOCKING CARRIER' : 'DECODING'}
+        {phase === 'done' ? 'BONUS DROP' : phase === 'lock' ? 'LOCKING CARRIER' : 'DECODING'}
         {phase !== 'done' ? <span className="drop-cursor" aria-hidden="true" /> : null}
       </p>
       <p className="drop-title">{shownTitle}</p>
       <p className="drop-body">{shownBody}</p>
-      {phase === 'done' && drop.progress ? (
-        <div className="drop-bar" aria-label={`${drop.progress.have} of ${drop.progress.cost} shards`}>
-          {Array.from({ length: drop.progress.cost }, (_, i) => (
-            <span key={i} className={i < drop.progress!.have ? 'drop-tick is-on' : 'drop-tick'} />
-          ))}
-          <span className="drop-bar-label">
-            {String(drop.progress.have).padStart(2, '0')}/{String(drop.progress.cost).padStart(2, '0')}
-          </span>
-        </div>
-      ) : null}
       {phase === 'done' && drop.unlocked.length ? (
         <p className="drop-unlock">
-          GATE OPEN · {drop.unlocked.map((id) => unlockTitle(id)).join(' · ')}
+          UNLOCKED → {drop.unlocked.map((id) => unlockTitle(id)).join(' · ')}
         </p>
       ) : null}
       {phase === 'done' && drop.unlocked.length ? (
         <Button compact onClick={() => navigate('tools', 'archive')}>
-          VIEW ARCHIVE
+          VIEW REWARDS
         </Button>
       ) : null}
     </section>

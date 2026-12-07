@@ -34,8 +34,8 @@ export function SignalTile() {
       setNote({
         tone: 'ok',
         lines: [
-          r.already ? 'ALREADY DECODED TODAY.' : `SIGNAL LOCKED ✓  SOLVED ${String(r.solved).padStart(2, '0')}`,
-          ...r.newly.map((id) => `UNLOCKED → ${unlockTitle(id)} · SEE ARCHIVE`),
+          r.already ? 'ALREADY DECODED TODAY.' : 'SIGNAL DECODED ✓ TASK DONE',
+          ...r.newly.map((id) => `UNLOCKED → ${unlockTitle(id)} · SEE REWARDS`),
         ],
       })
     } else {
@@ -59,7 +59,7 @@ export function SignalTile() {
     <section className={`signal-tile ${solved ? 'is-solved' : ''}`} aria-label="Signal of the day">
       <header className="signal-head">
         <span className="signal-title">
-          <span className="signal-dot" aria-hidden="true" /> INCOMING SIGNAL
+          <span className="signal-dot" aria-hidden="true" /> TODAY&apos;S SIGNAL
         </span>
         <span className="signal-meta">
           {mm}.{dd} · {formatStreak(streak.current)}
@@ -69,7 +69,7 @@ export function SignalTile() {
         <>
           <p className="signal-plain">✓ {signal.plain}</p>
           <p className="signal-hint">
-            DECODED · SIGNALS SOLVED {String(progress.solved.length).padStart(2, '0')} · NEXT SIGNAL AT MIDNIGHT
+            DECODED ✓ TASK 1 DONE · NEXT SIGNAL AT MIDNIGHT
           </p>
         </>
       ) : (

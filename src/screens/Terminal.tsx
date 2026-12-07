@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { AlbumCountdownBanner } from '../components/AlbumCountdownBanner'
 import { EarlyAccessPanel } from '../components/EarlyAccessPanel'
+import { TodayCard } from '../components/TodayCard'
+import { openIntro } from '../hooks/useIntro'
 import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { useGuide } from '../hooks/useGuide'
@@ -27,7 +29,7 @@ import { ALBUM_TITLE, TRACKS, UNLOCKS } from '../data/album'
 import { getPlayerState, pause as pausePlayer, play as playPlayer, playIndex } from '../lib/player'
 import { formatClock, unlockedIndexes } from '../lib/playlist'
 import { RELEASE_MS, getProgress, redeem, submitSignal, todaysSignal, unlockTitle } from '../hooks/useProgress'
-import { countdown, formatCountdown as formatRelease, formatStreak, normalizeCode, parseUnlockPayload, streakStatus } from '../lib/progress'
+import { countdown, formatCountdown as formatRelease, formatStreak, normalizeCode, parseUnlockPayload, streakStatus, tasksCount, tasksDone } from '../lib/progress'
 import { toBase64, fromBase64 } from '../lib/textCodec'
 import {
   formatCountdown,
@@ -74,8 +76,10 @@ const HELP_LINES = [
   '  calc <expr>          evaluate an expression',
   '  oracle               horoscope pull from the 12 Core Fragments',
   '  uplink               focus timer status, then open it',
+  '  today                your 3 daily tasks and your streak',
   '  signal               today\'s coded signal (crack it in CIPHER)',
   '  solve <answer>       submit the decoded signal',
+  '  intro                replay the 3-screen welcome',
   '  countdown            album release clock, then early access',
   '  play [n]             play a transmission (album track)',
   '  pause                pause the music',
@@ -122,6 +126,7 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId; sub?
   scan: { screen: 'tools', tool: 'scan' },
   qr: { screen: 'tools', tool: 'scan' },
   archive: { screen: 'tools', tool: 'archive' },
+  rewards: { screen: 'tools', tool: 'archive' },
   transmissions: { screen: 'transmissions' },
   trns: { screen: 'transmissions' },
   music: { screen: 'transmissions' },
@@ -144,7 +149,7 @@ function albumStatusLines(): string[] {
   const st = streakStatus(p)
   const have = UNLOCKS.filter((u) => p.unlocked.includes(u.id)).length
   return [
-    `${formatStreak(st.current).toLowerCase()}   best ${st.best}   signals ${p.solved.length}   archive ${have}/${UNLOCKS.length}`,
+    `${formatStreak(st.current).toLowerCase()}   best ${st.best}   signals ${p.solved.length}   rewards ${have}/${UNLOCKS.length}`,
     `album ${ALBUM_TITLE.toLowerCase()} // ${formatRelease(countdown(Date.now(), RELEASE_MS)).toLowerCase()}`,
   ]
 }
@@ -278,6 +283,24 @@ export function Terminal() {
         ])
         return
       }
+      case 'today': {
+        const p = getProgress()
+        const d = tasksDone(p)
+        const st = streakStatus(p)
+        const box = (v: boolean) => (v ? '[x]' : '[ ]')
+        enqueue([
+          `TODAY  ${tasksCount(d)}/3 done   ${formatStreak(st.current).toLowerCase()}`,
+          `${box(d.signal)} decode today's signal  (type signal)`,
+          `${box(d.oracle)} ask the oracle         (open oracle)`,
+          `${box(d.uplink)} run one uplink         (open uplink)`,
+          st.passAvailable ? 'free pass ready' : `free pass back in ${st.passBackIn}d`,
+        ])
+        return
+      }
+      case 'intro':
+        enqueue('replaying the welcome ...')
+        openIntro()
+        return
       case 'signal': {
         const s = todaysSignal()
         const done = getProgress().solved.includes(s.day)
@@ -297,8 +320,8 @@ export function Terminal() {
         enqueue(
           r.correct
             ? [
-                r.already ? 'already decoded today.' : `SIGNAL LOCKED ✓  solved ${String(r.solved).padStart(2, '0')}`,
-                ...r.newly.map((id) => `UNLOCKED → ${unlockTitle(id)}  (open archive)`),
+                r.already ? 'already decoded today.' : 'SIGNAL DECODED ✓  task done (type today)',
+                ...r.newly.map((id) => `UNLOCKED → ${unlockTitle(id)}  (open rewards)`),
               ]
             : 'no lock. check the hint (type signal) and try again.',
         )
@@ -351,7 +374,7 @@ export function Terminal() {
         const r = await redeem(code)
         enqueue(
           r.status === 'unlocked'
-            ? `KEY ACCEPTED → ${unlockTitle(r.itemId)}  (open archive)`
+            ? `KEY ACCEPTED → ${unlockTitle(r.itemId)}  (open rewards)`
             : r.status === 'already'
               ? `key already used → ${unlockTitle(r.itemId)}`
               : 'unknown key. the gate stays shut.',
@@ -457,7 +480,7 @@ export function Terminal() {
         const lines = [
           'UPLINK  —  focus timer',
           `today  ${stats.todayCount} session(s)  ${stats.todayMinutes} min`,
-          `total  ${stats.totalMinutes} min   streak ${stats.streak}d`,
+          `total  ${stats.totalMinutes} min   focus days ${stats.streak} in a row`,
         ]
         if (session && session.status !== 'idle') {
           const left = remainingOf(session, t)
@@ -563,6 +586,7 @@ export function Terminal() {
       <GuidePanel id="terminal" open={guide.open} onClose={guide.close} />
       <EarlyAccessPanel open={earlyOpen} onClose={() => setEarlyOpen(false)} />
       <AlbumCountdownBanner onUnlockEarly={() => setEarlyOpen(true)} />
+      <TodayCard />
       <div
         className="term-scroll"
         ref={scrollRef}

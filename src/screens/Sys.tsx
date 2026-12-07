@@ -8,7 +8,10 @@ import { RELEASE_MS, syncUnlocks, useProgress } from '../hooks/useProgress'
 import { useEvents } from '../hooks/useEvents'
 import { STORAGE_KEYS, readStored } from '../hooks/usePersistentState'
 import { formatUptime, getUptimeMs } from '../lib/session'
-import { countdown, dayKey, formatCountdown, streakStatus } from '../lib/progress'
+import { countdown, formatCountdown, formatStreak, streakStatus, tasksDone } from '../lib/progress'
+import { UnlockRoad } from '../components/UnlockRoad'
+import { Button } from '../components/ui/Button'
+import { openIntro } from '../hooks/useIntro'
 import { unlockedIndexes } from '../lib/playlist'
 import { isCompletedFocus } from '../lib/uplink'
 import { remainingToday, useQrDrops } from '../hooks/useQrDrops'
@@ -46,8 +49,7 @@ export function Sys() {
   }, [])
 
   const streak = streakStatus(progress, now)
-  const today = dayKey(now)
-  const solvedToday = progress.solved.includes(today)
+  const done = tasksDone(progress, now)
   const have = UNLOCKS.filter((u) => progress.unlocked.includes(u.id)).length
   const tracksOpen = unlockedIndexes(TRACKS, progress.unlocked).length
   const { pulse, focusMin } = localCounts()
@@ -55,10 +57,10 @@ export function Sys() {
 
   const stats: Stat[] = [
     { label: 'STREAK', value: `${n2(streak.current)} DAYS` },
-    { label: 'BEST', value: `${n2(streak.best)} DAYS` },
-    { label: 'SIGNALS SOLVED', value: n2(progress.solved.length) },
-    { label: 'ORACLE CONSULTS', value: n2(progress.pulls) },
-    { label: 'CODES REDEEMED', value: n2(progress.codes.length) },
+    { label: 'BEST STREAK', value: `${n2(streak.best)} DAYS` },
+    { label: 'SIGNALS DECODED', value: n2(progress.solved.length) },
+    { label: 'ORACLE ASKS', value: n2(progress.pulls) },
+    { label: 'SECRET CODES', value: n2(progress.codes.length) },
     { label: 'TRACK PLAYS', value: n2(plays) },
     { label: 'PULSE READINGS', value: n2(pulse) },
     { label: 'FOCUS MINUTES', value: String(focusMin) },
@@ -87,14 +89,22 @@ export function Sys() {
         <span className="value">{formatUptime(getUptimeMs(now))}</span>
       </div>
       <div className="sys-stack">
-        <Meter label="ARCHIVE UNLOCKED" value={`${have}/${UNLOCKS.length}`} ratio={have / Math.max(1, UNLOCKS.length)} />
-        <Meter label="TRANSMISSIONS OPEN" value={`${tracksOpen}/${TRACKS.length}`} ratio={tracksOpen / Math.max(1, TRACKS.length)} />
+        <p className={`sys-streak ${streak.current > 0 ? 'is-on' : ''}`}>
+          <span>{formatStreak(streak.current)}</span>
+          <span className="sys-streak-pass">
+            {streak.passAvailable ? 'FREE PASS READY' : streak.passUsedRecently ? `FREE PASS USED · BACK IN ${streak.passBackIn}D` : `FREE PASS BACK IN ${streak.passBackIn}D`}
+          </span>
+        </p>
+        <UnlockRoad />
+        <Meter label="REWARDS UNLOCKED" value={`${have}/${UNLOCKS.length}`} ratio={have / Math.max(1, UNLOCKS.length)} />
+        <Meter label="SONGS UNLOCKED" value={`${tracksOpen}/${TRACKS.length}`} ratio={tracksOpen / Math.max(1, TRACKS.length)} />
         <div className="sys-today" aria-label="Today">
           <span className="label">TODAY</span>
-          <span className={streak.pulledToday ? 'is-done' : ''}>ORACLE {streak.pulledToday ? '✓' : '·'}</span>
-          <span className={solvedToday ? 'is-done' : ''}>SIGNAL {solvedToday ? '✓' : '·'}</span>
+          <span className={done.signal ? 'is-done' : ''}>SIGNAL {done.signal ? '✓' : '·'}</span>
+          <span className={done.oracle ? 'is-done' : ''}>ORACLE {done.oracle ? '✓' : '·'}</span>
+          <span className={done.uplink ? 'is-done' : ''}>UPLINK {done.uplink ? '✓' : '·'}</span>
           <span className={remainingToday(qr, now) < DROP_CAP ? 'is-done' : ''}>
-            QR {remainingToday(qr, now)}/{DROP_CAP}
+            BONUS DROPS {DROP_CAP - remainingToday(qr, now)}/{DROP_CAP}
           </span>
           {streak.atRisk ? <span className="is-risk">STREAK AT RISK</span> : null}
         </div>
@@ -106,6 +116,11 @@ export function Sys() {
             </div>
           ))}
         </dl>
+        <div className="ui-row">
+          <Button compact variant="ghost" onClick={openIntro}>
+            REPLAY INTRO
+          </Button>
+        </div>
         <p className="ui-hint">read from this device · nothing leaves your phone</p>
       </div>
     </section>

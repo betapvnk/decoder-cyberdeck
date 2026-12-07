@@ -89,11 +89,15 @@ out.push('3 tracks in order, official A Greater Simulation lyrics, timed cues as
 {
   let p = emptyProgress()
   assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0], 'fresh install: only Bolt in the Dark')
-  // First Signal of the Day unlocks Ghost Meets Machine
+  // Solving a signal alone no longer opens track 2: it opens when the first full day (3 tasks) is done
   const sig = dailySignal('2026-12-05', SIGNALS, SIGNAL_KEYS)
   p = solveSignal(p, sig, sig.plain).progress
   assert.equal(p.solved.length, 1)
-  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0, 1], 'signals >= 1 unlocks track 2')
+  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0], 'one signal is not a finished day')
+  // Finishing day 1 (best streak 1) unlocks Ghost Meets Machine
+  p = { ...p, streak: { ...p.streak, current: 1, best: 1, lastDay: '2026-12-05' } }
+  p = applyUnlocks(p, UNLOCKS, rel - 1e9, rel).progress
+  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0, 1], 'day 1 unlocks track 2')
   // A Greater Simulation never unlocks by streak/signals/release, only by code
   const rich = { ...p, solved: Array.from({ length: 40 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`), streak: { ...p.streak, best: 99 } }
   assert.ok(!applyUnlocks(rich, UNLOCKS, rel + 1e9, rel).progress.unlocked.includes('track-03'))

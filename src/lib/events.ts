@@ -34,7 +34,7 @@ export const EVENT_CAP = 400
 
 export const EVENT_LABEL: Record<EventKind, string> = {
   unlock: 'UNLOCK',
-  code: 'CODE',
+  code: 'SECRET',
   skin: 'SKIN',
   streak: 'STREAK',
   signal: 'SIGNAL',
@@ -43,7 +43,7 @@ export const EVENT_LABEL: Record<EventKind, string> = {
   pulse: 'PULSE',
   residue: 'RESIDUE',
   uplink: 'UPLINK',
-  drop: 'DROP',
+  drop: 'BONUS',
 }
 
 const GROUPS: Record<EventKind, EventGroup> = {
@@ -140,7 +140,10 @@ export function diffProgress(prev: Progress, next: Progress, ms: number, h: Diff
   }
   if (next.streak.lastDay && next.streak.lastDay !== prev.streak.lastDay && next.streak.current > 0) {
     const n = next.streak.current
-    add(next.streak.lastDay, 'streak', `DAY LOGGED · STREAK ${pad(n)}${n === next.streak.best && n > 1 ? ' · BEST' : ''}`)
+    add(next.streak.lastDay, 'streak', `DAY COMPLETE · STREAK ${pad(n)}${n === next.streak.best && n > 1 ? ' · BEST' : ''}`)
+  }
+  if (next.streak.passDay && next.streak.passDay !== prev.streak.passDay) {
+    add(`pass:${next.streak.passDay}`, 'streak', 'FREE PASS USED · STREAK SAVED')
   }
   if (next.skin !== prev.skin) add(`${next.skin}:${ms}`, 'skin', `SKIN SET · ${next.skin.toUpperCase()}`)
   return out
@@ -184,7 +187,7 @@ export function backfillEvents(input: BackfillInput): DeckEvent[] {
   }
   p.solved.forEach((day, i) => out.push({ id: `signal:${day}`, t: dayNoon(day), day: true, k: 'signal', m: `SIGNAL DECODED · ${pad(i + 1)} SOLVED` }))
   if (p.streak.lastDay && p.streak.current > 0) {
-    out.push({ id: `streak:${p.streak.lastDay}`, t: dayNoon(p.streak.lastDay), day: true, k: 'streak', m: `DAY LOGGED · STREAK ${pad(p.streak.current)}` })
+    out.push({ id: `streak:${p.streak.lastDay}`, t: dayNoon(p.streak.lastDay), day: true, k: 'streak', m: `DAY COMPLETE · STREAK ${pad(p.streak.current)}` })
   }
   for (const r of input.pulse) {
     const t = parseStamp(r.at)

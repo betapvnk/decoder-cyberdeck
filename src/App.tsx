@@ -5,6 +5,8 @@ import { UpdateNotice } from './components/UpdateNotice'
 import { Header } from './components/Header'
 import { Toolbar } from './components/Toolbar'
 import { NowPlaying } from './components/NowPlaying'
+import { DayComplete } from './components/DayComplete'
+import { FirstRunIntro } from './components/FirstRunIntro'
 import { DeckRouteProvider, useDeckRoute } from './hooks/useDeckRoute'
 import { Logs } from './screens/Logs'
 import { Oracle } from './screens/Oracle'
@@ -31,10 +33,14 @@ function Deck() {
     <div className="stage">
       <div className="deck" data-screen={screen}>
         <Header />
-        <main className="deck-body">
-          <Screen />
-          <NowPlaying />
-        </main>
+        <div className="deck-body-wrap">
+          <main className="deck-body">
+            <Screen />
+            <NowPlaying />
+          </main>
+          <DayComplete />
+          <FirstRunIntro />
+        </div>
         <Toolbar active={screen} onNavigate={navigate} />
         <CrtFilter />
         <UpdateNotice />

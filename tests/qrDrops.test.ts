@@ -163,7 +163,9 @@ const day2 = at('2026-12-06T00:00:01')
     else assert.equal(r.drop.unlocked.includes(FIELD_NOTE_ID), false)
   }
   assert.ok(s.relics.length >= 1 && s.relics.length <= QR_RELICS.length)
-  assert.match(dropLogLine({ kind: 'relic', title: 'RELIC', body: s.relics[0]!, unlocked: [] }), /QR DROP · RELIC/)
+  assert.match(dropLogLine({ kind: 'relic', title: 'RELIC', body: s.relics[0]!, unlocked: [] }), /BONUS DROP · SCAN · RARE FIND/)
+  assert.match(dropLogLine({ kind: 'shard', title: 'S', body: 'X', unlocked: [], progress: { have: 1, cost: 3, label: 'SKIN // AMBER' } }, 'UPLINK'), /^BONUS DROP · UPLINK · CLOSER TO SKIN \/\/ AMBER$/)
+  assert.doesNotMatch(dropLogLine({ kind: 'shard', title: 'S', body: 'X', unlocked: [], progress: { have: 1, cost: 3, label: 'SKIN // AMBER' } }), /SHARD|\d\/\d/, 'no shard counters in the feed')
 }
 
 // --- sanitize drops junk, keeps hex hashes, resets used when day is missing ---
@@ -200,6 +202,6 @@ console.log('qrDrops: ok')
   assert.equal(awarded.state.total, 0)
   assert.equal(awarded.state.seen.length, 0)
   assert.ok(awarded.state.whispers.length >= 1)
-  assert.match(dropLogLine(awarded.drop, 'UPLINK'), /UPLINK DROP · WHISPER/)
+  assert.match(dropLogLine(awarded.drop, 'UPLINK'), /BONUS DROP · UPLINK · ORACLE WHISPER/)
 }
 

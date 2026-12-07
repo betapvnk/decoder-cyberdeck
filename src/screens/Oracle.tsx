@@ -244,10 +244,12 @@ export function Oracle() {
     })
     const logged = logOraclePull()
     setStreakNote(
-      logged.counted
+      logged.checked || logged.completed
         ? [
-            `DAY LOGGED · ${formatStreak(logged.streak)}${logged.graceUsed ? ' · GRACE DAY USED' : ''}`,
-            ...logged.newly.map((id) => `UNLOCKED → ${unlockTitle(id)} · SEE ARCHIVE`),
+            logged.completed
+              ? `DAY COMPLETE · ${formatStreak(logged.streak)}${logged.passUsed ? ' · FREE PASS USED' : ''}`
+              : 'TODAY: ASK THE ORACLE ✓ · FINISH THE OTHER TASKS TO COUNT THE DAY',
+            ...logged.newly.map((id) => `UNLOCKED → ${unlockTitle(id)} · SEE REWARDS`),
           ]
         : [],
     )
@@ -343,7 +345,7 @@ export function Oracle() {
     <section className="screen screen-oracle">
       <header className="screen-title">
         <span>
-          ORACLE <span className="tag">DAILY PULL</span>
+          ORACLE <span className="tag">DAILY ASK</span>
         </span>
         <div className="screen-title-actions">
           <Button
@@ -363,7 +365,7 @@ export function Oracle() {
         <span className="oracle-streak-count">{formatStreak(streak.current)}</span>
         <span>
           BEST {String(streak.best).padStart(2, '0')} ·{' '}
-          {streak.pulledToday ? 'TODAY LOGGED' : streak.atRisk ? 'PULL TODAY TO KEEP IT' : 'FIRST PULL OF THE DAY COUNTS'}
+          {streak.doneToday ? 'TODAY COMPLETE' : streak.atRisk ? 'FINISH TODAY\'S 3 TASKS TO KEEP IT' : 'ASKING THE ORACLE IS 1 OF YOUR 3 DAILY TASKS'}
         </span>
       </p>
 
@@ -439,7 +441,7 @@ export function Oracle() {
             })}
           </div>
           <Button className="oracle-consult" onClick={consult} disabled={busy}>
-            {busy ? 'CONSULTING…' : 'CONSULT'}
+            {busy ? 'ASKING…' : 'ASK THE ORACLE'}
           </Button>
           {consulting ? (
             <div className="oracle-reading oracle-status" aria-live="polite">

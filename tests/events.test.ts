@@ -17,7 +17,7 @@ const helpers: DiffHelpers = {
 // --- diff: solving a signal that also unlocks something, on a new day ---
 {
   const prev = emptyProgress()
-  const next = { ...prev, solved: ['2026-12-05'], unlocked: ['track-02'], pulls: 1, streak: { current: 1, best: 1, lastDay: '2026-12-05', graceWeek: null } }
+  const next = { ...prev, solved: ['2026-12-05'], unlocked: ['track-02'], pulls: 1, streak: { current: 1, best: 1, lastDay: '2026-12-05', passDay: null } }
   const ev = diffProgress(prev, next, at('2026-12-05T20:00:00'), helpers)
   assert.deepEqual(ev.map((e) => e.k), ['signal', 'unlock', 'streak'])
   assert.equal(ev[1]!.m, 'UNLOCKED · TITLE track-02')
@@ -27,12 +27,12 @@ const helpers: DiffHelpers = {
 }
 // --- diff: code redeemed, streak continues, best flag, skin ---
 {
-  const prev = { ...emptyProgress(), streak: { current: 2, best: 2, lastDay: '2026-12-04', graceWeek: null } }
-  const next = { ...prev, codes: ['abcdef0123456789'], unlocked: ['track-03'], skin: 'amber' as const, streak: { current: 3, best: 3, lastDay: '2026-12-05', graceWeek: null } }
+  const prev = { ...emptyProgress(), streak: { current: 2, best: 2, lastDay: '2026-12-04', passDay: null } }
+  const next = { ...prev, codes: ['abcdef0123456789'], unlocked: ['track-03'], skin: 'amber' as const, streak: { current: 3, best: 3, lastDay: '2026-12-05', passDay: null } }
   const ev = diffProgress(prev, next, 5, helpers)
   assert.deepEqual(ev.map((e) => e.k), ['code', 'unlock', 'streak', 'skin'])
   assert.equal(ev[0]!.m, 'CODE REDEEMED · TITLE track-03')
-  assert.equal(ev[2]!.m, 'DAY LOGGED · STREAK 03 · BEST')
+  assert.equal(ev[2]!.m, 'DAY COMPLETE · STREAK 03 · BEST')
 }
 // --- the free first track unlocking at boot is silent ---
 {
@@ -40,9 +40,18 @@ const helpers: DiffHelpers = {
   const next = { ...prev, unlocked: ['track-01'] }
   assert.deepEqual(diffProgress(prev, next, 1, helpers), [])
 }
+// --- free pass shows up in the feed ---
+{
+  const prev = { ...emptyProgress(), streak: { current: 3, best: 3, lastDay: '2026-12-03', passDay: null } }
+  const next = { ...prev, streak: { current: 4, best: 4, lastDay: '2026-12-05', passDay: '2026-12-04' } }
+  const ev = diffProgress(prev, next, 1, helpers)
+  assert.deepEqual(ev.map((e) => e.m), ['DAY COMPLETE · STREAK 04 · BEST', 'FREE PASS USED · STREAK SAVED'])
+  assert.deepEqual(ev.map((e) => e.k), ['streak', 'streak'])
+}
+
 // --- same-day second consult does not log another streak line ---
 {
-  const prev = { ...emptyProgress(), pulls: 1, streak: { current: 1, best: 1, lastDay: '2026-12-05', graceWeek: null } }
+  const prev = { ...emptyProgress(), pulls: 1, streak: { current: 1, best: 1, lastDay: '2026-12-05', passDay: null } }
   const next = { ...prev, pulls: 2 }
   assert.deepEqual(diffProgress(prev, next, 5, helpers), [])
 }
@@ -83,7 +92,7 @@ const helpers: DiffHelpers = {
     solved: ['2026-12-03', '2026-12-04'],
     unlocked: ['track-01', 'track-02', 'track-03'],
     codes: ['abcdef0123456789'],
-    streak: { current: 2, best: 2, lastDay: '2026-12-04', graceWeek: null },
+    streak: { current: 2, best: 2, lastDay: '2026-12-04', passDay: null },
   }
   const ev = backfillEvents({
     progress: p,

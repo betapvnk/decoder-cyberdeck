@@ -1,16 +1,26 @@
 /**
- * Album-layer progress: daily Oracle streak, Signal of the Day, code unlocks,
- * countdown. Pure functions over a plain JSON object (persisted by
+ * Album-layer progress: the daily TODAY checklist and its one streak (with a weekly free pass),
+ * Signal of the Day, code unlocks, countdown. Pure functions over a plain JSON object (persisted by
  * src/hooks/useProgress.ts under decoder:v1:progress). Unit-tested.
  *
  * Days are LOCAL calendar days ("YYYY-MM-DD" from the device clock).
  */
-import type { SkinId, UnlockItem } from '../data/album'
+import type { RoadStop, SkinId, UnlockItem } from '../data/album'
 import { applyCipher, type CipherId } from './textCodec.ts'
+
+/** The three daily tasks. A day is COMPLETE when all three are done; only complete days count toward the streak. */
+export type TaskId = 'signal' | 'oracle' | 'uplink'
+export const TASKS: readonly TaskId[] = ['signal', 'oracle', 'uplink']
+
+/** One free pass per this many days: a single missed day is forgiven instead of resetting the streak. */
+export const PASS_EVERY_DAYS = 7
 
 export type Progress = {
   v: 1
-  streak: { current: number; best: number; lastDay: string | null; graceWeek: string | null }
+  /** `lastDay` = last COMPLETE day. `passDay` = the missed day the free pass covered (null = never used). */
+  streak: { current: number; best: number; lastDay: string | null; passDay: string | null }
+  /** Tasks done on `day` (local). Resets itself when the day changes. */
+  daily: { day: string | null; done: TaskId[] }
   pulls: number
   /** Day keys whose signal was solved. */
   solved: string[]
@@ -21,7 +31,7 @@ export type Progress = {
 }
 
 export function emptyProgress(): Progress {
-  return { v: 1, streak: { current: 0, best: 0, lastDay: null, graceWeek: null }, pulls: 0, solved: [], unlocked: [], codes: [], skin: 'phosphor' }
+  return { v: 1, streak: { current: 0, best: 0, lastDay: null, passDay: null }, daily: { day: null, done: [] }, pulls: 0, solved: [], unlocked: [], codes: [], skin: 'phosphor' }
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -33,6 +43,7 @@ export function sanitizeProgress(raw: unknown): Progress {
   if (!raw || typeof raw !== 'object') return base
   const r = raw as Partial<Progress>
   const s = (r.streak ?? {}) as Partial<Progress['streak']>
+  const d = (r.daily ?? {}) as Partial<Progress['daily']>
   const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
   return {
@@ -41,7 +52,12 @@ export function sanitizeProgress(raw: unknown): Progress {
       current: num(s.current),
       best: Math.max(num(s.best), num(s.current)),
       lastDay: typeof s.lastDay === 'string' && DAY_RE.test(s.lastDay) ? s.lastDay : null,
-      graceWeek: typeof s.graceWeek === 'string' ? s.graceWeek : null,
+      // Migration: the old ISO-week `graceWeek` is dropped, so every existing streak starts with a fresh free pass.
+      passDay: typeof s.passDay === 'string' && DAY_RE.test(s.passDay) ? s.passDay : null,
+    },
+    daily: {
+      day: typeof d.day === 'string' && DAY_RE.test(d.day) ? d.day : null,
+      done: [...new Set(strs(d.done).filter((t): t is TaskId => (TASKS as readonly string[]).includes(t)))],
     },
     pulls: num(r.pulls),
     solved: [...new Set(strs(r.solved).filter((d) => DAY_RE.test(d)))],
@@ -75,59 +91,132 @@ export function weekKey(key: string): string {
   return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
 }
 
+/** Inverse of dayNumber. */
+export function dayFromNumber(n: number): string {
+  const d = new Date(n * 86_400_000)
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+}
+
 // ---------- streak ----------
 
-export type PullResult = { progress: Progress; counted: boolean; graceUsed: boolean }
+/** Days until the free pass is back (0 = ready). */
+export function passBackIn(passDay: string | null, today: string): number {
+  if (!passDay) return 0
+  return Math.max(0, PASS_EVERY_DAYS - (dayNumber(today) - dayNumber(passDay)))
+}
+
+/** The checklist for a local day. Signal also counts when it was solved any other way (Terminal `solve`). */
+export function tasksDone(p: Progress, ms = Date.now()): Record<TaskId, boolean> {
+  const today = dayKey(ms)
+  const marked = p.daily.day === today ? p.daily.done : []
+  return {
+    signal: p.solved.includes(today) || marked.includes('signal'),
+    oracle: marked.includes('oracle'),
+    uplink: marked.includes('uplink'),
+  }
+}
+
+export function tasksCount(done: Record<TaskId, boolean>): number {
+  return TASKS.filter((t) => done[t]).length
+}
+
+export type TaskResult = {
+  progress: Progress
+  /** The task was newly checked off. */
+  checked: boolean
+  /** This action finished the day and moved the streak. */
+  completed: boolean
+  passUsed: boolean
+}
 
 /**
- * Log an Oracle consult. Only the first consult of a local day counts.
- * Consecutive day → +1. Missed exactly one day → grace (once per ISO week) keeps it alive.
- * Otherwise the streak restarts at 1.
+ * Check off a task for the local day of `ms`. When the third task lands, the day is COMPLETE:
+ * consecutive day → +1; one missed day → the free pass covers it (once per 7 days) and the streak
+ * still grows; anything else restarts at 1. A day only ever counts once.
  */
-export function recordPull(p: Progress, ms = Date.now()): PullResult {
+export function recordTask(p: Progress, task: TaskId, ms = Date.now()): TaskResult {
   const today = dayKey(ms)
-  const { streak } = p
-  if (streak.lastDay === today) return { progress: { ...p, pulls: p.pulls + 1 }, counted: false, graceUsed: false }
+  const sameDay = p.daily.day === today
+  const before = tasksDone(p, ms)
+  const base: Progress = sameDay ? p : { ...p, daily: { day: today, done: [] } }
+  const checked = !before[task]
+  const withTask: Progress = base.daily.done.includes(task) ? base : { ...base, daily: { day: today, done: [...base.daily.done, task] } }
+  const done = tasksDone(withTask, ms)
+  if (tasksCount(done) < TASKS.length || withTask.streak.lastDay === today) {
+    return { progress: withTask, checked, completed: false, passUsed: false }
+  }
+  const { streak } = withTask
   let current = 1
-  let graceWeek = streak.graceWeek
-  let graceUsed = false
+  let passDay = streak.passDay
+  let passUsed = false
   if (streak.lastDay) {
     const gap = dayNumber(today) - dayNumber(streak.lastDay)
     if (gap === 1) current = streak.current + 1
-    else if (gap === 2 && streak.graceWeek !== weekKey(today)) {
+    else if (gap === 2 && passBackIn(streak.passDay, today) === 0) {
       current = streak.current + 1
-      graceWeek = weekKey(today)
-      graceUsed = true
+      passDay = dayFromNumber(dayNumber(today) - 1)
+      passUsed = true
     }
   }
   return {
-    progress: {
-      ...p,
-      pulls: p.pulls + 1,
-      streak: { current, best: Math.max(streak.best, current), lastDay: today, graceWeek },
-    },
-    counted: true,
-    graceUsed,
+    progress: { ...withTask, streak: { current, best: Math.max(streak.best, current), lastDay: today, passDay } },
+    checked,
+    completed: true,
+    passUsed,
   }
 }
 
-export type StreakStatus = { current: number; best: number; pulledToday: boolean; atRisk: boolean; graceAvailable: boolean }
+export type StreakStatus = {
+  current: number
+  best: number
+  /** Today's three tasks are all done. */
+  doneToday: boolean
+  /** The streak is alive but today's tasks are still open. */
+  atRisk: boolean
+  passAvailable: boolean
+  /** Days until the free pass is back (0 when ready). */
+  passBackIn: number
+  /** The pass saved the streak on the last missed day (shown as FREE PASS USED). */
+  passUsedRecently: boolean
+  /** Yesterday was missed; finishing today lets the free pass cover it. */
+  passWillCover: boolean
+}
 
-/** The streak as it stands right now (a missed run shows as 0 until the next pull). */
+/** The streak as it stands right now (a missed run shows as 0 until the next complete day). */
 export function streakStatus(p: Progress, ms = Date.now()): StreakStatus {
   const today = dayKey(ms)
-  const { lastDay, current, best, graceWeek } = p.streak
-  const graceAvailable = graceWeek !== weekKey(today)
-  if (!lastDay) return { current: 0, best, pulledToday: false, atRisk: false, graceAvailable }
+  const { lastDay, current, best, passDay } = p.streak
+  const back = passBackIn(passDay, today)
+  const common = { best, passAvailable: back === 0, passBackIn: back, passUsedRecently: !!passDay && dayNumber(today) - dayNumber(passDay) <= 2, passWillCover: false }
+  if (!lastDay) return { ...common, current: 0, doneToday: false, atRisk: false }
   const gap = dayNumber(today) - dayNumber(lastDay)
-  if (gap <= 0) return { current, best, pulledToday: true, atRisk: false, graceAvailable }
-  if (gap === 1) return { current, best, pulledToday: false, atRisk: true, graceAvailable }
-  if (gap === 2 && graceAvailable) return { current, best, pulledToday: false, atRisk: true, graceAvailable }
-  return { current: 0, best, pulledToday: false, atRisk: false, graceAvailable }
+  if (gap <= 0) return { ...common, current, doneToday: true, atRisk: false }
+  if (gap === 1) return { ...common, current, doneToday: false, atRisk: true }
+  if (gap === 2 && back === 0) return { ...common, current, doneToday: false, atRisk: true, passWillCover: true }
+  return { ...common, current: 0, doneToday: false, atRisk: false }
 }
 
 export function formatStreak(n: number): string {
-  return `STREAK ${String(n).padStart(2, '0')} ${n > 0 ? '▲' : '·'}`
+  return `${n > 0 ? '▲' : '·'} ${n} DAY STREAK`
+}
+
+/** Unlock road: the days you are walking toward, mapped onto ARCHIVE items. */
+export type RoadStatus = {
+  stops: (RoadStop & { reached: boolean; unlocked: boolean; next: boolean })[]
+  next: { stop: RoadStop; inDays: number } | null
+}
+
+export function roadStatus(p: Progress, road: readonly RoadStop[], ms = Date.now()): RoadStatus {
+  const st = streakStatus(p, ms)
+  const firstOpen = road.findIndex((r) => !(p.unlocked.includes(r.id) || p.streak.best >= r.days))
+  const stops = road.map((r, i) => ({
+    ...r,
+    unlocked: p.unlocked.includes(r.id),
+    reached: p.unlocked.includes(r.id) || p.streak.best >= r.days,
+    next: i === firstOpen,
+  }))
+  const open = road[firstOpen]
+  return { stops, next: open ? { stop: open, inDays: Math.max(1, open.days - st.current) } : null }
 }
 
 // ---------- unlocks ----------
@@ -165,17 +254,17 @@ export function requirementLabel(item: UnlockItem): string {
   const r = item.requirement
   switch (r.type) {
     case 'streak':
-      return `${r.days}-DAY ORACLE STREAK`
+      return `${r.days}-DAY STREAK`
     case 'signals':
-      return `SOLVE ${r.count} SIGNALS`
+      return `DECODE ${r.count} DAILY SIGNALS`
     case 'code':
-      return 'SCAN A CODE FOUND IN THE WILD'
+      return 'SCAN A SECRET CODE FOUND IN THE WILD'
     case 'release':
       return 'RELEASE DAY'
     case 'free':
       return 'FREE'
     case 'drops':
-      return `SCAN ${r.count} FIELD CODES`
+      return 'KEEP SCANNING QR CODES FOR BONUS DROPS'
   }
 }
 

@@ -1,11 +1,9 @@
-import { ORACLE_ECHOES, QR_RELICS, SIGNALS, SKINS, TRACKS, UNLOCKS, type UnlockItem, type UnlockKind } from '../../data/album'
+import { SKINS, TRACKS, UNLOCKS, type UnlockItem, type UnlockKind } from '../../data/album'
 import { useDeckRoute } from '../../hooks/useDeckRoute'
 import { pause, playIndex, usePlayer } from '../../lib/player'
 import { setSkin, useProgress } from '../../hooks/useProgress'
 import { Button } from '../../components/ui/Button'
 import { formatStreak, requirementLabel, streakStatus, type Progress } from '../../lib/progress'
-import { useQrDrops } from '../../hooks/useQrDrops'
-import { nextShardTarget, shardCost } from '../../lib/qrDrops'
 
 const SECTIONS: { kind: UnlockKind; label: string }[] = [
   { kind: 'track', label: 'TRACKS' },
@@ -14,24 +12,18 @@ const SECTIONS: { kind: UnlockKind; label: string }[] = [
   { kind: 'message', label: 'MESSAGES' },
 ]
 
-function progressHint(item: UnlockItem, p: Progress, shards: Record<string, number>, drops: number): string | null {
+function progressHint(item: UnlockItem, p: Progress): string | null {
   const r = item.requirement
-  const parts: string[] = []
-  if (r.type === 'streak') parts.push(`${Math.min(p.streak.best, r.days)}/${r.days} STREAK`)
-  if (r.type === 'signals') parts.push(`${Math.min(p.solved.length, r.count)}/${r.count} SIGNALS`)
-  if (r.type === 'drops') parts.push(`${Math.min(drops, r.count)}/${r.count}`)
-  const cost = shardCost(item)
-  if (cost != null) parts.push(`${Math.min(cost, shards[item.id] ?? 0)}/${cost} QR SHARDS`)
-  return parts.length ? parts.join(' · ') : null
+  if (r.type === 'streak') return `${Math.min(p.streak.best, r.days)}/${r.days} DAYS`
+  if (r.type === 'signals') return `${Math.min(p.solved.length, r.count)}/${r.count} SIGNALS`
+  return null
 }
 
 export function ArchiveTool() {
   const p = useProgress()
-  const qr = useQrDrops()
   const player = usePlayer()
   const { navigate } = useDeckRoute()
   const streak = streakStatus(p)
-  const shard = nextShardTarget(p, qr)
   const total = UNLOCKS.length
   const have = UNLOCKS.filter((u) => p.unlocked.includes(u.id)).length
 
@@ -39,23 +31,18 @@ export function ArchiveTool() {
     <div className="tool-body archive">
       <div className="archive-summary">
         <span>
-          UNLOCKED <strong>{have}/{total}</strong>
+          REWARDS <strong>{have}/{total}</strong>
         </span>
         <span>{formatStreak(streak.current)}</span>
         <span>
-          SIGNALS <strong>{String(p.solved.length).padStart(2, '0')}</strong>
+          SIGNALS DECODED <strong>{String(p.solved.length).padStart(2, '0')}</strong>
         </span>
       </div>
 
-      <section className="archive-field" aria-label="Field finds">
-        <p className="ui-label">FIELD FINDS</p>
+      <section className="archive-field" aria-label="Bonus drops">
+        <p className="ui-label">BONUS DROPS</p>
         <p className="archive-text">
-          FRAGMENTS {String(qr.fragments.length).padStart(2, '0')}/{String(SIGNALS.length).padStart(2, '0')}
-          {' · '}
-          WHISPERS {String(qr.whispers.length).padStart(2, '0')}/{String(ORACLE_ECHOES.length).padStart(2, '0')}
-          {' · '}
-          RELICS {String(qr.relics.length).padStart(2, '0')}/{String(QR_RELICS.length).padStart(2, '0')}
-          {shard ? ` · SHARDS ON ${shard.title} ${String(shard.have).padStart(2, '0')}/${String(shard.cost).padStart(2, '0')}` : ''}
+          Scan any QR code or finish an Uplink for a bonus drop. Some drops move you closer to a locked reward.
         </p>
       </section>
 
@@ -90,7 +77,7 @@ export function ArchiveTool() {
             <ul className="archive-list">
               {items.map((item) => {
                 const open = p.unlocked.includes(item.id)
-                const hint = progressHint(item, p, qr.shards, qr.total)
+                const hint = progressHint(item, p)
                 return (
                   <li key={item.id} className={open ? 'archive-item is-open' : 'archive-item'}>
                     {open ? (

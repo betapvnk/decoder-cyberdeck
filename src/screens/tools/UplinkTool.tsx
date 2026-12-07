@@ -4,6 +4,8 @@ import { Button } from '../../components/ui/Button'
 import { Chip } from '../../components/ui/Chip'
 import { Toggle } from '../../components/ui/Toggle'
 import { logEvent } from '../../hooks/useEvents'
+import { completeTask, useProgress } from '../../hooks/useProgress'
+import { tasksDone } from '../../lib/progress'
 import { STORAGE_CAPS, STORAGE_KEYS, capEnd, usePersistentState } from '../../hooks/usePersistentState'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { applyPoolDrop } from '../../hooks/useQrDrops'
@@ -124,6 +126,7 @@ export function UplinkTool() {
   const progress = phaseProgress(session, now)
   const today = localDay(now)
   const stats = useMemo(() => uplinkStats(log, today), [log, today])
+  const album = useProgress()
   const rank = useMemo(() => signalRank(log.length), [log.length])
   const dots = sessionDots(session)
   const busy = session.status !== 'idle'
@@ -157,6 +160,7 @@ export function UplinkTool() {
       }
       for (const e of additions) {
         logEvent('uplink', `FOCUS COMPLETE · ${Math.max(1, Math.round(e.durationMs / 60_000))} MIN`, { id: e.id, t: e.endedAt })
+        completeTask('uplink', e.endedAt)
       }
       announce(events)
     },
@@ -360,7 +364,7 @@ export function UplinkTool() {
 
       <div className="uplink-fun">
         <p className="uplink-strength" aria-label={`Signal strength ${rank.name}, ${rank.bars} of ${rank.total} bars`}>
-          <span className="uplink-fun-k">SIGNAL</span>
+          <span className="uplink-fun-k">STRENGTH</span>
           <span className="uplink-bars" aria-hidden="true">
             {Array.from({ length: rank.total }, (_, i) => (
               <span key={i} className={i < rank.bars ? 'uplink-bar is-on' : 'uplink-bar'} />
@@ -368,14 +372,15 @@ export function UplinkTool() {
           </span>
           <span className="uplink-rank">{rank.name}</span>
         </p>
-        <p className={`uplink-streak${stats.streak ? ' is-hot' : ''}`} aria-label={`Uplink streak ${stats.streak} ${stats.streak === 1 ? 'day' : 'days'}`}>
-          <span className="uplink-flame" aria-hidden="true">
-            ▲
-          </span>
-          <span className="uplink-fun-k">STREAK</span>
+        <p className={`uplink-streak${stats.streak ? ' is-hot' : ''}`} aria-label={`Focus days in a row: ${stats.streak}`}>
+          <span className="uplink-fun-k">FOCUS DAYS</span>
           <span className="uplink-streak-n">{stats.streak}</span>
         </p>
       </div>
+
+      <p className="ui-hint uplink-today-hint">
+        {tasksDone(album).uplink ? 'TODAY: RUN ONE UPLINK ✓ DONE' : 'TODAY: FINISH ONE FOCUS SESSION TO TICK OFF "RUN ONE UPLINK"'}
+      </p>
 
       <div className={`ui-chip-row uplink-presets${busy ? " is-locked" : ""}`} role="group" aria-label="Focus length">
         {PRESET_CHIPS.map((chip) => (
