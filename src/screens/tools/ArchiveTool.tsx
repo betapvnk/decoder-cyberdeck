@@ -42,7 +42,7 @@ export function ArchiveTool() {
       <section className="archive-field" aria-label="Bonus drops">
         <p className="ui-label">BONUS DROPS</p>
         <p className="archive-text">
-          Scan any QR code or finish an Uplink for a bonus drop. Some drops move you closer to a locked reward.
+          Scan any QR code for a bonus drop. Some drops move you closer to a locked reward.
         </p>
       </section>
 

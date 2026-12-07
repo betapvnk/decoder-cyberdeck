@@ -379,7 +379,7 @@ export function UplinkTool() {
       </div>
 
       <p className="ui-hint uplink-today-hint">
-        {tasksDone(album).uplink ? 'TODAY: RUN ONE UPLINK ✓ DONE' : 'TODAY: FINISH ONE FOCUS SESSION TO TICK OFF "RUN ONE UPLINK"'}
+        {tasksDone(album).play ? 'TODAY: RUN ONE UPLINK ✓ DONE' : 'TODAY: FINISH ONE FOCUS SESSION TO TICK OFF "RUN ONE UPLINK"'}
       </p>
 
       <div className={`ui-chip-row uplink-presets${busy ? " is-locked" : ""}`} role="group" aria-label="Focus length">

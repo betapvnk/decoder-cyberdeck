@@ -47,7 +47,7 @@ export function EarlyAccessPanel({ open, onClose }: Props) {
   const streakCopy = (() => {
     const head = `${formatStreak(st.current)} · best ${st.best}`
     if (st.current === 0 && st.best === 0) {
-      return `${head}. Do your 3 tasks on TODAY (decode the signal, ask the Oracle, run one Uplink) and the first reward lands on day 1.`
+      return `${head}. Do your 3 tasks on TODAY (decode the signal, ask the Oracle, play a song) and the first reward lands on day 1.`
     }
     const keep = st.doneToday
       ? 'Today is complete.'

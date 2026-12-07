@@ -9,8 +9,19 @@ import type { RoadStop, SkinId, UnlockItem } from '../data/album'
 import { applyCipher, type CipherId } from './textCodec.ts'
 
 /** The three daily tasks. A day is COMPLETE when all three are done; only complete days count toward the streak. */
-export type TaskId = 'signal' | 'oracle' | 'uplink'
-export const TASKS: readonly TaskId[] = ['signal', 'oracle', 'uplink']
+export type TaskId = 'signal' | 'oracle' | 'play'
+export const TASKS: readonly TaskId[] = ['signal', 'oracle', 'play']
+
+/** Real playback seconds needed to tick "Play a song". */
+export const PLAY_TASK_SEC = 30
+
+/** Old task ids that still count toward the current third task so a mid-day update does not undo today. */
+const TASK_ALIASES: Readonly<Record<string, TaskId>> = { uplink: 'play' }
+
+function asTask(id: string): TaskId | null {
+  if ((TASKS as readonly string[]).includes(id)) return id as TaskId
+  return TASK_ALIASES[id] ?? null
+}
 
 /** One free pass per this many days: a single missed day is forgiven instead of resetting the streak. */
 export const PASS_EVERY_DAYS = 7
@@ -19,8 +30,8 @@ export type Progress = {
   v: 1
   /** `lastDay` = last COMPLETE day. `passDay` = the missed day the free pass covered (null = never used). */
   streak: { current: number; best: number; lastDay: string | null; passDay: string | null }
-  /** Tasks done on `day` (local). Resets itself when the day changes. */
-  daily: { day: string | null; done: TaskId[] }
+  /** Tasks done on `day` (local). Resets itself when the day changes. `listenSec` is real playback credited today. */
+  daily: { day: string | null; done: TaskId[]; listenSec: number }
   pulls: number
   /** Day keys whose signal was solved. */
   solved: string[]
@@ -31,7 +42,7 @@ export type Progress = {
 }
 
 export function emptyProgress(): Progress {
-  return { v: 1, streak: { current: 0, best: 0, lastDay: null, passDay: null }, daily: { day: null, done: [] }, pulls: 0, solved: [], unlocked: [], codes: [], skin: 'phosphor' }
+  return { v: 1, streak: { current: 0, best: 0, lastDay: null, passDay: null }, daily: { day: null, done: [], listenSec: 0 }, pulls: 0, solved: [], unlocked: [], codes: [], skin: 'phosphor' }
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -57,7 +68,8 @@ export function sanitizeProgress(raw: unknown): Progress {
     },
     daily: {
       day: typeof d.day === 'string' && DAY_RE.test(d.day) ? d.day : null,
-      done: [...new Set(strs(d.done).filter((t): t is TaskId => (TASKS as readonly string[]).includes(t)))],
+      done: [...new Set(strs(d.done).map((t) => asTask(t)).filter((t): t is TaskId => t != null))],
+      listenSec: num(d.listenSec),
     },
     pulls: num(r.pulls),
     solved: [...new Set(strs(r.solved).filter((d) => DAY_RE.test(d)))],
@@ -112,12 +124,50 @@ export function tasksDone(p: Progress, ms = Date.now()): Record<TaskId, boolean>
   return {
     signal: p.solved.includes(today) || marked.includes('signal'),
     oracle: marked.includes('oracle'),
-    uplink: marked.includes('uplink'),
+    play: marked.includes('play'),
   }
 }
 
 export function tasksCount(done: Record<TaskId, boolean>): number {
   return TASKS.filter((t) => done[t]).length
+}
+
+export type ListenResult = { progress: Progress; added: number; earned: boolean }
+
+/**
+ * Credit real playback seconds toward today's "Play a song" task. Crossing PLAY_TASK_SEC
+ * sets `earned`; the caller should then `recordTask(..., 'play')`. Seeks must be filtered
+ * by the caller (see listenDelta).
+ */
+export function recordListen(p: Progress, seconds: number, ms = Date.now()): ListenResult {
+  if (!(seconds > 0) || !Number.isFinite(seconds)) return { progress: p, added: 0, earned: false }
+  const today = dayKey(ms)
+  const sameDay = p.daily.day === today
+  const base: Progress = sameDay ? p : { ...p, daily: { day: today, done: [], listenSec: 0 } }
+  const before = base.daily.listenSec
+  const listenSec = before + seconds
+  const earned = before < PLAY_TASK_SEC && listenSec >= PLAY_TASK_SEC
+  return { progress: { ...base, daily: { ...base.daily, listenSec } }, added: seconds, earned }
+}
+
+/**
+ * How much of a currentTime jump is real playback, not a seek.
+ * Credit the overlap of the audio movement and the wall clock (plus a short slack
+ * for timer jitter). A seek jumps currentTime while almost no wall time passes;
+ * background or lock-screen playback advances both, so it still counts.
+ */
+export function listenDelta(opts: {
+  prevTime: number | null
+  nextTime: number
+  wallSec: number
+  playing: boolean
+  seeking: boolean
+}): number {
+  if (!opts.playing || opts.seeking || opts.prevTime == null) return 0
+  const audioD = opts.nextTime - opts.prevTime
+  if (!(audioD > 0) || !Number.isFinite(audioD)) return 0
+  const wall = Number.isFinite(opts.wallSec) ? Math.max(0, opts.wallSec) : 0
+  return Math.round(Math.min(audioD, wall + 0.35) * 1000) / 1000
 }
 
 export type TaskResult = {
@@ -138,9 +188,9 @@ export function recordTask(p: Progress, task: TaskId, ms = Date.now()): TaskResu
   const today = dayKey(ms)
   const sameDay = p.daily.day === today
   const before = tasksDone(p, ms)
-  const base: Progress = sameDay ? p : { ...p, daily: { day: today, done: [] } }
+  const base: Progress = sameDay ? p : { ...p, daily: { day: today, done: [], listenSec: 0 } }
   const checked = !before[task]
-  const withTask: Progress = base.daily.done.includes(task) ? base : { ...base, daily: { day: today, done: [...base.daily.done, task] } }
+  const withTask: Progress = base.daily.done.includes(task) ? base : { ...base, daily: { ...base.daily, day: today, done: [...base.daily.done, task] } }
   const done = tasksDone(withTask, ms)
   if (tasksCount(done) < TASKS.length || withTask.streak.lastDay === today) {
     return { progress: withTask, checked, completed: false, passUsed: false }

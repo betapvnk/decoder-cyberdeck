@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { CODE_UNLOCKS, ROAD, SIGNALS, SIGNALS_PLACEHOLDER_COUNT, SIGNAL_KEYS, UNLOCKS, TRACKS } from '../src/data/album.ts'
 import {
   answerMatches, applyUnlocks, countdown, dailySignal, dayKey, emptyProgress, formatBannerClock, formatCountdown, hashCode,
-  nextStreakMilestone, dayFromNumber, dayNumber, passBackIn, recordTask, roadStatus, tasksCount, tasksDone,
+  nextStreakMilestone, dayFromNumber, dayNumber, passBackIn, PLAY_TASK_SEC, recordListen, recordTask, listenDelta, roadStatus, tasksCount, tasksDone,
   normalizeAnswer, parseUnlockPayload, redeemCode, sanitizeProgress, solveSignal, streakStatus, formatStreak,
   type Progress, type TaskId,
 } from '../src/lib/progress.ts'
@@ -16,7 +16,7 @@ const at = (s: string) => new Date(s).getTime() // local wall-clock (TZ above)
 /** Do all three daily tasks on a day (local noon-ish) and return the final result. */
 function finishDay(p: Progress, day: string) {
   let r = { progress: p, checked: false, completed: false, passUsed: false }
-  for (const [i, task] of (['oracle', 'uplink', 'signal'] as TaskId[]).entries()) {
+  for (const [i, task] of (['oracle', 'play', 'signal'] as TaskId[]).entries()) {
     r = recordTask(r.progress, task, at(`${day}T${String(9 + i).padStart(2, '0')}:00:00`))
   }
   return r
@@ -42,11 +42,11 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   const noon = at('2026-12-01T12:00:00')
   let r = recordTask(p, 'oracle', noon)
   assert.ok(r.checked && !r.completed); p = r.progress
-  assert.deepEqual(tasksDone(p, noon), { signal: false, oracle: true, uplink: false })
+  assert.deepEqual(tasksDone(p, noon), { signal: false, oracle: true, play: false })
   assert.equal(p.streak.current, 0, 'one task is not a day')
   r = recordTask(p, 'oracle', noon + 1000)
   assert.ok(!r.checked, 'same task twice is a no-op'); p = r.progress
-  r = recordTask(p, 'uplink', noon + 2000)
+  r = recordTask(p, 'play', noon + 2000)
   assert.ok(!r.completed); p = r.progress
   assert.equal(tasksCount(tasksDone(p, noon)), 2)
   // the signal counts straight from `solved` (Terminal `solve` writes only that)
@@ -61,7 +61,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.ok(!r.completed); assert.equal(r.progress.streak.current, 1)
   // tasks reset on a new local day
   const next = at('2026-12-02T00:05:00')
-  assert.deepEqual(tasksDone(p, next), { signal: false, oracle: false, uplink: false })
+  assert.deepEqual(tasksDone(p, next), { signal: false, oracle: false, play: false })
   // midnight boundary: 23:59 and 00:01 are different days
   const late = recordTask(emptyProgress(), 'oracle', at('2026-12-01T23:59:00')).progress
   assert.equal(tasksDone(late, at('2026-12-02T00:01:00')).oracle, false)
@@ -119,13 +119,13 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   const m = sanitizeProgress(old)
   assert.equal(m.streak.current, 12); assert.equal(m.streak.best, 20); assert.equal(m.streak.lastDay, '2026-12-05')
   assert.equal(m.streak.passDay, null, 'old ISO-week grace becomes a fresh free pass')
-  assert.deepEqual(m.daily, { day: null, done: [] })
+  assert.deepEqual(m.daily, { day: null, done: [], listenSec: 0 })
   assert.deepEqual(m.unlocked, ['track-01', 'skin-amber']); assert.equal(m.skin, 'amber'); assert.equal(m.pulls, 40)
   // the day the old rule already counted is never counted twice
   const today = at('2026-12-05T20:00:00')
   assert.equal(streakStatus(m, today).doneToday, true)
   let r = recordTask(m, 'oracle', today)
-  r = recordTask(r.progress, 'uplink', today)
+  r = recordTask(r.progress, 'play', today)
   r = recordTask(r.progress, 'signal', today)
   assert.equal(r.progress.streak.current, 12, 'no double count for a day the old rule already credited')
   // old streak alive since yesterday: finishing today continues it
@@ -134,8 +134,10 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.equal(r2.progress.streak.current, 13)
   // old best stays, junk daily/pass is coerced
   const j = sanitizeProgress({ streak: { current: 2, passDay: 'nope' }, daily: { day: 5, done: ['oracle', 'bogus', 'oracle'] } })
-  assert.equal(j.streak.passDay, null); assert.deepEqual(j.daily.done, ['oracle']); assert.equal(j.daily.day, null)
-  out.push('migration: old streak/best/lastDay/unlocks kept, graceWeek → fresh pass, no double count, junk coerced')
+  assert.equal(j.streak.passDay, null); assert.deepEqual(j.daily.done, ['oracle']); assert.equal(j.daily.day, null); assert.equal(j.daily.listenSec, 0)
+  const aliased = sanitizeProgress({ daily: { day: '2026-12-05', done: ['signal', 'uplink', 'oracle', 'uplink'] } })
+  assert.deepEqual(aliased.daily.done, ['signal', 'play', 'oracle'], 'old uplink task becomes play, no dups')
+  out.push('migration: old streak/best/lastDay/unlocks kept, graceWeek → fresh pass, no double count, junk coerced, uplink task aliases to play')
 }
 
 // --- unlock road ---
@@ -258,6 +260,42 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.equal(s.skin, 'phosphor')
   assert.deepEqual(s.solved, ['2026-12-01'])
   out.push('countdown format, TRANSMISSION LIVE + release unlock, storage sanitising')
+}
+
+
+// --- play a song: 30s of real playback, seeks ignored, uplink alias already covered ---
+{
+  let p = emptyProgress()
+  const noon = at('2026-12-01T12:00:00')
+  let r = recordListen(p, 10, noon)
+  assert.ok(!r.earned); p = r.progress
+  assert.equal(p.daily.listenSec, 10)
+  assert.equal(tasksDone(p, noon).play, false)
+  r = recordListen(p, 19.5, noon)
+  assert.ok(!r.earned, '29.5s is not enough'); p = r.progress
+  r = recordListen(p, 0.6, noon)
+  assert.ok(r.earned); p = r.progress
+  assert.ok(p.daily.listenSec >= PLAY_TASK_SEC)
+  const t = recordTask(p, 'play', noon)
+  assert.ok(t.checked && !t.completed)
+  assert.equal(t.progress.daily.listenSec, p.daily.listenSec, 'recording the task keeps listenSec')
+  // next day resets listen
+  const next = recordListen(t.progress, 5, at('2026-12-02T00:01:00'))
+  assert.equal(next.progress.daily.listenSec, 5)
+  assert.deepEqual(next.progress.daily.done, [])
+  // junk and zero are no-ops
+  assert.equal(recordListen(p, 0, noon).added, 0)
+  assert.equal(recordListen(p, -3, noon).added, 0)
+  // listenDelta: normal tick, seek, background catch-up
+  assert.equal(listenDelta({ prevTime: 10, nextTime: 10.4, wallSec: 0.4, playing: true, seeking: false }), 0.4)
+  assert.equal(listenDelta({ prevTime: 10, nextTime: 70, wallSec: 0.05, playing: true, seeking: true }), 0, 'seeking does not count')
+  const caught = listenDelta({ prevTime: 10, nextTime: 40, wallSec: 30, playing: true, seeking: false })
+  assert.equal(caught, 30, 'lock-screen: audio and wall both advanced')
+  const seekish = listenDelta({ prevTime: 10, nextTime: 70, wallSec: 0.05, playing: true, seeking: false })
+  assert.ok(seekish <= 0.4, 'a bare seek without the flag still credits almost nothing')
+  assert.equal(listenDelta({ prevTime: null, nextTime: 5, wallSec: 5, playing: true, seeking: false }), 0)
+  assert.equal(listenDelta({ prevTime: 10, nextTime: 10.4, wallSec: 0.4, playing: false, seeking: false }), 0)
+  out.push('play task: 30s real playback earns it, listenSec persists across recordTask, day rolls over, seek vs lock-screen deltas')
 }
 
 console.log(out.map((l) => `✓ ${l}`).join('\n'))

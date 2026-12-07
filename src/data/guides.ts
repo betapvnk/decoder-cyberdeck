@@ -62,7 +62,7 @@ export const GUIDES: Record<GuideId, Guide> = {
     ],
     see: [
       { label: 'COUNTDOWN BANNER', text: 'A blue two-line clock pinned under the title: COUNTDOWN TO DECODER ALBUM, ticking down to release. After release it reads TRANSMISSION LIVE with a LISTEN NOW link.' },
-      { label: 'TODAY CARD', text: 'Three big boxes: Decode today\'s signal, Ask the Oracle, Run one Uplink. When all three are ticked you get DAY COMPLETE and your streak goes up by one. Under them is your streak (▲ N DAY STREAK), your free pass, and the unlock road with a NEXT line.' },
+      { label: 'TODAY CARD', text: 'Three big boxes: Decode today\'s signal, Ask the Oracle, Play a song. When all three are ticked you get DAY COMPLETE and your streak goes up by one. Under them is your streak (▲ N DAY STREAK), your free pass, and the unlock road with a NEXT line.' },
       { label: 'FREE PASS', text: 'Everyone gets 1 free pass every 7 days. If you miss exactly one day, the pass covers it automatically and your streak keeps going (you will see FREE PASS USED). Miss two days in a row and the streak starts over.' },
       { label: 'EARLY ACCESS', text: 'Open it from the banner or with the countdown command. It shows your streak and the next reward, buttons to jump to the Oracle, today\'s signal, Scan and Rewards, and a coming-soon supporter unlock. The daily game stays free.' },
       { label: 'ALBUM COMMANDS', text: 'today shows your 3 tasks, signal shows today\'s coded message, solve <answer> submits it, countdown shows the album release clock and opens Early Access, redeem <code> enters a secret DECODER code, intro replays the welcome, and status includes your streak.' },
@@ -72,7 +72,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       },
       {
         label: 'COMMANDS',
-        text: 'help, status, scan, encode / decode (Base64), hash (SHA-256), calc <expr>, oracle, uplink, tune, ping, uptime, date, whoami, history, open <screen>, clear, and guide <screen>.',
+        text: 'help, status, scan, encode / decode (Base64), hash (SHA-256), calc <expr>, oracle, tune, ping, uptime, date, whoami, history, open <screen>, clear, and guide <screen>.',
       },
       {
         label: 'SCAN / STATUS / PING',
@@ -88,11 +88,11 @@ export const GUIDES: Record<GuideId, Guide> = {
   tools: {
     id: 'tools',
     title: 'TOOLS',
-    what: 'A rack of everyday modules — a pulse reader, a light map, ciphers, a calculator, a tuner and metronome, an oscilloscope, a spectrum analyzer, a focus timer, and your rewards vault — you can open one at a time.',
+    what: 'A rack of everyday modules — a pulse reader, a light map, ciphers, a calculator, a tuner and metronome, an oscilloscope, a spectrum analyzer, and your rewards vault — you can open one at a time.',
     steps: [
       'Tap a tile to open that tool.',
       'Use the ◀ TOOLS button at the top to come back to this grid.',
-      'Start with TODAY\'S SIGNAL at the top (task 1 of your 3 daily tasks), then open any tool: Pulse, Residue, Cipher, Calc, Tune, Scope, Spectrum, Uplink, Scan or Rewards.',
+      'Start with TODAY\'S SIGNAL at the top (task 1 of your 3 daily tasks), then open any tool, in order: Scan, Rewards, Calc, Tune, Cipher, Pulse, Spectrum, Scope or Residue.',
       'Each tool has its own ? guide once you are inside.',
     ],
     see: [
@@ -104,7 +104,6 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'RESIDUE', text: 'A residual-energy heatmap you can scan.' },
       { label: 'CIPHER', text: 'Real encode / decode for classic ciphers, plus a random key maker (KEY tab) and live SHA hashes (HASH tab).' },
       { label: 'TUNE', text: 'A mic tuner and a metronome in one tool. Switch with the TUNER / METRONOME tabs.' },
-      { label: 'UPLINK', text: 'A focus timer you hold like an uplink. Finish one session to tick off "Run one Uplink" on TODAY. Sometimes it gives a bonus drop.' },
       { label: 'CALC', text: 'A daily-use calculator: math, tip splits, units, currency, dates, and BPM.' },
     ],
     tip: 'The album player is TRNS on the bottom bar, not a tile here. From the Terminal you can skip the grid and type open cipher, open tune, open scope, and so on.',
@@ -322,7 +321,7 @@ export const GUIDES: Record<GuideId, Guide> = {
     steps: [
       'Check the summary line for how many rewards you have, your streak and your decoded signals.',
       'Read a locked item\'s requirement: a streak length, a number of decoded signals, a secret code found in the wild, or release day.',
-      'Earn them by finishing your 3 daily tasks to grow your streak, and by scanning secret DECODER: codes. Bonus drops from SCAN and UPLINK can help too.',
+      'Earn them by finishing your 3 daily tasks to grow your streak, and by scanning secret DECODER: codes. Bonus drops from SCAN can help too.',
       'Once you unlock a skin (AMBER, ICE or GHOST), pick it under ACTIVE SKIN. It recolors the whole deck.',
     ],
     see: [
@@ -400,7 +399,7 @@ export const GUIDES: Record<GuideId, Guide> = {
     what: 'Your activity feed. Every line is something you really did on this deck: unlocks, finished days, signals decoded, secret codes, bonus drops, songs played, Oracle questions, pulse readings and more. Nothing is simulated.',
     steps: [
       'Read the feed from the top. The newest line is first, grouped by day.',
-      'Tap a filter chip to narrow it: REWARDS (unlocks, secret codes, skins, songs, bonus drops), DAILY (finished days, free passes, signals, Oracle) or TOOLS (Pulse, Residue, Uplink). ALL shows everything.',
+      'Tap a filter chip to narrow it: REWARDS (unlocks, secret codes, skins, songs, bonus drops), DAILY (finished days, free passes, signals, Oracle) or TOOLS (Pulse, Residue). ALL shows everything.',
       'Gold lines are things you earned: an unlock or a redeemed code.',
       'CLEAR wipes the feed (tap it twice). Your progress, streak and unlocks are not touched.',
       'Nothing yet? Consult the Oracle, crack today’s signal or play a transmission, and the first lines appear here.',
@@ -423,7 +422,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       'Tap REPLAY INTRO any time to see the 3 welcome screens again.',
       'Read the stats: your streak, signals decoded, Oracle asks, secret codes and so on.',
       'The two bars show how many REWARDS and SONGS you have unlocked.',
-      'TODAY shows which of the 3 tasks (signal, Oracle, Uplink) are done, and how many bonus drops you have found today.',
+      'TODAY shows which of the 3 tasks (signal, Oracle, song) are done, and how many bonus drops you have found today.',
     ],
     see: [
       { label: 'ALBUM COUNTDOWN', text: 'Counts down to the release of the album DECODER. When it hits zero it reads TRANSMISSION LIVE and unlocks the title track in your rewards.' },
@@ -431,7 +430,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'STREAK / BEST', text: 'Days in a row you finished all 3 daily tasks, and your longest run. A free pass (1 every 7 days) covers one missed day.' },
       { label: 'SIGNALS', text: 'Daily coded signals you have solved.' },
       { label: 'REWARDS / SONGS', text: 'Rewards and album songs unlocked, out of the total.' },
-      { label: 'PLAYS / FOCUS / PULSE', text: 'Track listens and focus minutes since the activity feed started, and the Pulse readings saved on this device.' },
+      { label: 'PLAYS / PULSE', text: 'Track listens since the activity feed started, and the Pulse readings saved on this device.' },
       { label: 'BONUS DROPS n/3', text: 'Bonus drops found today, on the TODAY row. It resets at local midnight. DECODER: codes do not count.' },
     ],
     tip: 'These numbers never leave your phone. To earn more of them: do your 3 daily tasks, scan any QR code for bonus drops (3 a day), or find secret DECODER: codes in the wild.',

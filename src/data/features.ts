@@ -5,7 +5,7 @@
  * Tools hub, the Terminal `open` / `guide` lists and the guide topics. To bring one back,
  * delete its id from this list. Nothing else needs to change.
  */
-export const V2_SHELVED = ['signal', 'ghost', 'blackbox'] as const
+export const V2_SHELVED = ['signal', 'ghost', 'blackbox', 'uplink'] as const
 
 export type ShelvedId = (typeof V2_SHELVED)[number]
 
@@ -32,6 +32,30 @@ export const TOOL_TABS = {
 
 /** Tools shown as a featured tile above the grid instead of in it. */
 export const HUB_FEATURED: readonly string[] = []
+
+/**
+ * Tools hub grid, in display order, after the featured INCOMING SIGNAL tile.
+ * Anything unshelved and not listed here is appended at the end.
+ */
+export const HUB_ORDER: readonly string[] = [
+  'scan',
+  'archive',
+  'calc',
+  'tune',
+  'cipher',
+  'pulse',
+  'spectrum',
+  'scope',
+  'residue',
+]
+
+/** Shelved tools whose #/tools/<id> route bounces back to the Tools hub. */
+export const HUB_BOUNCE: readonly string[] = ['uplink']
+
+export function isHubBounce(id: string): boolean {
+  return (HUB_BOUNCE as readonly string[]).includes(id)
+}
+
 
 /**
  * Still in SAMPLE_TOOLS (routes and types stay valid) but not listed in the hub,

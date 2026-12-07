@@ -15,7 +15,6 @@ import {
   STORAGE_KEYS,
   capEnd,
   isStringArray,
-  readStored,
   usePersistentState,
 } from '../hooks/usePersistentState'
 import { requestGuide } from '../lib/guideBus'
@@ -31,14 +30,6 @@ import { formatClock, unlockedIndexes } from '../lib/playlist'
 import { RELEASE_MS, getProgress, redeem, submitSignal, todaysSignal, unlockTitle } from '../hooks/useProgress'
 import { countdown, formatCountdown as formatRelease, formatStreak, normalizeCode, parseUnlockPayload, streakStatus, tasksCount, tasksDone } from '../lib/progress'
 import { toBase64, fromBase64 } from '../lib/textCodec'
-import {
-  formatCountdown,
-  isUplinkLog,
-  isUplinkSession,
-  localDay,
-  remainingOf,
-  uplinkStats,
-} from '../lib/uplink'
 import { SCREENS, isScreenId, type ScreenId } from '../nav'
 
 type Line = { id: number; kind: 'in' | 'out'; text: string }
@@ -75,7 +66,6 @@ const HELP_LINES = [
   '  hash <text>          SHA-256 digest',
   '  calc <expr>          evaluate an expression',
   '  oracle               horoscope pull from the 12 Core Fragments',
-  '  uplink               focus timer status, then open it',
   '  today                your 3 daily tasks and your streak',
   '  signal               today\'s coded signal (crack it in CIPHER)',
   '  solve <answer>       submit the decoded signal',
@@ -292,7 +282,7 @@ export function Terminal() {
           `TODAY  ${tasksCount(d)}/3 done   ${formatStreak(st.current).toLowerCase()}`,
           `${box(d.signal)} decode today's signal  (type signal)`,
           `${box(d.oracle)} ask the oracle         (open oracle)`,
-          `${box(d.uplink)} run one uplink         (open uplink)`,
+          `${box(d.play)} play a song             (open music)`,
           st.passAvailable ? 'free pass ready' : `free pass back in ${st.passBackIn}d`,
         ])
         return
@@ -472,26 +462,8 @@ export function Terminal() {
         return
       }
       case 'uplink': {
-        const stored = readStored<unknown>(STORAGE_KEYS.uplinkSession, null)
-        const session = isUplinkSession(stored) ? stored : null
-        const log = readStored(STORAGE_KEYS.uplinkLog, [], isUplinkLog)
-        const t = Date.now()
-        const stats = uplinkStats(log, localDay(t))
-        const lines = [
-          'UPLINK  —  focus timer',
-          `today  ${stats.todayCount} session(s)  ${stats.todayMinutes} min`,
-          `total  ${stats.totalMinutes} min   focus days ${stats.streak} in a row`,
-        ]
-        if (session && session.status !== 'idle') {
-          const left = remainingOf(session, t)
-          const phase = session.phase === 'longBreak' ? 'long break' : session.phase
-          lines.push(`${session.status}  ${phase}  ${formatCountdown(left)} remaining`)
-        } else {
-          lines.push('idle  ready to establish')
-        }
-        lines.push('opening tools/uplink ...')
-        enqueue(lines)
-        window.setTimeout(() => navigate('tools', 'uplink'), reduced ? 0 : 280)
+        enqueue('UPLINK is offline for now. open music to play a song, or open tools.')
+        window.setTimeout(() => navigate('tools'), reduced ? 0 : 280)
         return
       }
       case 'guide': {

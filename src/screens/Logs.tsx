@@ -75,7 +75,7 @@ export function Logs() {
             <span aria-hidden="true">&gt; </span>NO ACTIVITY YET<span className="feed-cursor" aria-hidden="true" />
           </p>
           <p className="feed-empty-hint">
-            This feed fills with what you do on the deck: finished days, Oracle questions, signals you decode, rewards you unlock, bonus drops, songs you play and focus sessions.
+            This feed fills with what you do on the deck: finished days, Oracle questions, signals you decode, rewards you unlock, bonus drops and songs you play.
           </p>
           <div className="ui-row">
             <Button compact onClick={() => navigate('oracle')}>

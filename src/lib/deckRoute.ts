@@ -1,4 +1,4 @@
-import { TOOL_REDIRECTS, TOOL_TABS } from '../data/features.ts'
+import { isHubBounce, TOOL_REDIRECTS, TOOL_TABS } from '../data/features.ts'
 import type { SampleToolId } from '../data/sample.ts'
 import { DEFAULT_SCREEN, isScreenId, type ScreenId } from '../nav.ts'
 
@@ -57,6 +57,9 @@ export function parseDeckHash(hash: string): { route: DeckRoute; redirected: boo
     const moved = TOOL_REDIRECTS[second]
     if (moved) {
       return { route: { screen, tool: asTool(moved.tool), sub: moved.sub }, redirected: true }
+    }
+    if (isHubBounce(second)) {
+      return { route: { screen: 'tools', tool: null, sub: null }, redirected: true }
     }
     const tool = asTool(second)
     if (tool) {

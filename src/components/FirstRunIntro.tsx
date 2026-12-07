@@ -22,7 +22,7 @@ const STEPS = [
   },
 ] as const
 
-const TASKS = ["Decode today's signal", 'Ask the Oracle', 'Run one Uplink']
+const TASKS = ["Decode today's signal", 'Ask the Oracle', 'Play a song']
 
 /** Three CRT-style screens, shown once. Swipe or tap NEXT; SKIP any time. */
 export function FirstRunIntro() {

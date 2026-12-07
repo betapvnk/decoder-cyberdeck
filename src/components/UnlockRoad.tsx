@@ -67,7 +67,7 @@ export function UnlockRoad({ compact = false }: { compact?: boolean }) {
       </ol>
       <p className="road-next">{nextLine}</p>
       <p className="road-bonus">
-        BONUS DROPS: scan any QR code (3 a day) or finish an Uplink. Secret DECODER: codes still open their own rewards.
+        BONUS DROPS: scan any QR code (3 a day). Secret DECODER: codes still open their own rewards.
       </p>
       <div className="ui-row">
         <Button compact variant="ghost" onClick={() => navigate('tools', 'archive')}>

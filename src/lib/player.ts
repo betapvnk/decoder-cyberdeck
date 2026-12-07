@@ -11,7 +11,8 @@
  */
 import { useSyncExternalStore } from 'react'
 import { TRACKS, type Track } from '../data/album'
-import { getProgress } from '../hooks/useProgress'
+import { creditListen, getProgress } from '../hooks/useProgress'
+import { listenDelta } from './progress'
 import { STORAGE_KEYS, readStored, writeStored } from '../hooks/usePersistentState'
 import { logEvent } from '../hooks/useEvents'
 import { nextIndex, restoreIndex, REPEAT_MODES, type RepeatMode } from './playlist'
@@ -39,6 +40,33 @@ let lastEmit = 0
 let lastSave = 0
 let lastPos = 0
 let pendingSeek: number | null = null
+let lastMediaTime: number | null = null
+let lastWall = 0
+let seeking = false
+
+function noteMediaTime(t: number, wall = Date.now()): void {
+  lastMediaTime = t
+  lastWall = wall
+}
+
+function creditPlayback(nextTime: number): void {
+  const a = audio
+  if (!a || !isTrackPlayable(state.index)) {
+    noteMediaTime(nextTime)
+    return
+  }
+  const wall = Date.now()
+  const sec = listenDelta({
+    prevTime: lastMediaTime,
+    nextTime,
+    wallSec: lastWall ? ((wall - lastWall) / 1000) * (a.playbackRate || 1) : 0,
+    playing: !a.paused && !a.ended,
+    seeking,
+  })
+  noteMediaTime(nextTime, wall)
+  if (sec > 0) creditListen(sec)
+}
+
 
 function emit(force = true): void {
   const now = performance.now()
@@ -114,6 +142,7 @@ function load(index: number): void {
   const t = TRACKS[index]!
   state = { ...state, index, time: 0, duration: t.durationSec, durationReady: false, error: null }
   a.src = trackUrl(t)
+  noteMediaTime(0)
   updateMetadata()
   emit()
 }
@@ -209,6 +238,7 @@ export function initPlayer(): void {
     if (Number.isFinite(a.duration) && a.duration > 0) patch({ duration: a.duration, durationReady: true }, false)
   })
   a.addEventListener('timeupdate', () => {
+    creditPlayback(a.currentTime)
     state = { ...state, time: a.currentTime }
     emit(false)
     save()
@@ -218,17 +248,24 @@ export function initPlayer(): void {
       positionState()
     }
   })
+  a.addEventListener('seeking', () => {
+    seeking = true
+  })
   a.addEventListener('seeked', () => {
+    seeking = false
+    noteMediaTime(a.currentTime)
     patch({ time: a.currentTime })
     positionState()
   })
   a.addEventListener('play', () => {
+    noteMediaTime(a.currentTime)
     logPlay()
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'
     patch({ playing: true, started: true, error: null })
     positionState()
   })
   a.addEventListener('pause', () => {
+    if (!a.ended) creditPlayback(a.currentTime)
     if (a.ended) return
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
     patch({ playing: false })
@@ -238,7 +275,13 @@ export function initPlayer(): void {
   a.addEventListener('error', () => patch({ playing: false, error: 'Could not load this track. Check your connection and try again.' }))
   // The page going to the background must never touch playback; just resync what the UI shows.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && audio) patch({ time: audio.currentTime, playing: !audio.paused })
+    if (!audio) return
+    if (!document.hidden) {
+      creditPlayback(audio.currentTime)
+      patch({ time: audio.currentTime, playing: !audio.paused })
+    } else {
+      creditPlayback(audio.currentTime)
+    }
   })
 
   const saved = readStored<Partial<Saved>>(STORAGE_KEYS.player, {})

@@ -13,20 +13,14 @@ import { UnlockRoad } from '../components/UnlockRoad'
 import { Button } from '../components/ui/Button'
 import { openIntro } from '../hooks/useIntro'
 import { unlockedIndexes } from '../lib/playlist'
-import { isCompletedFocus } from '../lib/uplink'
 import { remainingToday, useQrDrops } from '../hooks/useQrDrops'
 import { DROP_CAP } from '../lib/qrDrops'
 
 type Stat = { label: string; value: string }
 
-function localCounts(): { pulse: number; focusMin: number } {
+function localCounts(): { pulse: number } {
   const pulse = readStored<unknown>(STORAGE_KEYS.pulseReadings, [])
-  const log = readStored<unknown>(STORAGE_KEYS.uplinkLog, [])
-  const done = Array.isArray(log) ? log.filter(isCompletedFocus) : []
-  return {
-    pulse: Array.isArray(pulse) ? pulse.length : 0,
-    focusMin: Math.round(done.reduce((sum, e) => sum + e.durationMs, 0) / 60_000),
-  }
+  return { pulse: Array.isArray(pulse) ? pulse.length : 0 }
 }
 
 const n2 = (n: number) => String(n).padStart(2, '0')
@@ -52,7 +46,7 @@ export function Sys() {
   const done = tasksDone(progress, now)
   const have = UNLOCKS.filter((u) => progress.unlocked.includes(u.id)).length
   const tracksOpen = unlockedIndexes(TRACKS, progress.unlocked).length
-  const { pulse, focusMin } = localCounts()
+  const { pulse } = localCounts()
   const plays = events.filter((e) => e.k === 'track').length
 
   const stats: Stat[] = [
@@ -63,7 +57,6 @@ export function Sys() {
     { label: 'SECRET CODES', value: n2(progress.codes.length) },
     { label: 'TRACK PLAYS', value: n2(plays) },
     { label: 'PULSE READINGS', value: n2(pulse) },
-    { label: 'FOCUS MINUTES', value: String(focusMin) },
   ]
 
   return (
@@ -102,7 +95,7 @@ export function Sys() {
           <span className="label">TODAY</span>
           <span className={done.signal ? 'is-done' : ''}>SIGNAL {done.signal ? '✓' : '·'}</span>
           <span className={done.oracle ? 'is-done' : ''}>ORACLE {done.oracle ? '✓' : '·'}</span>
-          <span className={done.uplink ? 'is-done' : ''}>UPLINK {done.uplink ? '✓' : '·'}</span>
+          <span className={done.play ? 'is-done' : ''}>SONG {done.play ? '✓' : '·'}</span>
           <span className={remainingToday(qr, now) < DROP_CAP ? 'is-done' : ''}>
             BONUS DROPS {DROP_CAP - remainingToday(qr, now)}/{DROP_CAP}
           </span>

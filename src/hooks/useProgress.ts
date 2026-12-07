@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { CODE_UNLOCKS, RELEASE_DATE, SIGNALS, SIGNAL_KEYS, UNLOCKS, type SkinId } from '../data/album'
 import {
-  applyUnlocks, dailySignal, dayKey, recordTask, redeemCode, sanitizeProgress, solveSignal, tasksDone,
+  applyUnlocks, dailySignal, dayKey, PLAY_TASK_SEC, recordListen, recordTask, redeemCode, sanitizeProgress, solveSignal, tasksDone,
   type DailySignal, type Progress, type RedeemResult, type TaskId, type TaskResult,
 } from '../lib/progress'
 import { applySkin } from '../lib/skin'
@@ -91,20 +91,44 @@ function settle(r: TaskResult, ms: number, quiet = false): TaskOutcome {
 
 /**
  * Check off one of today's three tasks. Tasks only count for the local day they happen on, so a
- * focus session that finished before midnight and is noticed after it does not count today.
+ * listen that finished before midnight and is noticed after it does not count today.
  */
-export function completeTask(task: TaskId, ms = Date.now()): TaskOutcome | null {
+export function completeTask(task: TaskId | 'uplink', ms = Date.now()): TaskOutcome | null {
   if (dayKey(ms) !== dayKey()) return null
-  return settle(recordTask(state, task, ms), ms)
+  // 'uplink' is the retired third task: finishing one today still counts as "Play a song".
+  const id: TaskId = task === 'uplink' ? 'play' : task
+  return settle(recordTask(state, id, ms), ms)
 }
 
 /** Pick up tasks already logged today (events log, solved signal), e.g. right after an update. Silent. */
 export function reconcileToday(ms = Date.now()): void {
   const today = dayKey(ms)
   const kinds = new Set(getEvents().filter((e) => e.t > 0 && !e.day && dayKey(e.t) === today).map((e) => e.k))
-  for (const [kind, task] of [['oracle', 'oracle'], ['uplink', 'uplink']] as const) {
+  // 'uplink' events from earlier today still tick the third task (Play a song) so nobody loses the day.
+  for (const [kind, task] of [['oracle', 'oracle'], ['uplink', 'play']] as const) {
     if (kinds.has(kind) && !tasksDone(state, ms)[task]) settle(recordTask(state, task, ms), ms, true)
   }
+  if (state.daily.day === today && state.daily.listenSec >= PLAY_TASK_SEC && !tasksDone(state, ms).play) {
+    settle(recordTask(state, 'play', ms), ms, true)
+  }
+}
+
+/** Credit real playback seconds (already filtered for seeks). Crossing 30s ticks "Play a song". */
+export function creditListen(seconds: number, ms = Date.now()): TaskOutcome | null {
+  if (dayKey(ms) !== dayKey()) return null
+  const r = recordListen(state, seconds, ms)
+  if (r.progress === state) return null
+  if (r.earned) {
+    logEvent('track', 'LISTENED · 30S TODAY', { id: `play:${dayKey(ms)}`, t: ms })
+    return settle(recordTask(r.progress, 'play', ms), ms)
+  }
+  // Keep sub-second totals in memory; write storage on each whole second so timeupdate is cheap.
+  if (Math.floor(r.progress.daily.listenSec) === Math.floor(state.daily.listenSec) && r.progress.daily.day === state.daily.day) {
+    state = r.progress
+    return null
+  }
+  commit(r.progress)
+  return null
 }
 
 export function syncUnlocks(ms = Date.now()): string[] {

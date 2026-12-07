@@ -7,7 +7,7 @@ import { UnlockRoad } from './UnlockRoad'
 const ITEMS: { id: TaskId; label: string }[] = [
   { id: 'signal', label: "Decode today's signal" },
   { id: 'oracle', label: 'Ask the Oracle' },
-  { id: 'uplink', label: 'Run one Uplink' },
+  { id: 'play', label: 'Play a song' },
 ]
 
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
@@ -37,7 +37,7 @@ export function TodayCard() {
   const go = (id: TaskId) => {
     if (id === 'signal') navigate('tools')
     else if (id === 'oracle') navigate('oracle')
-    else navigate('tools', 'uplink')
+    else navigate('transmissions')
   }
 
   const pass = st.passAvailable
