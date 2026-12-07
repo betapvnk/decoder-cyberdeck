@@ -19,9 +19,9 @@
  *  5. QR_RELICS         — flavour lines awarded as rare field-code drops. PLACEHOLDER.
  */
 
-/** PLACEHOLDER release moment. Use an ISO string with the timezone offset. */
-export const RELEASE_DATE = '2027-02-13T00:00:00-08:00'
-export const RELEASE_IS_PLACEHOLDER = true
+/** Album release: Friday, January 15, 2027, midnight Pacific. */
+export const RELEASE_DATE = '2027-01-15T00:00:00-08:00'
+export const RELEASE_IS_PLACEHOLDER = false
 export const ALBUM_TITLE = 'DECODER'
 
 /** DistroKid HyperFollow (or the streaming / pre-save page). Null until the band

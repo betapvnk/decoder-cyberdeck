@@ -167,7 +167,7 @@ All seven screens are built out with working controls. Header, toolbar, and CRT 
 
 Local-first, no server. All band-editable content lives in **`src/data/album.ts`** (search for `PLACEHOLDER`):
 
-- **`RELEASE_DATE`**: drives the SYS row `ALBUM: DECODER // RELEASE IN …`, the blue Terminal countdown banner, and the Terminal `countdown` command. After it passes, those read `TRANSMISSION LIVE` and the `track-title` unlock opens.
+- **`RELEASE_DATE`**: Friday, January 15, 2027, midnight Pacific. Drives the SYS row `ALBUM: DECODER // RELEASE IN …`, the blue Terminal countdown banner, and the Terminal `countdown` command. After it passes, those read `TRANSMISSION LIVE` and the `track-title` unlock opens.
 - **`ALBUM_LINK`**: DistroKid HyperFollow / streaming URL, or `null`. When set, the banner's LISTEN NOW link and the Early Access PRE-SAVE row point here; when null they open TRANSMISSIONS.
 - **`SIGNALS`**: Signal of the Day and the QR drop fragment pool. One per local day, picked deterministically (the whole list plays before any repeat), encoded with a rotating deck cipher (Caesar, Atbash, Vigenère, Base64, Hex, Binary) plus a hint. All 30 lines are verbatim lyrics (each ≤ 30 characters): 18 from A Greater Simulation, 6 from Bolt in the Dark, and 6 from Ghost Meets Machine. It shows as the **INCOMING SIGNAL** tile at the top of Tools and via the Terminal `signal` command. Players crack it in CIPHER, then answer on the tile or with `solve <answer>`. Matching ignores case, spaces and punctuation.
 - **`UNLOCKS`**: ARCHIVE items (tracks, skins, oracle extras, messages), each with a requirement: `streak` days, `signals` solved, `code`, or `release`. `audioUrl`, `imageUrl` and `href` are ready for real assets.

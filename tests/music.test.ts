@@ -1,13 +1,13 @@
 /* TRANSMISSIONS tests: unlock gating for the three tracks and playlist skipping. Run: npm test */
 import assert from 'node:assert/strict'
-import { TRACKS, UNLOCKS, CODE_UNLOCKS } from '../src/data/album.ts'
+import { TRACKS, UNLOCKS, CODE_UNLOCKS, RELEASE_DATE } from '../src/data/album.ts'
 import { applyUnlocks, emptyProgress, hashCode, redeemCode, solveSignal, dailySignal } from '../src/lib/progress.ts'
 import { SIGNALS, SIGNAL_KEYS } from '../src/data/album.ts'
 import { beatIndex, beatPhase, beatScale } from '../src/lib/beat.ts'
 import { activeLine, formatClock, nextIndex, restoreIndex, timeAtClientX, unlockedIndexes, vizBars } from '../src/lib/playlist.ts'
 
 const out: string[] = []
-const rel = Date.parse('2027-02-13T00:00:00-08:00')
+const rel = Date.parse(RELEASE_DATE)
 const now = Date.parse('2026-12-05T12:00:00-08:00')
 const unlockedOf = (p: ReturnType<typeof emptyProgress>) => applyUnlocks(p, UNLOCKS, now, rel).progress.unlocked
 

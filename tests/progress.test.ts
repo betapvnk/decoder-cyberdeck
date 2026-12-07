@@ -61,7 +61,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   out.push('streak: one count per day, consecutive +1, one grace day per ISO week, reset after a 2-day gap')
 
   // milestones unlock
-  const u = applyUnlocks(p, UNLOCKS, at('2026-12-12T10:00:00'), at('2027-02-13T00:00:00'))
+  const u = applyUnlocks(p, UNLOCKS, at('2026-12-12T10:00:00'), at('2027-01-15T00:00:00'))
   assert.deepEqual(u.newly.sort(), ['message-03', 'track-01'], 'best 5 → free first transmission + the 3-day milestone')
 }
 
@@ -145,7 +145,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
 
 // --- countdown + release unlock + sanitize ---
 {
-  const rel = at('2027-02-13T00:00:00')
+  const rel = at('2027-01-15T00:00:00')
   assert.equal(formatCountdown(countdown(rel - (23 * 86400 + 4 * 3600 + 11 * 60 + 9) * 1000, rel)), 'RELEASE IN 23D 04H 11M 09S')
   assert.equal(formatCountdown(countdown(rel + 1, rel)), 'TRANSMISSION LIVE')
   assert.equal(formatBannerClock(countdown(rel - (69 * 86400 + 5 * 3600 + 29 * 60 + 17) * 1000, rel)), '69D 05H 29M 17S')
