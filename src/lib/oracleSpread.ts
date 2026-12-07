@@ -10,6 +10,7 @@ import {
   type FragmentId,
   type OracleEra,
 } from '../data/fragments'
+import { composeAnswer } from './oracleAnswer'
 
 export type SpreadCard = {
   era: OracleEra
@@ -172,7 +173,8 @@ export function pullSpread(question = '', rand: () => number = Math.random): Ora
 }
 
 export function formatTerminalSpread(spread: OracleSpread): string[] {
-  const lines = ['ORACLE PULL']
+  const answer = composeAnswer(spread.question)
+  const lines = ['ORACLE PULL', answer.echo, `  ${answer.restate}`, `  ${answer.line}`, `  ${answer.wrap}`, '']
   for (const era of SAMPLE_ORACLE_ERAS) {
     const card = spread.cards[era]
     lines.push(`${era.padEnd(8, ' ')} ${card.name}  ·  ${card.vibe}`)

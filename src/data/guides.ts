@@ -359,9 +359,9 @@ export const GUIDES: Record<GuideId, Guide> = {
     title: 'ORACLE',
     what: 'A three-card horoscope drawn from 12 Core Fragments. It talks in warm, plain language with a little cyber metaphor.',
     steps: [
-      'Optionally type a question — love, work, energy, whatever is on your heart.',
+      'Type a question — love, work, the album, whatever is on your heart. A statement works too.',
       'Tap CONSULT and wait through the short scan. Status lines type out, then the glyphs flicker in from Past to Future.',
-      'Read each position, then the TRANSMISSION (a stitch of the three) and the VIBE CHECK.',
+      'Read your answer at the top: your question restated, one image, then a plain "So the answer is…" line. Tap FULL SPREAD for each card, the TRANSMISSION and the VIBE CHECK.',
       'Tap FRAGMENTS in the title to browse all 12. Tap one to read its essence, then PULL to return.',
       'Your pulls stay in HISTORY. CLEAR wipes that saved list.',
     ],
@@ -374,6 +374,10 @@ export const GUIDES: Record<GuideId, Guide> = {
       {
         label: 'CONSULT SEQUENCE',
         text: 'A 1.5 to 2.5 second scan with typed status lines, then the three glyphs resolve one after another. If you prefer reduced motion, you get a calm 0.6 second pause instead.',
+      },
+      {
+        label: 'YOUR ANSWER',
+        text: 'Three short parts: what you asked, one line of imagery, then a gentle wrap-up that starts "So the answer is…". It reads the words of your question (love, work, music, health, when, should…) so the reading is about what you asked. Ask the same question on the same day and you get the same answer. A small dim line underneath keeps the old mood of the cards.',
       },
       {
         label: 'TRANSMISSION',

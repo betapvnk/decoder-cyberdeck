@@ -3440,3 +3440,52 @@ button.tx-row-btn {
 .uplink-today-hint {
   margin: 4px 0 8px;
 }
+
+/* Oracle plain-language answer */
+.oracle-answer {
+  margin: 0 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--phosphor) 14%, black);
+}
+
+.oracle-answer p {
+  margin: 0 0 6px;
+}
+
+.oracle-answer-echo {
+  color: var(--phosphor-dim);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  overflow-wrap: anywhere;
+}
+
+.oracle-answer-restate,
+.oracle-answer-line {
+  color: color-mix(in srgb, var(--phosphor) 90%, white);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.oracle-answer-wrap {
+  color: var(--phosphor-bright, var(--phosphor));
+  font-size: 15px;
+  line-height: 1.45;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--phosphor) 55%, transparent);
+}
+
+.oracle-answer .oracle-atmosphere {
+  margin: 8px 0 0;
+  color: var(--phosphor-dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.oracle-spread-toggle {
+  margin-bottom: 8px;
+}
+
+.oracle-history-cards {
+  display: block;
+  color: var(--phosphor-dim);
+  font-size: 10px;
+}

@@ -39,6 +39,13 @@ import {
   type VibeCheck,
 } from '../lib/oracleSpread'
 import { formatClock } from '../lib/session'
+import {
+  composeAnswer,
+  isStoredAnswer,
+  shortWrap,
+  storedAnswer,
+  type StoredAnswer,
+} from '../lib/oracleAnswer'
 
 type Draw = {
   id: FragmentId
@@ -55,6 +62,7 @@ type Consult = {
   readings: Record<OracleEra, string>
   transmission?: string
   vibe?: VibeCheck
+  answer?: StoredAnswer
 }
 
 const FRAGMENT_IDS = new Set<string>(CORE_FRAGMENTS.map((s) => s.id))
@@ -92,6 +100,7 @@ function isConsult(value: unknown): value is Consult {
   if (!row.draws || !row.readings) return false
   if (row.transmission !== undefined && typeof row.transmission !== 'string') return false
   if (row.vibe !== undefined && !isVibeCheck(row.vibe)) return false
+  if (row.answer !== undefined && !isStoredAnswer(row.answer)) return false
   return SAMPLE_ORACLE_ERAS.every(
     (era) => isDraw(row.draws[era]) && typeof row.readings[era] === 'string',
   )
@@ -127,6 +136,13 @@ function cardVibe(draw: Draw): string | undefined {
 function consultTransmission(consult: Consult): string | null {
   if (consult.transmission) return consult.transmission
   return recoverTransmission(idsFrom(consult), consult.question)
+}
+
+/** Old entries have no stored answer: rebuild one the same way every time from the saved cards. */
+function consultAnswer(consult: Consult): StoredAnswer {
+  if (consult.answer) return consult.answer
+  const seed = hashSpread([...SAMPLE_ORACLE_ERAS.map((era) => consult.draws[era].id), consult.question])
+  return storedAnswer(composeAnswer(consult.question, { seed }))
 }
 
 function consultVibe(consult: Consult): VibeCheck | null {
@@ -167,6 +183,7 @@ export function Oracle() {
   const [statusPartial, setStatusPartial] = useState('')
   const [textReveal, setTextReveal] = useState(history[0] ? 5 : 0)
   const [pending, setPending] = useState<Consult | null>(null)
+  const [showSpread, setShowSpread] = useState(false)
   const timersRef = useRef<number[]>([])
   const aliveRef = useRef(true)
   const focusedFragment = focused ? getFragment(focused) : null
@@ -226,6 +243,7 @@ export function Oracle() {
       },
       transmission: spread.transmission,
       vibe: spread.vibe,
+      answer: storedAnswer(composeAnswer(spread.question)),
     }
   }
 
@@ -288,6 +306,7 @@ export function Oracle() {
   const consult = () => {
     if (busy) return
     clearTimers()
+    setShowSpread(false)
     const result = makeConsult()
     const seed = hashSpread([
       result.draws.PAST.id,
@@ -339,6 +358,7 @@ export function Oracle() {
   const live = current ?? pending
   const transmission = live && textReveal >= 4 ? consultTransmission(live) : null
   const vibe = live && textReveal >= 5 ? consultVibe(live) : null
+  const answer = live ? consultAnswer(live) : null
   const consulting = busy && textReveal === 0
 
   return (
@@ -460,7 +480,29 @@ export function Oracle() {
           ) : null}
           {live && textReveal > 0 ? (
             <div className="oracle-reading">
-              {SAMPLE_ORACLE_ERAS.map((era, index) => {
+              {answer ? (
+                <section className="oracle-answer is-in" aria-live="polite">
+                  <p className="oracle-answer-echo">{answer.echo}</p>
+                  <p className="oracle-answer-restate">{answer.restate}</p>
+                  <p className="oracle-answer-line">{answer.line}</p>
+                  <p className="oracle-answer-wrap">{answer.wrap}</p>
+                  {textReveal >= 2 && live ? (
+                    <p className="oracle-atmosphere">{live.draws.PRESENT.meaning}</p>
+                  ) : null}
+                </section>
+              ) : null}
+              {textReveal >= 4 ? (
+                <Button
+                  variant="ghost"
+                  compact
+                  className="oracle-spread-toggle"
+                  aria-expanded={showSpread}
+                  onClick={() => setShowSpread((open) => !open)}
+                >
+                  {showSpread ? 'HIDE FULL SPREAD' : 'FULL SPREAD'}
+                </Button>
+              ) : null}
+              {showSpread ? SAMPLE_ORACLE_ERAS.map((era, index) => {
                 if (textReveal < index + 1) return null
                 const draw = live.draws[era]
                 const tag = cardVibe(draw)
@@ -474,14 +516,14 @@ export function Oracle() {
                     <p>{live.readings[era]}</p>
                   </article>
                 )
-              })}
-              {transmission ? (
+              }) : null}
+              {showSpread && transmission ? (
                 <section className="oracle-transmission is-in">
                   <h2 className="ui-label">TRANSMISSION</h2>
                   <p>{transmission}</p>
                 </section>
               ) : null}
-              {vibe ? (
+              {showSpread && vibe ? (
                 <section className="oracle-vibecheck is-in">
                   <h2 className="ui-label">VIBE CHECK</h2>
                   <p>{formatVibeLine(vibe)}</p>
@@ -531,8 +573,10 @@ export function Oracle() {
                   <li key={h.id}>
                     <span className="log-time">{h.t}</span>
                     <span>
-                      {SAMPLE_ORACLE_ERAS.map((era) => h.draws[era].name).join(' · ')}
-                      {h.question ? ` — ${h.question}` : ''}
+                      {h.question ? `${h.question} → ${shortWrap(consultAnswer(h).wrap)}` : `General reading → ${shortWrap(consultAnswer(h).wrap)}`}
+                      <span className="oracle-history-cards">
+                        {SAMPLE_ORACLE_ERAS.map((era) => h.draws[era].name).join(' · ')}
+                      </span>
                     </span>
                   </li>
                 ))}
