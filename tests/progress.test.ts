@@ -1,7 +1,7 @@
 /* Album-layer progress tests. Run: npm test */
 process.env.TZ = 'America/Los_Angeles'
 import assert from 'node:assert/strict'
-import { CODE_UNLOCKS, SIGNALS, SIGNAL_KEYS, UNLOCKS } from '../src/data/album.ts'
+import { CODE_UNLOCKS, SIGNALS, SIGNALS_PLACEHOLDER_COUNT, SIGNAL_KEYS, UNLOCKS, TRACKS } from '../src/data/album.ts'
 import {
   answerMatches, applyUnlocks, countdown, dailySignal, dayKey, emptyProgress, formatBannerClock, formatCountdown, hashCode,
   nextStreakMilestone,
@@ -84,6 +84,14 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.equal(seen.size, SIGNALS.length, 'no repeats within one full cycle')
   assert.equal(ciphers.size, 6, 'all six ciphers rotate')
   out.push(`daily signal: deterministic, ${SIGNALS.length} unique days per cycle, 6 ciphers, all decode in CIPHER (today: ${a.hint} → "${a.plain}")`)
+
+  assert.equal(SIGNALS.length, 30)
+  assert.ok(SIGNALS.every((line) => line.length <= 30), 'signals stay ≤ 30 chars')
+  const agsLines = new Set(TRACKS.find((t) => t.slug === 'a-greater-simulation')!.lyrics.map((l) => l.text))
+  const fromSong = SIGNALS.filter((line) => agsLines.has(line))
+  assert.equal(fromSong.length, SIGNALS.length - SIGNALS_PLACEHOLDER_COUNT)
+  assert.equal(SIGNALS_PLACEHOLDER_COUNT, 12)
+  assert.ok(fromSong.includes('Hollow be thy name'))
 
   // --- solve matching ---
   assert.equal(normalizeAnswer('the gate, is OPEN!'), 'THEGATEISOPEN')

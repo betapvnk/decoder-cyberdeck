@@ -29,9 +29,31 @@ export const ALBUM_TITLE = 'DECODER'
  *  PRE-SAVE row use this; when it is null they fall back to TRANSMISSIONS. */
 export const ALBUM_LINK: string | null = null
 
-/** PLACEHOLDER signals: short (≤ 30 chars) so binary/hex stay readable. Swap for lyric fragments. */
+/** Daily Signal of the Day + QR drop fragment pool. Lines must stay ≤ 30 chars
+ *  so binary/hex encodings remain readable on a phone. 18 lines are verbatim
+ *  from A Greater Simulation; 12 slots are still PLACEHOLDER. */
 export const SIGNALS_ARE_PLACEHOLDER = true
+export const SIGNALS_PLACEHOLDER_COUNT = 12
 export const SIGNALS: readonly string[] = [
+  'Ashes drifting, lost in flight',
+  'Hollow be thy name',
+  'Shallow is the flame',
+  'Fading prayers in circuitry',
+  'Lover, are we ghosts or codes?',
+  'Does the wire dream of me?',
+  'Born again in shattered glass',
+  'Bleed into the everlast',
+  'Wired hearts, no contradiction',
+  'The final whisper, consequence',
+  'Etched in carbon, lost in haze',
+  'Falling through a hollow maze',
+  'Following in shame',
+  'Bleed into the skin',
+  'Deities of steel and numbers',
+  'If creation is forbidden',
+  'Let the future carve our bones',
+  'In the hollow light of dawn',
+  // PLACEHOLDER slots — replace when more official lines of ≤ 30 chars arrive
   'THE SIGNAL WAS ALWAYS ON',
   'DECODE THE QUIET',
   'STATIC REMEMBERS YOU',
@@ -44,24 +66,6 @@ export const SIGNALS: readonly string[] = [
   'MIRRORS LIE KINDLY',
   'TUNE TO THE SPINE',
   'THE COIL WANTS TO SING',
-  'ORIGIN POINT CONFIRMED',
-  'WE ARE THE NOISE FLOOR',
-  'HOLD THE FREQUENCY',
-  'NOTHING CLEARS FULLY',
-  'THE WING FINDS ITS PAIR',
-  'TRANSMISSION INBOUND',
-  'PHOSPHOR NEVER SLEEPS',
-  'BREAK THE LOOP GENTLY',
-  'YOU ARE THE MARK',
-  'SIGNAL OVER SILENCE',
-  'LEAN INTO THE STATIC',
-  'FOLLOW THE RED VEIN',
-  'THE TAPE IS STILL ROLLING',
-  'GHOSTS HUM IN B MINOR',
-  'LIGHT LEAVES A TRAIL',
-  'SAY IT BACKWARDS',
-  'THE DECK HEARS YOU',
-  'SEE YOU ON THE OTHER SIDE',
 ]
 
 /** Vigenère keys rotated by day (shown in the hint). */
@@ -117,7 +121,7 @@ export const UNLOCKS: readonly UnlockItem[] = [
   { id: 'track-title', kind: 'track', title: 'TITLE TRACK // DECODER', text: 'The transmission is live. Go listen. (PLACEHOLDER: add the streaming link as href.)', requirement: { type: 'release' }, placeholder: true },
 ]
 
-export type LyricLine = { t: number; text: string }
+export type LyricLine = { t: number; text: string; /** Start a new stanza before this line. */ stanza?: boolean }
 
 export type Track = {
   /** UNLOCKS id that gates this track. */
@@ -130,14 +134,14 @@ export type Track = {
   /** Relative to the site base, e.g. audio/bolt-in-the-dark.m4a. Swap for a CDN URL later if you like. */
   src: string
   /**
-   * Cover art, relative to the site base. Every track uses Elara for now:
-   * `art/elara.webp` (player), `art/elara.jpg` (fallback), and
+   * Artwork, relative to the site base. Every track uses Elara for now:
+   * `art/elara.webp` / `art/elara.jpg` (track-list thumbs) and
    * `art/elara-256.jpg` / `art/elara-512.jpg` (Media Session / lock screen).
-   * Swap in a hi-res still by replacing those four files; keep the 5:4 player
-   * image and the square 256/512 lock-screen images.
+   * Swap in a hi-res still by replacing those files; keep the square 256/512
+   * lock-screen images.
    */
   art: string
-  /** Beats per minute, used to bounce the cover in time with playback. */
+  /** Beats per minute, used by the visualizer's beat clock. */
   bpm: number
   /**
    * Seconds from the start of the file to beat 0 of the grid.
@@ -147,7 +151,7 @@ export type Track = {
   beatOffset: number
   /** How to unlock, shown on the locked row. */
   hint: string
-  /** Section labels like [Verse 1] are lines starting with '['. t = seconds from the start. */
+  /** Timed lines. t is seconds from the start. stanza starts a new verse block. No [Section] labels on official lyrics. */
   lyrics: readonly LyricLine[]
 }
 
@@ -321,49 +325,41 @@ export const TRACKS: readonly Track[] = [
     beatOffset: 0,
     hint: 'SCAN A DECODER: CODE FOUND IN THE WILD',
     lyrics: [
-      { t: 43.2, text: '[Verse 1]' },
       { t: 43.2, text: 'Like tears on cinder, we dissolve' },
       { t: 47, text: 'Ashes drifting, lost in flight' },
       { t: 50.6, text: 'The sky is stitched with silent warnings' },
-      { t: 54.3, text: "Falling stars in twilight's night" },
-      { t: 58, text: '[Pre-Chorus]' },
-      { t: 58, text: 'Hollow be thy name' },
+      { t: 54.3, text: 'Falling stars in twilight’s night' },
+      { t: 58, text: 'Hollow be thy name', stanza: true },
       { t: 59.8, text: 'Shallow is the flame' },
       { t: 61.6, text: 'Fading prayers in circuitry' },
       { t: 65.3, text: 'Lover, are we ghosts or codes?' },
       { t: 69, text: 'Does the wire dream of me?' },
-      { t: 76, text: '[Chorus]' },
-      { t: 76, text: 'We rise from ashes, dressed in static' },
+      { t: 76, text: 'We rise from ashes, dressed in static', stanza: true },
       { t: 79.9, text: 'Born again in shattered glass' },
       { t: 83.3, text: 'If art is dying, let the brushstroke' },
       { t: 87.1, text: 'Bleed into the everlast' },
       { t: 91.2, text: 'We dance inside the greater fiction' },
       { t: 98.8, text: 'Wired hearts, no contradiction' },
-      { t: 133.8, text: '[Verse 2]' },
-      { t: 133.8, text: 'The final whisper, consequence' },
+      { t: 133.8, text: 'The final whisper, consequence', stanza: true },
       { t: 137.6, text: 'Etched in carbon, lost in haze' },
-      { t: 141, text: 'A world reduced to fading echoed' },
+      { t: 141, text: 'A world reduced to fading echoes' },
       { t: 144.8, text: 'Falling through a hollow maze' },
-      { t: 148.5, text: '[Pre-Chorus]' },
-      { t: 148.5, text: 'Hollow be thy name' },
+      { t: 148.5, text: 'Hollow be thy name', stanza: true },
       { t: 150.2, text: 'Following in shame' },
       { t: 152.1, text: 'Fading prayers in circuitry' },
       { t: 155.8, text: 'Lover, are we ghosts or codes?' },
       { t: 159.4, text: 'Does the wire dream of me?' },
-      { t: 166.4, text: '[Chorus]' },
-      { t: 166.4, text: 'We rise from dust, dressed in static' },
+      { t: 166.4, text: 'We rise from dust, dressed in static', stanza: true },
       { t: 170.3, text: 'Born again in shattered glass' },
       { t: 173.7, text: 'If art is dead, let the brushstroke' },
       { t: 177.5, text: 'Bleed into the skin' },
       { t: 181.6, text: 'We dance inside the greater fiction' },
       { t: 189.2, text: 'Wired hearts, no contradiction' },
-      { t: 207.5, text: '[Bridge]' },
-      { t: 207.5, text: 'Deities of steel and numbers' },
+      { t: 207.5, text: 'Deities of steel and numbers', stanza: true },
       { t: 211.2, text: 'Paint our fate in whispered tones' },
       { t: 215, text: 'If creation is forbidden' },
       { t: 218.6, text: 'Let the future carve our bones' },
-      { t: 235.6, text: '[Outro]' },
-      { t: 235.6, text: 'Like tears on embers, we dissolve' },
+      { t: 235.6, text: 'Like tears on embers, we dissolve', stanza: true },
       { t: 243.5, text: 'In the hollow light of dawn' },
     ],
   },

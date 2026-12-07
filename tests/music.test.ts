@@ -16,7 +16,7 @@ assert.deepEqual(TRACKS.map((t) => t.title), ['Bolt in the Dark', 'Ghost Meets M
 assert.deepEqual(TRACKS.map((t) => t.slug), ['bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation'])
 for (const t of TRACKS) {
   assert.ok(UNLOCKS.some((u) => u.id === t.id && u.kind === 'track'), `${t.id} has an unlock`)
-  assert.ok(t.lyrics.length > 20 && t.lyrics.some((l) => l.text.startsWith('[')), `${t.slug} lyrics keep section labels`)
+  assert.ok(t.lyrics.length > 20, `${t.slug} has lyrics`)
   assert.ok(t.lyrics.every((l, i) => i === 0 || l.t >= t.lyrics[i - 1]!.t), `${t.slug} cue times ascend`)
   assert.ok(t.lyrics.at(-1)!.t < t.durationSec)
   assert.ok(!/tears on ember/i.test(JSON.stringify({ ...t, lyrics: undefined })), 'old title nowhere in metadata')
@@ -25,7 +25,65 @@ for (const t of TRACKS) {
   assert.ok(t.bpm >= 70 && t.bpm <= 180, `${t.slug} bpm ${t.bpm} in 70-180`)
   assert.ok(Number.isFinite(t.beatOffset) && t.beatOffset >= 0)
 }
-out.push('3 tracks in order, lyrics with section labels, timed cues ascend, Elara art, mXm, BPM')
+// Bolt and Ghost still use the earlier timed cues, which keep [Section] labels.
+assert.ok(TRACKS[0]!.lyrics.some((l) => l.text.startsWith('[')))
+assert.ok(TRACKS[1]!.lyrics.some((l) => l.text.startsWith('[')))
+// A Greater Simulation: official lyrics, no section labels, curly apostrophe, stanza breaks.
+{
+  const official = [
+    'Like tears on cinder, we dissolve',
+    'Ashes drifting, lost in flight',
+    'The sky is stitched with silent warnings',
+    "Falling stars in twilight\u2019s night",
+    '',
+    'Hollow be thy name',
+    'Shallow is the flame',
+    'Fading prayers in circuitry',
+    'Lover, are we ghosts or codes?',
+    'Does the wire dream of me?',
+    '',
+    'We rise from ashes, dressed in static',
+    'Born again in shattered glass',
+    'If art is dying, let the brushstroke',
+    'Bleed into the everlast',
+    'We dance inside the greater fiction',
+    'Wired hearts, no contradiction',
+    '',
+    'The final whisper, consequence',
+    'Etched in carbon, lost in haze',
+    'A world reduced to fading echoes',
+    'Falling through a hollow maze',
+    '',
+    'Hollow be thy name',
+    'Following in shame',
+    'Fading prayers in circuitry',
+    'Lover, are we ghosts or codes?',
+    'Does the wire dream of me?',
+    '',
+    'We rise from dust, dressed in static',
+    'Born again in shattered glass',
+    'If art is dead, let the brushstroke',
+    'Bleed into the skin',
+    'We dance inside the greater fiction',
+    'Wired hearts, no contradiction',
+    '',
+    'Deities of steel and numbers',
+    'Paint our fate in whispered tones',
+    'If creation is forbidden',
+    'Let the future carve our bones',
+    '',
+    'Like tears on embers, we dissolve',
+    'In the hollow light of dawn',
+  ].join('\n').replaceAll('\\u2019', '\u2019')
+  const ags = TRACKS[2]!
+  assert.ok(ags.lyrics.every((l) => !l.text.startsWith('[') && l.text.length > 0), 'no section labels')
+  assert.equal(ags.lyrics.filter((l) => l.stanza).length, 7)
+  assert.ok(ags.lyrics[3]!.text.includes('\u2019'), 'curly apostrophe in twilight’s')
+  const rendered = ags.lyrics.map((l, i) => (l.stanza && i ? '\n' + l.text : l.text)).join('\n')
+  assert.equal(rendered, official)
+  assert.ok(!ags.lyrics.some((l) => /fading echoed/i.test(l.text)))
+}
+out.push('3 tracks in order, official A Greater Simulation lyrics, timed cues ascend, Elara art, mXm, BPM')
 
 // --- unlock gating ---
 {
