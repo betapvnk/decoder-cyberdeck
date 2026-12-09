@@ -107,6 +107,7 @@ export type ItemKind =
   | 'overclock'
   | 'shield'
   | 'scan'
+  | 'ram'
 export type PickupDef = { id: string; x: number; y: number; item: ItemKind; key?: string; amount?: number }
 export type EnemyKind = 'crawler' | 'sentry' | 'warden'
 export type EnemyDef = { id: string; x: number; y: number; kind: EnemyKind }
@@ -117,6 +118,7 @@ export type GoalCond =
   | { killed: string }
   | { cleared: string }
   | { powered: string }
+  | { flag: string }
   | { never: true }
 /** Tutorial objective: shown by the Oracle until `until` is true. `at` is a cell or a foe. */
 export type GoalDef = { until: GoalCond; text: string; at: readonly [number, number] | { foe: string } }
@@ -147,7 +149,14 @@ export type MazeFloor = {
   pickups?: readonly PickupDef[]
   enemies?: readonly EnemyDef[]
   goals?: readonly GoalDef[]
+  /** One-time XP for story beats (doors, power, obstructions, pickups). */
+  beats?: readonly XpBeat[]
+  /** Enemy scaling tier. 1 = base stats (the tutorial); later floors raise it. */
+  tier?: number
 }
+
+/** A story beat worth XP the first time its condition holds. */
+export type XpBeat = { id: string; when: GoalCond; xp: number; label: string }
 
 export type MoveAction = 'forward' | 'back' | 'turnLeft' | 'turnRight' | 'strafeLeft' | 'strafeRight'
 

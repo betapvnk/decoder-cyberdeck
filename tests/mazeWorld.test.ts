@@ -175,6 +175,7 @@ assert.ok(s.opened.includes('e01'))
 let t = newWorld(F)
 t = { ...t, foes: { ...t.foes, 'crawler-d': { ...t.foes['crawler-d']!, hp: 0 } }, opened: ['b07', 'c-red'], cleared: ['tangle-c'] }
 t = place(t, at(10, 13, 'E')) // sentry at (13,13), 3 cells east
+t = run(t, { t: 'move', a: 'turnLeft' }, { t: 'move', a: 'turnRight' }).s // free turns settle the XP for the setup
 let hits = 0
 for (let i = 0; i < 4; i++) {
   const r = run(t, { t: 'wait' })
@@ -236,7 +237,7 @@ assert.deepEqual([cp.s.checkpoint.x, cp.s.checkpoint.y], [8, 9])
 // lift and sealed things
 assert.ok(run(place(newWorld(F), at(15, 16, 'E')), { t: 'use' }).ev.some((e) => e.t === 'lift' && /SUBLEVEL 8 — SEALED/.test(e.text)))
 assert.match(texts(run(place(newWorld(F), at(10, 3, 'N')), { t: 'use' }).ev), /DEPTH CLEARANCE REQUIRED/)
-assert.match(texts(run(place(newWorld(F), at(8, 9, 'N')), { t: 'use' }).ev), /^$/, 'terminal opens a game, no text')
+assert.ok(!run(place(newWorld(F), at(8, 9, 'N')), { t: 'use' }).ev.some((e) => e.t === 'msg'), 'terminal opens a game, no text')
 assert.ok(run(place(newWorld(F), at(8, 9, 'N')), { t: 'use' }).ev.some((e) => e.t === 'terminal'))
 
 // switch clears the blast door

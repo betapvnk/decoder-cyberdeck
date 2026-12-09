@@ -27,6 +27,23 @@ import {
   type ObstructionDef,
   type ObstructionKind,
 } from './maze.ts'
+import {
+  HACKS,
+  RAM_CELL,
+  RAM_REGEN_EVERY,
+  XP_REWARD,
+  aimMult,
+  grantXp,
+  hasHack,
+  maxChar,
+  maxHp,
+  maxRam,
+  newChar,
+  spendPoint,
+  type CharState,
+  type HackId,
+  type Stat,
+} from './mazeChar.ts'
 
 // ── tuning ──────────────────────────────────────────────────────────
 export const MAX_HP = 100
@@ -111,11 +128,40 @@ export type FoeSpec = {
   aggro: number
   ranged?: { dmg: number; range: number }
   boss?: boolean
+  /** XP for the kill. */
+  xp: number
+  /** Boss shield: soaks half of each hit until it is gone. EMP strips it. */
+  shield?: number
 }
 export const FOES: Readonly<Record<EnemyKind, FoeSpec>> = {
-  crawler: { name: 'CRAWLER', hp: 24, dmg: 6, every: 1, moves: 1, aggro: 4 },
-  sentry: { name: 'SENTRY', hp: 36, dmg: 0, every: 2, moves: 0, aggro: 0, ranged: { dmg: 7, range: 5 } },
-  warden: { name: 'WARDEN', hp: 150, dmg: 14, every: 2, moves: 2, aggro: 5, ranged: { dmg: 9, range: 4 }, boss: true },
+  crawler: { name: 'CRAWLER', hp: 24, dmg: 6, every: 1, moves: 1, aggro: 4, xp: 40 },
+  sentry: { name: 'SENTRY', hp: 36, dmg: 0, every: 2, moves: 0, aggro: 0, ranged: { dmg: 7, range: 5 }, xp: 70 },
+  warden: { name: 'WARDEN', hp: 150, dmg: 14, every: 2, moves: 2, aggro: 5, ranged: { dmg: 9, range: 4 }, boss: true, xp: 220, shield: 40 },
+}
+
+/** Per-tier growth for enemy HP, damage and XP. Tier 1 (the tutorial) is the base table. */
+export const TIER_GROWTH = 0.3
+const tierCache = new Map<string, FoeSpec>()
+/** Enemy stats on a floor, scaled by its tier. */
+export function foeSpec(floor: MazeFloor, kind: EnemyKind): FoeSpec {
+  const tier = Math.max(1, floor.tier ?? 1)
+  if (tier === 1) return FOES[kind]
+  const k = `${kind}@${tier}`
+  let spec = tierCache.get(k)
+  if (!spec) {
+    const m = 1 + TIER_GROWTH * (tier - 1)
+    const b = FOES[kind]
+    spec = {
+      ...b,
+      hp: Math.round(b.hp * m),
+      dmg: Math.round(b.dmg * m),
+      xp: Math.round(b.xp * m),
+      ranged: b.ranged && { ...b.ranged, dmg: Math.round(b.ranged.dmg * m) },
+      shield: b.shield && Math.round(b.shield * m),
+    }
+    tierCache.set(k, spec)
+  }
+  return spec
 }
 
 export const ITEM_NAMES: Readonly<Record<ItemKind, string>> = {
@@ -132,10 +178,11 @@ export const ITEM_NAMES: Readonly<Record<ItemKind, string>> = {
   overclock: 'OVERCLOCK',
   shield: 'SHIELD',
   scan: 'SCAN',
+  ram: 'RAM CELL',
 }
 
 // ── state ───────────────────────────────────────────────────────────
-export type Foe = { x: number; y: number; hp: number; cd: number; awake: boolean }
+export type Foe = { x: number; y: number; hp: number; cd: number; awake: boolean; stun?: number; sh?: number }
 export type WorldState = {
   v: 1
   floor: string
@@ -165,6 +212,17 @@ export type WorldState = {
   checkpoint: MazePos
   turn: number
   deaths: number
+  /** RAM (mana) for hacks. */
+  ram: number
+  /** FIREWALL: damage left to absorb, and steps left. */
+  fw: number
+  fwT: number
+  /** The floor's one EMP door/switch jolt is spent. */
+  empUsed: boolean
+  /** Story flags ("lift"). */
+  flags: string[]
+  /** The operator: level, XP, stats. Saved separately (decoder:v1:maze-char). */
+  char: CharState
 }
 
 export type WorldEvent =
@@ -172,7 +230,7 @@ export type WorldEvent =
   | { t: 'bump'; text: string }
   | { t: 'pickup'; item: ItemKind; text: string }
   | { t: 'fire'; weapon: Weapon; dist: number; hit: boolean }
-  | { t: 'hit'; id: string; kind: EnemyKind; x: number; y: number; dmg: number }
+  | { t: 'hit'; id: string; kind: EnemyKind; x: number; y: number; dmg: number; blocked?: number }
   | { t: 'kill'; id: string; kind: EnemyKind; x: number; y: number }
   | { t: 'singularity'; x: number; y: number; dist: number }
   | { t: 'hurt'; dmg: number; by: EnemyKind; ranged: boolean; x: number; y: number }
@@ -185,6 +243,10 @@ export type WorldEvent =
   | { t: 'death'; at: string }
   | { t: 'terminal'; id: string }
   | { t: 'lift'; text: string }
+  | { t: 'hack'; hack: HackId; dist: number; x?: number; y?: number; heal?: number }
+  | { t: 'xp'; amount: number; why: string }
+  | { t: 'levelup'; level: number; unlocked: HackId[] }
+  | { t: 'shieldDown'; id: string; x: number; y: number }
 
 export type WorldInput =
   | { t: 'move'; a: MoveAction }
@@ -194,17 +256,22 @@ export type WorldInput =
   | { t: 'cycle' }
   | { t: 'item'; item: 'medkit' | 'battery' }
   | { t: 'wait' }
+  | { t: 'hack'; h: HackId }
+  | { t: 'spend'; stat: Stat }
 
 const key = (x: number, y: number) => `${x},${y}`
 
-export function newWorld(floor: MazeFloor): WorldState {
+export function newWorld(floor: MazeFloor, char: CharState = newChar()): WorldState {
   const foes: Record<string, Foe> = {}
-  for (const e of floor.enemies ?? []) foes[e.id] = { x: e.x, y: e.y, hp: FOES[e.kind].hp, cd: 0, awake: false }
+  for (const e of floor.enemies ?? []) {
+    const spec = foeSpec(floor, e.kind)
+    foes[e.id] = { x: e.x, y: e.y, hp: spec.hp, cd: 0, awake: false, ...(spec.shield ? { sh: spec.shield } : {}) }
+  }
   return {
     v: 1,
     floor: floor.id,
     pos: { ...floor.start },
-    hp: MAX_HP,
+    hp: maxHp(char),
     medkit: 0,
     battery: 0,
     cells: 0,
@@ -225,6 +292,12 @@ export function newWorld(floor: MazeFloor): WorldState {
     checkpoint: { ...floor.start },
     turn: 0,
     deaths: 0,
+    ram: maxRam(char),
+    fw: 0,
+    fwT: 0,
+    empUsed: false,
+    flags: [],
+    char,
   }
 }
 
@@ -245,6 +318,7 @@ function clone(s: WorldState): WorldState {
     timers: { ...s.timers },
     seen: [...s.seen],
     checkpoint: { ...s.checkpoint },
+    flags: [...(s.flags ?? [])],
   }
 }
 
@@ -255,8 +329,8 @@ const strs = (v: unknown, allowed?: Set<string>) =>
 const isDir = (v: unknown): v is Dir => typeof v === 'string' && (DIRS as readonly string[]).includes(v)
 
 /** Restore a saved world, dropping anything that no longer fits the floor. */
-export function sanitizeWorld(floor: MazeFloor, raw: unknown): WorldState {
-  const base = newWorld(floor)
+export function sanitizeWorld(floor: MazeFloor, raw: unknown, char: CharState = newChar()): WorldState {
+  const base = newWorld(floor, char)
   if (!raw || typeof raw !== 'object') return base
   const r = raw as Partial<WorldState>
   if (r.v !== 1 || r.floor !== floor.id) return base
@@ -270,7 +344,7 @@ export function sanitizeWorld(floor: MazeFloor, raw: unknown): WorldState {
   const s: WorldState = {
     ...base,
     pos: okPos(r.pos) ? { x: r.pos.x, y: r.pos.y, facing: r.pos.facing } : base.pos,
-    hp: int(r.hp, 1, MAX_HP, MAX_HP),
+    hp: int(r.hp, 1, maxHp(char), maxHp(char)),
     medkit: int(r.medkit, 0, 99, 0),
     battery: int(r.battery, 0, 99, 0),
     cells: int(r.cells, 0, 999, 0),
@@ -288,6 +362,12 @@ export function sanitizeWorld(floor: MazeFloor, raw: unknown): WorldState {
     checkpoint: okPos(r.checkpoint) ? { ...r.checkpoint } : base.checkpoint,
     turn: int(r.turn, 0, 1e9, 0),
     deaths: int(r.deaths, 0, 1e9, 0),
+    // saves from before hacks existed have no RAM yet: start full
+    ram: int(r.ram, 0, maxRam(char), maxRam(char)),
+    fw: int(r.fw, 0, 999, 0),
+    fwT: int(r.fwT, 0, 99, 0),
+    empUsed: r.empUsed === true,
+    flags: strs(r.flags),
   }
   s.equipped = typeof r.equipped === 'string' && s.weapons.includes(r.equipped as Weapon) ? (r.equipped as Weapon) : (s.weapons[0] ?? null)
   if (r.timers && typeof r.timers === 'object') {
@@ -300,6 +380,7 @@ export function sanitizeWorld(floor: MazeFloor, raw: unknown): WorldState {
       const hp = int(f.hp, 0, f0.hp, f0.hp)
       const placed = Number.isInteger(f.x) && Number.isInteger(f.y) && !isWall(floor, f.x!, f.y!)
       s.foes[id] = { x: placed ? f.x! : f0.x, y: placed ? f.y! : f0.y, hp, cd: 0, awake: false }
+      if (f0.sh) s.foes[id]!.sh = int(f.sh, 0, f0.sh, f0.sh)
     }
   }
   return s
@@ -547,6 +628,7 @@ export function goalDone(s: WorldState, c: GoalCond): boolean {
   if ('killed' in c) return (s.foes[c.killed]?.hp ?? 0) <= 0
   if ('cleared' in c) return s.cleared.includes(c.cleared)
   if ('powered' in c) return s.powered.includes(c.powered)
+  if ('flag' in c) return (s.flags ?? []).includes(c.flag)
   return false
 }
 
@@ -582,6 +664,9 @@ export function worldOracle(floor: MazeFloor, s: WorldState, question: string): 
 // ── actions ─────────────────────────────────────────────────────────
 export function grantAll(s0: WorldState): WorldState {
   const s = clone(s0)
+  s.char = maxChar(s.char)
+  s.hp = maxHp(s.char)
+  s.ram = maxRam(s.char)
   s.weapons = [...WEAPON_ORDER]
   s.equipped = s.equipped ?? 'pistol'
   s.cells = Math.max(s.cells, 30)
@@ -624,9 +709,9 @@ export function act(floor: MazeFloor, s0: WorldState, input: WorldInput): { s: W
     case 'item':
       if (input.item === 'medkit') {
         if (s.medkit < 1) ev.push({ t: 'msg', text: 'NO MEDKITS.' })
-        else if (s.hp >= MAX_HP) ev.push({ t: 'msg', text: 'HP IS FULL. SAVE IT.' })
+        else if (s.hp >= maxHp(s.char)) ev.push({ t: 'msg', text: 'HP IS FULL. SAVE IT.' })
         else {
-          const amount = Math.min(MEDKIT_HEAL, MAX_HP - s.hp)
+          const amount = Math.min(MEDKIT_HEAL, maxHp(s.char) - s.hp)
           s.medkit--
           s.hp += amount
           ev.push({ t: 'heal', amount })
@@ -644,8 +729,171 @@ export function act(floor: MazeFloor, s0: WorldState, input: WorldInput): { s: W
     case 'wait':
       tick(floor, s, ev)
       break
+    case 'hack':
+      castHack(floor, s, input.h, ev)
+      break
+    case 'spend': {
+      const before = s.char
+      s.char = spendPoint(s.char, input.stat)
+      if (s.char === before) ev.push({ t: 'msg', text: 'NO POINTS TO SPEND. LEVEL UP FIRST.' })
+      else {
+        // the new capacity arrives filled
+        s.hp += maxHp(s.char) - maxHp(before)
+        s.ram += maxRam(s.char) - maxRam(before)
+        ev.push({ t: 'msg', text: input.stat === 'core' ? 'CORE UP. MAX HP RAISED.' : input.stat === 'ram' ? 'RAM UP. MORE HACKS PER FIGHT.' : 'AIM UP. EVERY WEAPON HITS HARDER.' })
+      }
+      break
+    }
   }
+  settle(floor, s, ev)
   return { s, ev }
+}
+
+/** Pay out XP for anything newly true: kills, story beats, first terminal use, the lift. */
+function settle(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
+  const award = (key: string, amount: number, why: string) => {
+    const r = grantXp(s.char, amount, key)
+    if (!r.gained) return
+    s.char = r.c
+    ev.push({ t: 'xp', amount, why })
+    for (const l of r.levels) {
+      s.hp = maxHp(s.char)
+      s.ram = maxRam(s.char)
+      ev.push({ t: 'levelup', level: l.level, unlocked: l.unlocked })
+    }
+  }
+  for (const e of floor.enemies ?? []) {
+    if ((s.foes[e.id]?.hp ?? 1) <= 0) award(`kill:${floor.id}:${e.id}`, foeSpec(floor, e.kind).xp, `${FOES[e.kind].name} DOWN`)
+  }
+  for (const e of ev) if (e.t === 'terminal') award(`term:${floor.id}:${e.id}`, XP_REWARD.terminal, 'TERMINAL LINKED')
+  for (const b of floor.beats ?? []) if (goalDone(s, b.when)) award(`beat:${floor.id}:${b.id}`, b.xp, b.label)
+}
+
+/**
+ * Bring a loaded world up to date with XP it already earned (saves from before leveling)
+ * and pay one-time XP from outside the engine, e.g. a SHARD cache.
+ */
+export function bonusXp(floor: MazeFloor, s0: WorldState, key?: string, amount = 0, why = ''): { s: WorldState; ev: WorldEvent[] } {
+  const s = clone(s0)
+  const ev: WorldEvent[] = []
+  if (key && amount > 0) {
+    const r = grantXp(s.char, amount, key)
+    if (r.gained) {
+      s.char = r.c
+      ev.push({ t: 'xp', amount, why })
+      for (const l of r.levels) {
+        s.hp = maxHp(s.char)
+        s.ram = maxRam(s.char)
+        ev.push({ t: 'levelup', level: l.level, unlocked: l.unlocked })
+      }
+    }
+  }
+  settle(floor, s, ev)
+  return { s, ev }
+}
+
+/** A fresh copy of the floor for the same operator (XP already paid stays paid). */
+export function restartFloor(floor: MazeFloor, s: WorldState): WorldState {
+  return newWorld(floor, s.char)
+}
+
+// ── hacks ───────────────────────────────────────────────────────────
+export const OVERLOAD_STUN = 3
+export const OVERLOAD_DMG = 4
+export const FIREWALL_POOL = 30
+export const FIREWALL_TURNS = 8
+export const LEECH_DMG = 16
+export const EMP_DMG: Readonly<Record<EnemyKind, number>> = { crawler: 12, sentry: 45, warden: 25 }
+
+/** Why a hack can't be cast right now, or null if it can. */
+export function hackBlocked(floor: MazeFloor, s: WorldState, h: HackId): string | null {
+  const spec = HACKS[h]
+  if (!hasHack(s.char, h)) return `${spec.name} UNLOCKS AT LV ${spec.level}.`
+  if (s.ram < spec.cost) return `NOT ENOUGH RAM. ${spec.name} NEEDS ${spec.cost}.`
+  if (spec.range > 0) {
+    const target = lineOfFire(floor, s).foes.find((f) => f.d <= spec.range)
+    if (!target && !(h === 'emp' && empTarget(floor, s))) return h === 'emp' ? 'NO TARGET. FACE A HOSTILE OR A DEAD DOOR.' : `NO TARGET WITHIN ${spec.range}. FACE A HOSTILE.`
+  }
+  return null
+}
+
+function empTarget(floor: MazeFloor, s: WorldState): { door?: DoorDef; sw?: Extract<Decal, { kind: 'switch' }> } | null {
+  if (s.empUsed) return null
+  const a = aheadOf(floor, s)
+  if (a?.kind === 'door' && a.door.lock === 'power' && !isPowered(floor, s, a.door.power)) return { door: a.door }
+  if (a?.kind === 'decal' && a.decal.kind === 'switch' && !s.switched.includes(a.decal.id)) return { sw: a.decal }
+  return null
+}
+
+function castHack(floor: MazeFloor, s: WorldState, h: HackId, ev: WorldEvent[]) {
+  const why = hackBlocked(floor, s, h)
+  if (why) {
+    ev.push({ t: 'msg', text: why })
+    return
+  }
+  const spec = HACKS[h]
+  const target = spec.range > 0 ? lineOfFire(floor, s).foes.find((f) => f.d <= spec.range) : undefined
+  s.ram -= spec.cost
+  switch (h) {
+    case 'overload': {
+      const t = target!
+      const boss = foeSpec(floor, t.kind).boss
+      ev.push({ t: 'hack', hack: h, dist: t.d, x: t.x, y: t.y })
+      damageFoe(floor, s, t, OVERLOAD_DMG, ev)
+      const f = s.foes[t.id]!
+      if (f.hp > 0) f.stun = boss ? 1 : OVERLOAD_STUN
+      ev.push({ t: 'msg', text: `${FOES[t.kind].name} OVERLOADED. FROZEN ${boss ? 1 : OVERLOAD_STUN} STEP${boss ? '' : 'S'}.` })
+      break
+    }
+    case 'firewall':
+      s.fw = FIREWALL_POOL
+      s.fwT = FIREWALL_TURNS
+      ev.push({ t: 'hack', hack: h, dist: 0 })
+      ev.push({ t: 'msg', text: `FIREWALL UP. ${FIREWALL_POOL} DAMAGE, ${FIREWALL_TURNS} STEPS.` })
+      break
+    case 'scan':
+      s.timers.scan = POWERUP_TURNS.scan
+      s.scanned = true
+      ev.push({ t: 'hack', hack: h, dist: 0 })
+      ev.push({ t: 'msg', text: 'SCAN COMPLETE. THE MAP IS FULL. CACHES GLOW.' })
+      break
+    case 'leech': {
+      const t = target!
+      ev.push({ t: 'hack', hack: h, dist: t.d, x: t.x, y: t.y })
+      const dealt = damageFoe(floor, s, t, LEECH_DMG, ev)
+      const heal = Math.min(dealt, maxHp(s.char) - s.hp)
+      s.hp += heal
+      ev[ev.findIndex((e) => e.t === 'hack')] = { t: 'hack', hack: h, dist: t.d, x: t.x, y: t.y, heal }
+      if (heal > 0) ev.push({ t: 'heal', amount: heal })
+      break
+    }
+    case 'emp': {
+      if (target) {
+        const f = s.foes[target.id]!
+        ev.push({ t: 'hack', hack: h, dist: target.d, x: target.x, y: target.y })
+        if (f.sh) {
+          f.sh = 0
+          ev.push({ t: 'shieldDown', id: target.id, x: target.x, y: target.y })
+          ev.push({ t: 'msg', text: `${FOES[target.kind].name}'S SHIELD IS DOWN.` })
+        }
+        damageFoe(floor, s, target, EMP_DMG[target.kind], ev)
+        if (f.hp > 0) f.stun = Math.max(f.stun ?? 0, 1)
+      } else {
+        const t = empTarget(floor, s)!
+        s.empUsed = true
+        ev.push({ t: 'hack', hack: h, dist: 1 })
+        if (t.door) {
+          s.opened.push(t.door.id)
+          ev.push({ t: 'door', id: t.door.id, label: t.door.label })
+          ev.push({ t: 'msg', text: `EMP JOLTS ${t.door.label} OPEN. ONE PER FLOOR.` })
+        } else if (t.sw) {
+          interact(floor, s, ev) // the switch flips as if powered by hand
+        }
+      }
+      break
+    }
+  }
+  tick(floor, s, ev)
 }
 
 function move(floor: MazeFloor, s: WorldState, a: MoveAction, ev: WorldEvent[]) {
@@ -673,7 +921,7 @@ function move(floor: MazeFloor, s: WorldState, a: MoveAction, ev: WorldEvent[]) 
   }
   const f = foeAt(floor, s, r.pos.x, r.pos.y)
   if (f) {
-    ev.push({ t: 'bump', text: `${FOES[f.kind].name} IN THE WAY.` })
+    ev.push({ t: 'bump', text: `${foeSpec(floor, f.kind).name} IN THE WAY.` })
     return
   }
   s.pos = r.pos
@@ -715,6 +963,10 @@ function takePickups(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
       case 'bh':
         s.bh += n
         text = `SINGULARITY CHARGE ×${n}.`
+        break
+      case 'ram':
+        s.ram = Math.min(maxRam(s.char), s.ram + RAM_CELL * n)
+        text = `RAM CELL. +${RAM_CELL * n} RAM for hacks.`
         break
       case 'overclock':
       case 'shield':
@@ -785,18 +1037,31 @@ function interact(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
       s.cleared.push(ob.id)
       ev.push({ t: 'clear', id: ob.id, kind: ob.kind, x: ob.x, y: ob.y })
     }
-  } else if (d.kind === 'lift') ev.push({ t: 'lift', text: d.message })
+  } else if (d.kind === 'lift') {
+    if (!s.flags.includes('lift')) s.flags.push('lift')
+    ev.push({ t: 'lift', text: d.message })
+  }
   else if (d.kind === 'case' || d.kind === 'door') ev.push({ t: 'msg', text: d.message })
   else ev.push({ t: 'msg', text: 'NOTHING HERE ANSWERS.' })
 }
 
-function damageFoe(floor: MazeFloor, s: WorldState, h: { id: string; kind: EnemyKind; x: number; y: number }, dmg: number, ev: WorldEvent[]) {
+/** Hit a foe; a boss shield soaks half of each hit until it breaks. Returns HP removed. */
+function damageFoe(floor: MazeFloor, s: WorldState, h: { id: string; kind: EnemyKind; x: number; y: number }, dmg: number, ev: WorldEvent[]): number {
   const f = s.foes[h.id]!
+  let blocked = 0
+  if (f.sh && f.sh > 0) {
+    blocked = Math.min(f.sh, Math.ceil(dmg / 2))
+    f.sh -= blocked
+    dmg -= blocked
+    if (f.sh <= 0) ev.push({ t: 'shieldDown', id: h.id, x: h.x, y: h.y })
+  }
+  const dealt = Math.min(f.hp, dmg)
   f.hp = Math.max(0, f.hp - dmg)
   f.awake = true
-  ev.push({ t: 'hit', id: h.id, kind: h.kind, x: h.x, y: h.y, dmg })
+  ev.push({ t: 'hit', id: h.id, kind: h.kind, x: h.x, y: h.y, dmg, ...(blocked ? { blocked } : {}) })
   if (f.hp <= 0) ev.push({ t: 'kill', id: h.id, kind: h.kind, x: h.x, y: h.y })
   void floor
+  return dealt
 }
 
 function fire(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
@@ -816,7 +1081,7 @@ function fire(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
   }
   if (spec.ammo === 'cell') s.cells -= spec.cost
   if (spec.ammo === 'bh') s.bh -= spec.cost
-  const dmg = spec.dmg * (s.timers.overclock > 0 ? 2 : 1)
+  const dmg = Math.round(spec.dmg * aimMult(s.char)) * (s.timers.overclock > 0 ? 2 : 1)
   const lof = lineOfFire(floor, s)
   const wallD = lof.block ? lof.block.d : SIGHT + 1
   if (w === 'beam') {
@@ -835,7 +1100,7 @@ function fire(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
       if (!f || f.hp <= 0) continue
       if (Math.max(Math.abs(f.x - cx), Math.abs(f.y - cy)) > r) continue
       // bosses resist: a heavy hit instead of deletion
-      damageFoe(floor, s, { id: e.id, kind: e.kind, x: f.x, y: f.y }, FOES[e.kind].boss ? dmg : f.hp, ev)
+      damageFoe(floor, s, { id: e.id, kind: e.kind, x: f.x, y: f.y }, foeSpec(floor, e.kind).boss ? dmg : f.hp + (f.sh ?? 0) * 2, ev)
     }
   } else {
     const target = lof.foes[0]
@@ -886,6 +1151,15 @@ function hurt(s: WorldState, dmg: number, by: EnemyKind, ranged: boolean, x: num
     ev.push({ t: 'shielded', by })
     return
   }
+  if (s.fw > 0) {
+    const soak = Math.min(s.fw, dmg)
+    s.fw -= soak
+    dmg -= soak
+    if (dmg <= 0) {
+      ev.push({ t: 'shielded', by })
+      return
+    }
+  }
   s.hp -= dmg
   ev.push({ t: 'hurt', dmg, by, ranged, x, y })
 }
@@ -898,8 +1172,13 @@ function tick(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
   for (const e of floor.enemies ?? []) {
     const f = s.foes[e.id]
     if (!f || f.hp <= 0) continue
-    const spec = FOES[e.kind]
+    const spec = foeSpec(floor, e.kind)
     if (f.cd > 0) f.cd--
+    if (f.stun && f.stun > 0) {
+      f.stun--
+      f.awake = true
+      continue
+    }
     const path = pathTo(floor, s, [f.x, f.y], [px, py])
     const dist = path?.dist ?? Infinity
     if (!f.awake) {
@@ -931,9 +1210,13 @@ function tick(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
     }
   }
   for (const k of Object.keys(s.timers) as PowerupKind[]) if (s.timers[k] > 0) s.timers[k]--
+  if (s.fwT > 0 && --s.fwT === 0) s.fw = 0
+  if (s.turn % RAM_REGEN_EVERY === 0) s.ram = Math.min(maxRam(s.char), s.ram + 1)
   if (s.hp <= 0) {
     s.deaths++
-    s.hp = MAX_HP
+    s.hp = maxHp(s.char)
+    s.fw = 0
+    s.fwT = 0
     s.pos = { ...s.checkpoint }
     for (const e of floor.enemies ?? []) {
       const f = s.foes[e.id]
