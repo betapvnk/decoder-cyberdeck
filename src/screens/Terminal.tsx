@@ -242,9 +242,8 @@ export function Terminal() {
     bumpLineSeq(lines)
     if (hasBooted) return
     hasBooted = true
-    if (lines.length > 0) {
-      enqueue('session restored.')
-    } else {
+    // Returning with saved scrollback: show it as-is, no "session restored" notice.
+    if (lines.length === 0) {
       enqueue([...SAMPLE_TERMINAL_BOOT_LINES])
     }
     // enqueue is stable enough for first mount

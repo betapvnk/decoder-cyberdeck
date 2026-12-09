@@ -68,7 +68,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'ALBUM COMMANDS', text: 'today shows your 3 tasks, signal shows today\'s coded message, solve <answer> submits it, countdown shows the album release clock and opens Early Access, redeem <code> enters a secret DECODER code, intro replays the welcome, and status includes your streak.' },
       {
         label: 'BOOT LINES',
-        text: 'A short welcome the first time, or “session restored” when your earlier scrollback comes back.',
+        text: 'A short welcome the first time. If you come back later, your earlier scrollback comes back as you left it.',
       },
       {
         label: 'COMMANDS',
