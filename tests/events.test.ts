@@ -107,7 +107,7 @@ const helpers: DiffHelpers = {
   assert.ok(!ids.includes('unlock:track-01'), 'the free first track is not an achievement')
   assert.ok(ids.includes('unlock:track-02'))
   assert.ok(!ids.some((i) => i.startsWith('residue:')), 'unparseable stamps are skipped')
-  assert.equal(ev.find((e) => e.k === 'pulse')!.m, 'PULSE · 71 BPM · Q 80%')
+  assert.equal(ev.find((e) => e.k === 'pulse')!.m, 'VITALS · 71 BPM · Q 80%')
   assert.equal(ev.find((e) => e.k === 'uplink')!.m, 'FOCUS COMPLETE · 25 MIN')
   assert.ok(ev.filter((e) => e.t === 0).every((e) => e.k === 'unlock' || e.k === 'code'))
   assert.ok(ev.every((e, i) => i === 0 || e.t >= ev[i - 1]!.t), 'oldest first')
