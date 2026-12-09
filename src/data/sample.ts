@@ -17,8 +17,8 @@ export const SAMPLE_TERMINAL_BOOT_LINES = [
 
 export const SAMPLE_TOOLS = [
   {
-    id: 'pulse',
-    name: 'PULSE',
+    id: 'vitals',
+    name: 'VITALS',
     blurb: 'Heartbeat trace with tap-to-sync BPM.',
   },
   {

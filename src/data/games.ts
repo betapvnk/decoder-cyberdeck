@@ -10,9 +10,9 @@ export const GAMES = [
     status: 'playable',
   },
   {
-    id: 'ascent',
-    name: 'ASCENT',
-    blurb: 'Flap a residual wing up a fractured shaft. Tap left or right.',
+    id: 'pulse',
+    name: 'PULSE',
+    blurb: 'Flap a wireframe heart through gaps in the grid walls. Every tap sends a heartbeat across the screen.',
     status: 'playable',
   },
   {
@@ -44,6 +44,7 @@ export const FEATURED_GAME: GameId = 'maze'
 /** Extra names for #/games/<alias>; they redirect to the real id. */
 export const GAME_ALIASES: Readonly<Record<string, GameId>> = {
   undergrid: 'maze',
+  ascent: 'pulse',
   spec: 'spectrum',
 }
 

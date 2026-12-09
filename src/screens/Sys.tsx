@@ -56,7 +56,7 @@ export function Sys() {
     { label: 'ORACLE ASKS', value: n2(progress.pulls) },
     { label: 'SECRET CODES', value: n2(progress.codes.length) },
     { label: 'TRACK PLAYS', value: n2(plays) },
-    { label: 'PULSE READINGS', value: n2(pulse) },
+    { label: 'VITALS READINGS', value: n2(pulse) },
   ]
 
   return (

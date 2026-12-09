@@ -106,12 +106,13 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId; sub?
   game: { screen: 'games' },
   maze: { screen: 'games', sub: 'maze' },
   undergrid: { screen: 'games', sub: 'maze' },
-  ascent: { screen: 'games', sub: 'ascent' },
+  pulse: { screen: 'games', sub: 'pulse' },
+  ascent: { screen: 'games', sub: 'pulse' },
   match: { screen: 'games', sub: 'match' },
   lock: { screen: 'games', sub: 'lock' },
   signal: { screen: 'tools', tool: 'signal' },
   key: { screen: 'tools', tool: 'cipher', sub: 'key' },
-  pulse: { screen: 'tools', tool: 'pulse' },
+  vitals: { screen: 'tools', tool: 'vitals' },
   ghost: { screen: 'tools', tool: 'ghost' },
   residue: { screen: 'tools', tool: 'residue' },
   blackbox: { screen: 'tools', tool: 'blackbox' },
@@ -142,7 +143,7 @@ function openTargets(): string {
   const tools = Object.entries(OPEN_ALIASES)
     .filter(([key, t]) => t.tool && key === t.tool && !isShelved(t.tool))
     .map(([key]) => key)
-  return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + tools.join(', ') + '  |  games: undergrid, ascent, match, lock, spectrum'
+  return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + tools.join(', ') + '  |  games: undergrid, pulse, match, lock, spectrum'
 }
 
 function albumStatusLines(): string[] {

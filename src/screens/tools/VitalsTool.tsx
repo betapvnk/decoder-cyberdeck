@@ -27,7 +27,7 @@ function isReadings(value: unknown): value is PulseReading[] {
 
 const TAP_FALLBACK = 'use TAP TO SYNC instead'
 
-export function PulseTool() {
+export function VitalsTool() {
   const reduced = usePrefersReducedMotion()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -196,7 +196,7 @@ export function PulseTool() {
     const id = scanIdRef.current
     savedRef.current = { id, at: now }
     setReadings((prev) => [{ id, at: formatStamp(now), bpm: view.bpm!, q }, ...prev.filter((r) => r.id !== id)])
-    logEvent('pulse', `PULSE · ${Math.round(view.bpm!)} BPM · Q ${q}%`, { id, t: now })
+    logEvent('pulse', `VITALS · ${Math.round(view.bpm!)} BPM · Q ${q}%`, { id, t: now })
   }, [mode, view.phase, view.bpm, view.confidence, setReadings])
 
   useEffect(() => {

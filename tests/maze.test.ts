@@ -58,7 +58,7 @@ assert.deepEqual(nearbyTerminal(F, b)?.terminal.id, 'node-42')
 assert.equal(nearbyTerminal(F, b)?.facing, true)
 assert.equal(nearbyTerminal(F, at(8, 3, 'E'))?.facing, false, 'next to it but not facing')
 assert.equal(nearbyTerminal(F, at(4, 9, 'N')), null)
-assert.equal(nearbyTerminal(F, at(6, 5, 'S'))?.terminal.game, 'ascent', 'side-wall terminal')
+assert.equal(nearbyTerminal(F, at(6, 5, 'S'))?.terminal.game, 'pulse', 'side-wall terminal')
 
 // signal strength climbs near terminals
 assert.equal(signalStrength(F, at(8, 3, 'N')), 1)

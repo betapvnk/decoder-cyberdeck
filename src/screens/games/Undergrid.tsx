@@ -85,7 +85,7 @@ export function Undergrid() {
     [floor, reduced],
   )
 
-  const use = useCallback(() => {
+  const interact = useCallback(() => {
     const p = posRef.current
     const front = facingDecals(floor, p)
     const t = front.find((d) => d.kind === 'terminal')
@@ -164,12 +164,12 @@ export function Undergrid() {
         act(m)
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
-        use()
+        interact()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [act, use, game])
+  }, [act, interact, game])
 
   const ask = (e: FormEvent) => {
     e.preventDefault()
@@ -198,7 +198,7 @@ export function Undergrid() {
       <div
         ref={viewRef}
         className={`maze-view ${bump ? 'is-bump' : ''}`}
-        onClick={() => (canUse ? use() : undefined)}
+        onClick={() => (canUse ? interact() : undefined)}
         role="img"
         aria-label={`UNDERGRID view. Facing ${f}. ${hintFor(floor, pos)}`}
       >
@@ -220,7 +220,7 @@ export function Undergrid() {
           <>
             <p className="maze-signal">SIGNAL DETECTED</p>
             {near.facing ? (
-              <button type="button" className="maze-access" onClick={use}>
+              <button type="button" className="maze-access" onClick={interact}>
                 &gt; ACCESS {near.terminal.name} ■ {gameName(near.terminal.game)}
               </button>
             ) : (
@@ -252,7 +252,7 @@ export function Undergrid() {
             type="button"
             className={`dp dp-use ${canUse ? 'is-ready' : ''}`}
             aria-label="Use"
-            onClick={use}
+            onClick={interact}
           >
             {canUse ? 'USE' : '◇'}
           </button>

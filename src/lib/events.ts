@@ -40,7 +40,7 @@ export const EVENT_LABEL: Record<EventKind, string> = {
   signal: 'SIGNAL',
   oracle: 'ORACLE',
   track: 'TRACK',
-  pulse: 'PULSE',
+  pulse: 'VITALS',
   residue: 'RESIDUE',
   uplink: 'UPLINK',
   drop: 'BONUS',
@@ -191,7 +191,7 @@ export function backfillEvents(input: BackfillInput): DeckEvent[] {
   }
   for (const r of input.pulse) {
     const t = parseStamp(r.at)
-    if (t != null) out.push({ id: `pulse:${r.id}`, t, k: 'pulse', m: `PULSE · ${Math.round(r.bpm)} BPM · Q ${r.q}%` })
+    if (t != null) out.push({ id: `pulse:${r.id}`, t, k: 'pulse', m: `VITALS · ${Math.round(r.bpm)} BPM · Q ${r.q}%` })
   }
   for (const r of input.residue) {
     const t = parseStamp(r.at)

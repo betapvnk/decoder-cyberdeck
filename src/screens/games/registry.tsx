@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import type { MiniGameId } from '../../data/games'
 import { Spectrum } from '../Spectrum'
-import { Ascent } from './Ascent'
+import { PulseGame } from './PulseGame'
 import { ComingOnline } from './ComingOnline'
 
 /**
@@ -9,7 +9,7 @@ import { ComingOnline } from './ComingOnline'
  * UNDERGRID itself is wired in Games.tsx, so this module never imports it (no cycle).
  */
 export const MINI_GAMES: Record<MiniGameId, ComponentType> = {
-  ascent: Ascent,
+  pulse: PulseGame,
   match: () => <ComingOnline id="match" />,
   lock: () => <ComingOnline id="lock" />,
   spectrum: Spectrum,

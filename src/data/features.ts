@@ -17,7 +17,9 @@ export function isShelved(id: string): boolean {
  * Tools that were folded into another tool. Old routes (#/tools/key, #/tools/tuner, ...)
  * redirect to the new home and open the matching tab.
  */
-export const TOOL_REDIRECTS: Readonly<Record<string, { tool: string; sub: string }>> = {
+export const TOOL_REDIRECTS: Readonly<Record<string, { tool: string; sub: string | null }>> = {
+  // PULSE (camera heart-rate) was renamed VITALS so PULSE can be the game in GAMES.
+  pulse: { tool: 'vitals', sub: null },
   key: { tool: 'cipher', sub: 'key' },
   hash: { tool: 'cipher', sub: 'hash' },
   tuner: { tool: 'tune', sub: 'tuner' },
@@ -43,7 +45,7 @@ export const HUB_ORDER: readonly string[] = [
   'calc',
   'tune',
   'cipher',
-  'pulse',
+  'vitals',
   'spectrum',
   'scope',
   'residue',

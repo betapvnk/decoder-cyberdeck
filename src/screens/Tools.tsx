@@ -13,7 +13,7 @@ import { BlackboxTool } from './tools/BlackboxTool'
 import { CalcTool } from './tools/CalcTool'
 import { CipherTool } from './tools/CipherTool'
 import { GhostTool } from './tools/GhostTool'
-import { PulseTool } from './tools/PulseTool'
+import { VitalsTool } from './tools/VitalsTool'
 import { ResidueTool } from './tools/ResidueTool'
 import { ScanTool } from './tools/ScanTool'
 import { SignalTool } from './tools/SignalTool'
@@ -25,7 +25,7 @@ import { Spectrum } from './Spectrum'
 
 const PANELS: Record<SampleToolId, ComponentType<{ sub?: string | null }>> = {
   signal: SignalTool,
-  pulse: PulseTool,
+  vitals: VitalsTool,
   ghost: GhostTool,
   residue: ResidueTool,
   blackbox: BlackboxTool,

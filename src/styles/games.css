@@ -1,4 +1,4 @@
-/* GAMES hub, UNDERGRID and ASCENT. Pure phosphor on black; the global CRT overlay adds scanlines. */
+/* GAMES hub, UNDERGRID and PULSE. Pure phosphor on black; the global CRT overlay adds scanlines. */
 
 /* Tools hub entry */
 .games-tile {
@@ -115,7 +115,7 @@
   text-shadow: var(--glow-text);
 }
 .coming-online-cursor,
-.ascent-blink,
+.pulse-game-blink,
 .maze-signal {
   animation: signal-blink 1.2s steps(2, end) infinite;
 }
@@ -391,8 +391,21 @@
   text-shadow: var(--glow-text);
 }
 
-/* ASCENT */
-.ascent-hud {
+/* PULSE game */
+.screen-games:has(.pulse-game) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.screen-games:has(.pulse-game) .pulse-game {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.pulse-game {
+  display: flex;
+  flex-direction: column;
+}
+.pulse-game-hud {
   display: flex;
   justify-content: space-between;
   margin: 4px 0 6px;
@@ -401,38 +414,136 @@
   color: var(--phosphor);
   text-shadow: var(--glow-text);
 }
-.ascent-shaft {
+.pulse-game-field {
   position: relative;
+  flex: 1 1 auto;
   width: 100%;
+  min-height: 380px;
   border: 1px solid color-mix(in srgb, var(--phosphor) 60%, black);
   box-shadow: var(--glow-box);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
 }
-.ascent-canvas {
+.pulse-game-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
+  height: 100%;
 }
-.ascent-overlay {
+.pulse-game-overlay {
   position: absolute;
-  inset: 30% 10% auto;
+  left: 10%;
+  right: 10%;
+  top: 58%;
   padding: 14px 10px;
   text-align: center;
   background: rgba(0, 0, 0, 0.82);
   border: var(--hairline);
   pointer-events: none;
 }
-.ascent-overlay p {
+.pulse-game-overlay p {
   margin: 4px 0;
   font-size: 10px;
   letter-spacing: 0.12em;
   color: var(--phosphor);
 }
-.ascent-title {
-  font-size: 20px !important;
+.pulse-game-title {
+  font-size: 22px !important;
   letter-spacing: 0.26em !important;
   color: var(--phosphor-bright) !important;
   text-shadow: var(--glow-text);
+}
+.pulse-game-hint {
+  margin: 6px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--phosphor-dim);
+}
+
+/* PULSE overlays and HUD extras */
+.pulse-game-overlay {
+  pointer-events: none;
+}
+.pulse-game-overlay button {
+  pointer-events: auto;
+}
+.pulse-game-overlay.is-dead {
+  top: auto;
+  bottom: 8%;
+  background: rgba(0, 0, 0, 0.7);
+}
+.pulse-game-bpm-big {
+  font-size: 24px;
+  letter-spacing: 0.06em;
+  color: var(--phosphor-bright);
+  text-shadow: var(--glow-text);
+}
+.pulse-game-bpm-big small {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+.pulse-game-hud {
+  align-items: center;
+}
+.pulse-game-hud-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--phosphor-dim);
+}
+.pulse-game-shield.is-used {
+  opacity: 0.6;
+}
+.pulse-game-sync {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+.pulse-game-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--phosphor);
+  color: var(--phosphor-bright);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  box-shadow: var(--glow-box);
+  background: color-mix(in srgb, var(--phosphor) 8%, black);
+}
+.pulse-game-btn.is-ghost {
+  border-color: color-mix(in srgb, var(--phosphor) 45%, black);
+  color: var(--phosphor);
+  box-shadow: none;
+  font-size: 10px;
+}
+.pulse-game-link {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--phosphor-dim);
+  padding: 4px;
+}
+.pulse-game-sync-ok {
+  color: var(--phosphor-bright) !important;
+}
+.pulse-game-err {
+  width: 100%;
+  color: var(--phosphor-dim) !important;
+}
+.pulse-game-video {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.pulse-game-hint {
+  display: none;
 }
