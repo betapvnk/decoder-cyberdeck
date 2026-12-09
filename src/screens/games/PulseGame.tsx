@@ -6,10 +6,8 @@ import {
   addBpm,
   clampSyncBpm,
   difficultyFor,
-  gapFor,
   ecgY,
   pulseTuning,
-  type Difficulty,
 } from '../../lib/pulseGame'
 import { defibThump, flatlineBeep, primeSfx } from '../../lib/pulseSfx'
 import { beatPhase } from '../../lib/beat'
@@ -19,12 +17,13 @@ import { TRACKS } from '../../data/album'
 /**
  * PULSE: side-scrolling Flappy Bird style. A cyberpunk wireframe heart flaps through
  * gaps in grid-lattice walls. Every tap flashes an ECG heartbeat line across the screen.
- * The heart-rate readout (BPM) is the score and drives difficulty. One free SHIELD per run.
+ * The heart-rate readout (BPM) is the score and drives difficulty. Three lives per run; a crash respawns just before the wall you hit.
  */
 
 const BEST_KEY = 'decoder:v1:pulse-best-bpm'
 
-type Phase = 'ready' | 'play' | 'dead'
+
+type Phase = 'ready' | 'play' | 'down' | 'over'
 type Wall = { x: number; gapY: number; gap: number; passed: boolean; index: number; edgeDist: number }
 
 function rng(seed: number) {
@@ -68,13 +67,12 @@ function drawHeart(
   s: number,
   angle: number,
   beat: number,
-  shield: boolean,
-  ghost: boolean,
+  blink: boolean,
   now: number,
 ) {
   const g = phosphorRgba
   ctx.save()
-  if (ghost && Math.floor(now / 90) % 2 === 0) ctx.globalAlpha = 0.35
+  if (blink && Math.floor(now / 110) % 2 === 0) ctx.globalAlpha = 0.3
   ctx.translate(x, y)
   ctx.rotate(angle)
   const k = 1 + beat * 0.16
@@ -132,16 +130,25 @@ function drawHeart(
   ctx.stroke()
   ctx.restore()
 
-  if (shield) {
-    ctx.save()
-    ctx.strokeStyle = g(0.55)
-    ctx.lineWidth = 1
-    ctx.setLineDash([4, 4])
-    ctx.beginPath()
-    ctx.arc(x, y, s * 1.55, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.restore()
-  }
+}
+
+/** Three wireframe hearts for lives. */
+function Lives({ left, big = false }: { left: number; big?: boolean }) {
+  return (
+    <span className={`pulse-game-lives ${big ? 'is-big' : ''}`} aria-label={`${left} lives left`}>
+      {Array.from({ length: pulseTuning.lives }, (_, i) => (
+        <svg key={i} viewBox="0 0 24 22" className={i < left ? 'is-on' : 'is-off'} aria-hidden="true">
+          <path
+            d="M12 20.5C6 16.2 1.5 12.6 1.5 7.6 1.5 4.2 4 1.8 7.1 1.8c2 0 3.8 1 4.9 2.7 1.1-1.7 2.9-2.7 4.9-2.7 3.1 0 5.6 2.4 5.6 5.8 0 5-4.5 8.6-10.5 12.9z"
+            fill={i < left ? 'currentColor' : 'none'}
+            fillOpacity={i < left ? 0.35 : 0}
+            stroke="currentColor"
+            strokeWidth={1.6}
+          />
+        </svg>
+      ))}
+    </span>
+  )
 }
 
 export function PulseGame() {
@@ -153,7 +160,7 @@ export function PulseGame() {
   const [best, setBest] = useState(() =>
     Math.max(pulseTuning.baseBpm, readStored<number>(BEST_KEY, 0, (v): v is number => typeof v === 'number' && Number.isFinite(v))),
   )
-  const [shieldOn, setShieldOn] = useState(true)
+  const [livesState, setLivesState] = useState(pulseTuning.lives)
   const [syncBpm, setSyncBpm] = useState<number | null>(null)
   const [syncSource, setSyncSource] = useState<'last' | 'scan' | null>(null)
   const [lastReading] = useState(lastVitalsReading)
@@ -219,13 +226,15 @@ export function PulseGame() {
     let scroll = 0
     let passed = 0
     let bpmNow = startBpmRef.current
-    let shield = true
-    let ghost = false // invulnerable after the free shield hit, until that wall is passed
+    let lives = pulseTuning.lives
+    let invulnUntil = 0 // respawn grace: invulnerable and blinking until this time
+    let frozenUntil = 0 // respawn: world frozen (heart still floats) until this time
+    let crashWall: Wall | null = null
+    let crashFloor = false
     let walls: Wall[] = []
     let spawned = 0
     let ecgAt = -1e9
     let adrenalineAt = -1e9
-    let shieldAt = -1e9
     let joltAt = -1e9
     let deadAt = 0
     let rand = rng(1)
@@ -235,23 +244,17 @@ export function PulseGame() {
       setBpmState(Math.round(v))
     }
 
-    const diff = (): Difficulty => difficultyFor(bpmNow, spawned)
-
     const addWall = () => {
-      const d = diff()
+      const d = difficultyFor(spawned, H)
       const last = walls[walls.length - 1]
       const x = last ? last.x + d.spacing : W * 0.9 + d.spacing * 0.4
-      const gap = gapFor(bpmNow, spawned, H)
+      const gap = d.gap
       const margin = 28 + gap / 2
-      let gapY: number
-      if (spawned < pulseTuning.easyWalls) {
-        // early walls: huge gap centred around the heart's cruising band
-        const lo = gap / 2 + 6
-        const hi = H - gap / 2 - 6
-        gapY = Math.min(Math.max(H * 0.48 + (rand() - 0.5) * 30, lo), Math.max(lo, hi))
-      } else {
-        gapY = margin + rand() * Math.max(1, H - 2 * margin)
-      }
+      // keep gaps around the heart's cruising band early, wander more later
+      const centre = H * 0.48
+      const spread = Math.max(0, H - 2 * margin)
+      const wander = 0.15 + 0.85 * d.level
+      const gapY = Math.min(H - margin, Math.max(margin, centre + (rand() - 0.5) * spread * wander))
       walls.push({ x, gapY, gap, passed: false, index: spawned, edgeDist: Infinity })
       spawned += 1
     }
@@ -268,20 +271,26 @@ export function PulseGame() {
       rot = 0
       passed = 0
       spawned = 0
-      shield = true
-      ghost = false
+      lives = pulseTuning.lives
+      invulnUntil = 0
+      frozenUntil = 0
+      crashWall = null
       walls = []
       for (let i = 0; i < 3; i++) addWall()
       setWallsPassed(0)
-      setShieldOn(true)
+      setLivesState(pulseTuning.lives)
       setBpm(startBpmRef.current)
     }
     reset()
 
-    const die = () => {
-      st = 'dead'
+    const die = (wall: Wall | null, floor = false) => {
+      lives -= 1
+      crashWall = wall
+      crashFloor = floor
+      setLivesState(Math.max(0, lives))
+      st = lives > 0 ? 'down' : 'over'
       deadAt = performance.now()
-      setPhase('dead')
+      setPhase(st)
       flatlineBeep()
       setBest((b) => {
         const nb = Math.max(b, Math.round(bpmNow))
@@ -290,25 +299,54 @@ export function PulseGame() {
       })
     }
 
-    /** Returns true if the hit was absorbed by the free shield. */
-    const hit = (_why: string): boolean => {
-      if (ghost) return true
-      if (shield) {
-        shield = false
-        ghost = true
-        shieldAt = performance.now()
-        setShieldOn(false)
-        return true
-      }
-      die()
+    /** Crash. Returns true if the heart was invulnerable (respawn grace). */
+    const hit = (wall: Wall | null, floor = false): boolean => {
+      if (performance.now() < invulnUntil) return true
+      die(wall, floor)
       return false
+    }
+
+    /** Respawn just before the wall we crashed into, keeping BPM, walls and difficulty. */
+    const respawn = (now: number) => {
+      const halfW = pulseTuning.wallWidth / 2
+      // the wall to face: the one we hit, else the next one ahead (or overlapping)
+      let target = crashWall && walls.includes(crashWall) ? crashWall : null
+      if (!target && !crashFloor) {
+        target = walls.filter((w) => w.x + halfW >= hx() - pulseTuning.heartRadius).sort((a, b) => a.x - b.x)[0] ?? null
+      }
+      // drop walls already behind us
+      walls = walls.filter((w) => w.x + halfW >= hx() - pulseTuning.heartRadius || w === target)
+      if (target) {
+        const want = hx() + pulseTuning.wallWidth / 2 + pulseTuning.heartRadius + 150
+        const shift = want - target.x
+        if (shift > 0) for (const w of walls) w.x += shift
+        y = Math.min(H - pulseTuning.heartRadius - 4, Math.max(pulseTuning.heartRadius + 4, target.gapY))
+      } else {
+        y = H * 0.6
+      }
+      vy = 0
+      rot = 0
+      crashWall = null
+      crashFloor = false
+      frozenUntil = now + 700
+      invulnUntil = now + 1700
     }
 
     tapRef.current = () => {
       if (syncingRef.current) return
       const now = performance.now()
       primeSfx()
-      if (st === 'dead') {
+      if (st === 'down') {
+        if (now - deadAt < 600) return
+        respawn(now)
+        st = 'play'
+        setPhase('play')
+        joltAt = now
+        defibThump()
+        ecgAt = now
+        return
+      }
+      if (st === 'over') {
         if (now - deadAt < 700) return
         reset()
         st = 'ready'
@@ -335,12 +373,15 @@ export function PulseGame() {
       last = now
       
       if (st === 'play') {
-        const d = difficultyFor(bpmNow, 99)
-        vy = Math.min(pulseTuning.maxFall, vy + pulseTuning.gravity * dt)
-        y += vy * dt
-        scroll += d.speed * dt
+        const d = difficultyFor(passed, H)
+        const frozen = now < frozenUntil
+        if (!frozen) {
+          vy = Math.min(pulseTuning.maxFall, vy + pulseTuning.gravity * dt)
+          y += vy * dt
+        }
+        if (!frozen) scroll += d.speed * dt
         for (const w of walls) {
-          w.x -= d.speed * dt
+          if (!frozen) w.x -= d.speed * dt
           const halfW = pulseTuning.wallWidth / 2
           const top = w.gapY - w.gap / 2
           const bot = w.gapY + w.gap / 2
@@ -350,15 +391,11 @@ export function PulseGame() {
             const dBot = bot - (y + R)
             w.edgeDist = Math.min(w.edgeDist, dTop, dBot)
             if (dTop < 0 || dBot < 0) {
-              if (!hit('wall')) break
-              // shield absorbed it: nudge back into the gap
-              y = Math.min(bot - R - 2, Math.max(top + R + 2, y))
-              vy = 0
+              if (!hit(w)) break
             }
           }
           if (!w.passed && w.x + halfW < hx() - R) {
             w.passed = true
-            ghost = false
             passed += 1
             setWallsPassed(passed)
             let next = addBpm(bpmNow, pulseTuning.bpmPerWall)
@@ -372,11 +409,7 @@ export function PulseGame() {
         }
         if (y + R > H) {
           y = H - R
-          if (!hit('floor')) {
-            /* dead */
-          } else {
-            vy = -pulseTuning.flapVelocity * 0.8
-          }
+          if (hit(null, true)) vy = -pulseTuning.flapVelocity * 0.8
         }
         if (y - R < 0) {
           y = R
@@ -480,14 +513,14 @@ export function PulseGame() {
 
       // the heart
       const beat = Math.max(Math.max(0, 1 - (now - ecgAt) / 260), music)
-      drawHeart(ctx, hx(), y, 21, rot, beat, shield && st !== 'dead', ghost, now)
+      drawHeart(ctx, hx(), y, 21, rot, beat, now < invulnUntil && st === 'play', now)
 
       // ECG line across the whole screen on every tap (and a jolt on restart)
       const age = (now - ecgAt) / 1000
       const dur = 0.65
       const baseY = H * 0.5
       const amp = H * 0.17
-      if (st !== 'dead' && age < dur) {
+      if (st === 'play' && age < dur) {
         const a = Math.pow(1 - age / dur, 1.2)
         ctx.save()
         ctx.strokeStyle = g(Math.min(1, a + music * 0.3))
@@ -505,7 +538,7 @@ export function PulseGame() {
       }
 
       // FLATLINE
-      if (st === 'dead') {
+      if (st === 'down' || st === 'over') {
         const a = Math.min(1, (now - deadAt) / 250)
         ctx.save()
         ctx.strokeStyle = g(0.9 * a)
@@ -542,7 +575,6 @@ export function PulseGame() {
         ctx.restore()
       }
       callout('ADRENALINE', adrenalineAt, 1.1, H * 0.3)
-      callout('SHIELD USED', shieldAt, 1.1, H * 0.22, 16)
       const jt = (now - joltAt) / 1000
       if (jt >= 0 && jt < 0.45) {
         ctx.fillStyle = g(0.35 * (1 - jt / 0.45))
@@ -574,14 +606,12 @@ export function PulseGame() {
     <div className="pulse-game">
       <div className="pulse-game-hud">
         <span className="pulse-game-bpm-big">
-          <span aria-hidden="true">♥</span> {bpm} <small>BPM</small>
+          {bpm} <small>BPM</small>
         </span>
         <span className="pulse-game-hud-side">
           <span>WALLS {String(wallsPassed).padStart(2, '0')}</span>
           <span>BEST {best} BPM</span>
-          <span className={shieldOn ? 'pulse-game-shield' : 'pulse-game-shield is-used'}>
-            {shieldOn ? 'SHIELD ●' : 'SHIELD ○'}
-          </span>
+          <Lives left={livesState} />
         </span>
       </div>
       <div
@@ -599,7 +629,7 @@ export function PulseGame() {
         {phase === 'ready' ? (
           <div className="pulse-game-overlay">
             <p className="pulse-game-title">PULSE</p>
-            <p>TAP ANYWHERE TO FLAP · 1 FREE SHIELD</p>
+            <p>TAP ANYWHERE TO FLAP · 3 LIVES</p>
             {syncBpm != null ? (
               <p className="pulse-game-sync-ok">
                 SYNCED {syncSource === 'scan' ? 'FROM VITALS' : 'FROM LAST VITALS READING'} · START {syncBpm} BPM{' '}
@@ -645,12 +675,17 @@ export function PulseGame() {
             <p className="pulse-game-blink">TAP THE GRID TO START</p>
           </div>
         ) : null}
-        {phase === 'dead' ? (
+        {phase === 'down' || phase === 'over' ? (
           <div className="pulse-game-overlay is-dead">
             <p>
               {bpm} BPM · BEST {best} BPM · WALLS {wallsPassed}
             </p>
-            <p className="pulse-game-blink">TAP FOR A DEFIB JOLT TO RESTART</p>
+            <Lives left={livesState} big />
+            <p className="pulse-game-blink">
+              {phase === 'down'
+                ? `TAP FOR A DEFIB JOLT · CONTINUE AT THIS WALL · ${livesState} ${livesState === 1 ? 'LIFE' : 'LIVES'} LEFT`
+                : 'GAME OVER · TAP FOR A DEFIB JOLT TO START OVER'}
+            </p>
           </div>
         ) : null}
         <video ref={sync.videoRef} className="pulse-game-video" muted playsInline aria-hidden="true" />

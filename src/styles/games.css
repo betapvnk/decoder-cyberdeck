@@ -547,3 +547,41 @@
 .pulse-game-hint {
   display: none;
 }
+.pulse-game-lives {
+  display: inline-flex;
+  gap: 3px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+.pulse-game-lives svg {
+  width: 16px;
+  height: 15px;
+}
+.pulse-game-hud-side .pulse-game-lives svg {
+  width: 22px;
+  height: 20px;
+}
+.pulse-game-lives.is-big svg {
+  width: 28px;
+  height: 26px;
+}
+.pulse-game-lives .is-on {
+  color: var(--phosphor-bright);
+  text-shadow: var(--glow-text);
+}
+.pulse-game-lives .is-off {
+  color: color-mix(in srgb, var(--phosphor) 28%, black);
+  text-shadow: none;
+}
+.pulse-game-lives.is-big {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 !important;
+  font-size: 22px;
+}
+.pulse-game-hud-side .pulse-game-lives {
+  font-size: 20px;
+  gap: 5px;
+  margin-top: 2px;
+}
