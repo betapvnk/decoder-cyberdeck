@@ -1,72 +1,85 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { BackBar } from '../../components/ui/BackBar'
 import { gameName, type MiniGameId } from '../../data/games'
 import { FLOORS } from '../../data/maze'
 import { useDeckRoute } from '../../hooks/useDeckRoute'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { readStored, writeStored } from '../../hooks/usePersistentState'
+import { formatPos, formatSig, hintFor, nearbyTerminal, opposite, signalStrength, terminalSpot, terminals, turnLeft, turnRight, type MoveAction } from '../../lib/maze'
 import {
-  facingDecals,
-  formatPos,
-  formatSig,
-  hintFor,
-  isMazePos,
-  mazeOracle,
-  nearbyTerminal,
-  opposite,
-  signalStrength,
-  step,
-  turnLeft,
-  turnRight,
-  type MazePos,
-  type MoveAction,
-} from '../../lib/maze'
+  FOES,
+  ITEM_NAMES,
+  MAX_HP,
+  POWERUP_TURNS,
+  WEAPONS,
+  WEAPON_ORDER,
+  aheadOf,
+  act as worldAct,
+  fireTarget,
+  grantAll,
+  knownCells,
+  sanitizeWorld,
+  sectionName,
+  worldOracle,
+  worldView,
+  zoneAt,
+  type WorldEvent,
+  type WorldInput,
+  type WorldState,
+} from '../../lib/mazeWorld'
 import { phosphorRgba } from '../../lib/skin'
 import { ShardCounter } from '../../components/ShardCounter'
 import { SHARD_CACHES, cacheId } from '../../data/shop'
 import { payTerminalReward, takeCache, useWallet } from '../../hooks/useWallet'
-import { renderMaze } from './mazeRender'
+import { aheadPoint, gunTip, projectCell, renderMaze, type Sprite } from './mazeRender'
+import { MazeFx } from './mazeFx'
 import { MINI_GAMES } from './registry'
 
-export const MAZE_POS_KEY = 'decoder:v1:maze-pos'
+/** Whole-floor save: position, items, weapons, doors, power, foes. */
+export const MAZE_WORLD_KEY = 'decoder:v1:maze-world'
 
-type Saved = MazePos & { floor: string }
+const debugFlag = () => typeof window !== 'undefined' && /[?&]mazedbg\b/.test(window.location.search + window.location.hash)
 
-function loadPos(floorId: string, start: MazePos): MazePos {
-  const saved = readStored<Saved | null>(MAZE_POS_KEY, null, (v): v is Saved => isMazePos(v) && (v as Saved).floor === floorId)
-  return saved ? { x: saved.x, y: saved.y, facing: saved.facing } : start
-}
+type Pop = { id: number; text: string; tone?: 'warn' | 'power' }
 
-/** UNDERGRID: first-person wireframe crawl. Floor 1 is SUBLEVEL 7. */
+/** UNDERGRID: first-person wireframe crawl. Floor 1 is SUBLEVEL 7, the tutorial. */
 export function Undergrid() {
   const floor = FLOORS[0]!
   const { navigate } = useDeckRoute()
   const reduced = usePrefersReducedMotion()
-  const [pos, setPos] = useState<MazePos>(() => {
-    const p = loadPos(floor.id, floor.start)
-    return p
+  const [world, setWorld] = useState<WorldState>(() => {
+    const s = sanitizeWorld(floor, readStored<unknown>(MAZE_WORLD_KEY, null))
+    return debugFlag() ? grantAll(s) : s
   })
+  const pos = world.pos
   const [note, setNote] = useState<string | null>(null)
-  const [bump, setBump] = useState(false)
+  const [shake, setShake] = useState<'' | 'is-bump' | 'is-shake'>('')
   const [game, setGame] = useState<MiniGameId | null>(null)
   const [asking, setAsking] = useState(false)
   const [question, setQuestion] = useState('')
   const [oracle, setOracle] = useState<string | null>(null)
+  const [panel, setPanel] = useState<'inv' | 'map' | null>(null)
   const [blink, setBlink] = useState(1)
+  const [pop, setPop] = useState<Pop | null>(null)
   const [cachePop, setCachePop] = useState<{ id: number; n: number } | null>(null)
   const [jackBonus, setJackBonus] = useState(0)
+  const [jackName, setJackName] = useState('TERMINAL')
   const wallet = useWallet()
-  const caches = SHARD_CACHES[floor.id] ?? []
+  const caches = useMemo(() => SHARD_CACHES[floor.id] ?? [], [floor.id])
   const cachesLeft = caches.filter((c) => !wallet.caches.includes(cacheId(floor.id, c.x, c.y))).length
   const [size, setSize] = useState({ w: 0, h: 0 })
   const viewRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const posRef = useRef(pos)
-  posRef.current = pos
+  const fxCanvasRef = useRef<HTMLCanvasElement>(null)
+  const fxRef = useRef<MazeFx | null>(null)
+  const worldRef = useRef(world)
+  worldRef.current = world
+  const sizeRef = useRef(size)
+  sizeRef.current = size
 
   useEffect(() => {
-    writeStored(MAZE_POS_KEY, { ...pos, floor: floor.id })
-  }, [pos, floor.id])
+    writeStored(MAZE_WORLD_KEY, world)
+  }, [world])
 
   // Walking onto a SHARD cache pays it out, one time only.
   useEffect(() => {
@@ -82,47 +95,179 @@ export function Undergrid() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos.x, pos.y, floor.id])
 
+  const view = worldView(floor, world)
   const near = nearbyTerminal(floor, pos)
-  const ahead = facingDecals(floor, pos)
-  const aheadTerminal = ahead.find((d) => d.kind === 'terminal')
-  const aheadDoor = ahead.find((d) => d.kind === 'door')
   const sig = signalStrength(floor, pos)
-  const canUse = !!aheadTerminal || !!aheadDoor
+  const ahead = aheadOf(floor, world)
+  const target = fireTarget(floor, world)
+  const combat = !!target.foe || !!target.clearable
+  const canUse = !!ahead
+  const zone = zoneAt(floor, pos.x, pos.y)
+  const inDark = view.dark.has(`${pos.x},${pos.y}`)
 
-  const act = useCallback(
-    (a: MoveAction) => {
-      const r = step(floor, posRef.current, a)
-      setOracle(null)
-      if (r.bumped) {
-        setNote('// FRACTURE WALL. NO PASSAGE.')
-        if (!reduced) {
-          setBump(true)
-          window.setTimeout(() => setBump(false), 180)
-        }
-        return
-      }
-      setNote(null)
-      setPos(r.pos)
+  const showPop = useCallback((text: string, tone?: Pop['tone'], ms = 1900) => {
+    const id = Date.now() + Math.random()
+    setPop({ id, text, tone })
+    window.setTimeout(() => setPop((p) => (p?.id === id ? null : p)), ms)
+  }, [])
+
+  const jolt = useCallback(
+    (kind: 'is-bump' | 'is-shake') => {
+      if (reduced) return
+      setShake(kind)
+      window.setTimeout(() => setShake(''), kind === 'is-shake' ? 260 : 180)
     },
-    [floor, reduced],
+    [reduced],
   )
 
-  const interact = useCallback(() => {
-    const p = posRef.current
-    const front = facingDecals(floor, p)
-    const t = front.find((d) => d.kind === 'terminal')
-    const door = front.find((d) => d.kind === 'door')
-    if (t && t.kind === 'terminal') {
-      setJackBonus(payTerminalReward(t.id)) // once per terminal per day
-      setGame(t.game)
-      return
+  /** Turn engine events into effects, pops and notes. */
+  const playEvents = useCallback(
+    (ev: WorldEvent[], before: WorldState) => {
+      const fx = fxRef.current
+      const { w, h } = sizeRef.current
+      const at = (x: number, y: number, lift = 0.35): [number, number] | null => {
+        const p = projectCell(w, h, before.pos, x, y)
+        return p ? [p.x, p.y - p.s * lift] : null
+      }
+      const scaleAt = (x: number, y: number) => projectCell(w, h, before.pos, x, y)?.s ?? 60
+      const notes: string[] = []
+      for (const e of ev) {
+        switch (e.t) {
+          case 'msg':
+            notes.push(e.text)
+            break
+          case 'bump':
+            notes.push(e.text)
+            jolt('is-bump')
+            break
+          case 'pickup':
+            showPop(e.text)
+            break
+          case 'fire': {
+            if (!fx || !w) break
+            const tip = gunTip(w, h, e.weapon)
+            const end = aheadPoint(w, h, e.dist)
+            if (e.weapon === 'pistol') fx.add({ kind: 'tracer', a: tip, b: end })
+            else if (e.weapon === 'chainsaw') {
+              fx.add({ kind: 'sparks', a: aheadPoint(w, h, 0.9) })
+              jolt('is-shake')
+            } else if (e.weapon === 'laser') fx.add({ kind: 'laser', a: tip, b: end })
+            else if (e.weapon === 'beam') fx.add({ kind: 'beam', a: tip, b: end, width: 22 })
+            else fx.add({ kind: 'orb', a: tip, b: end })
+            break
+          }
+          case 'singularity': {
+            const p = at(e.x, e.y, 0.4)
+            if (fx && p) fx.add({ kind: 'vortex', a: p, r: Math.max(60, scaleAt(e.x, e.y) * 1.8) }, 200)
+            jolt('is-shake')
+            break
+          }
+          case 'hit': {
+            const p = at(e.x, e.y, e.kind === 'crawler' ? 0.2 : 0.45)
+            if (fx && p) {
+              fx.add({ kind: 'ring', a: p, r: Math.max(8, scaleAt(e.x, e.y) * 0.18) }, 60)
+              fx.add({ kind: 'num', a: [p[0] + 10, p[1] - 8], text: `-${e.dmg}` }, 60)
+            }
+            break
+          }
+          case 'kill': {
+            const p = at(e.x, e.y, 0)
+            if (fx && p) fx.add({ kind: 'dissolve', a: p, r: scaleAt(e.x, e.y) * (e.kind === 'warden' ? 0.9 : 0.5) }, 120)
+            notes.push(`${FOES[e.kind].name} DISSOLVED.`)
+            if (e.kind === 'warden') showPop('WARDEN DELETED', 'power', 2400)
+            break
+          }
+          case 'hurt':
+            fx?.add({ kind: 'hurt' })
+            jolt('is-shake')
+            notes.push(`${FOES[e.by].name} ${e.ranged ? 'FIRES' : 'STRIKES'}. -${e.dmg} HP.`)
+            break
+          case 'shielded':
+            showPop('SHIELD ABSORBED HIT')
+            break
+          case 'clear': {
+            const p = at(e.x, e.y, 0)
+            if (fx && p) fx.add({ kind: 'clear', a: p, r: scaleAt(e.x, e.y) * 0.9 }, 80)
+            break
+          }
+          case 'power':
+            fx?.add({ kind: 'sweep' })
+            showPop(`POWER RESTORED: ${e.name}`, 'power', 2600)
+            break
+          case 'door':
+            notes.push(`${e.label} OPEN.`)
+            break
+          case 'heal':
+            showPop(`+${e.amount} HP`)
+            break
+          case 'checkpoint':
+            showPop(`CHECKPOINT // ${e.name}`)
+            break
+          case 'death':
+            fx?.add({ kind: 'hurt' })
+            showPop(`FLATLINE // RESTORED AT ${e.at}`, 'warn', 2800)
+            break
+          case 'terminal': {
+            const t = terminals(floor).find((k) => k.id === e.id)
+            if (t) {
+              setJackBonus(payTerminalReward(t.id)) // once per terminal per day
+              setJackName(t.name)
+              setGame(t.game)
+            }
+            break
+          }
+          case 'lift':
+            showPop(e.text, 'warn', 3200)
+            notes.push(e.text)
+            break
+        }
+      }
+      setNote(notes.length ? notes.slice(-2).join(' ') : null)
+    },
+    [floor, jolt, showPop],
+  )
+
+  const send = useCallback(
+    (input: WorldInput) => {
+      const before = worldRef.current
+      const r = worldAct(floor, before, input)
+      setOracle(null)
+      worldRef.current = r.s
+      setWorld(r.s)
+      playEvents(r.ev, before)
+    },
+    [floor, playEvents],
+  )
+
+  const move = useCallback((a: MoveAction) => send({ t: 'move', a }), [send])
+  const primary = useCallback(() => {
+    const s = worldRef.current
+    const t = fireTarget(floor, s)
+    if (t.foe || t.clearable) send({ t: 'fire' })
+    else if (aheadOf(floor, s)) send({ t: 'use' })
+    else setNote(nearbyTerminal(floor, s.pos) ? 'TURN TO FACE THE TERMINAL.' : 'NOTHING HERE ANSWERS.')
+  }, [floor, send])
+
+  // debug handle for screenshots and testing: only with ?mazedbg
+  useEffect(() => {
+    if (!debugFlag()) return
+    const w = window as unknown as Record<string, unknown>
+    w.__maze = {
+      floor,
+      get: () => worldRef.current,
+      set: (s: WorldState) => {
+        worldRef.current = s
+        setWorld(s)
+        setNote(null)
+        setPop(null)
+        fxRef.current?.clear()
+      },
+      send,
     }
-    if (door && door.kind === 'door') {
-      setNote(door.message)
-      return
+    return () => {
+      delete w.__maze
     }
-    setNote(nearbyTerminal(floor, p) ? 'TURN TO FACE THE TERMINAL.' : 'NOTHING HERE ANSWERS.')
-  }, [floor])
+  }, [floor, send])
 
   // canvas size follows the view box
   useEffect(() => {
@@ -135,6 +280,21 @@ export function Undergrid() {
   }, [game])
 
   useEffect(() => {
+    const c = fxCanvasRef.current
+    if (!c || !size.w) return
+    const fx = fxRef.current ?? new MazeFx(c, phosphorRgba)
+    fxRef.current = fx
+    fx.resize(size.w, size.h, Math.min(2, window.devicePixelRatio || 1))
+  }, [size, game])
+  useEffect(
+    () => () => {
+      fxRef.current?.dispose()
+      fxRef.current = null
+    },
+    [game],
+  )
+
+  useEffect(() => {
     if (reduced) return
     const id = window.setInterval(() => setBlink((b) => 1 - b), 600)
     return () => window.clearInterval(id)
@@ -145,23 +305,51 @@ export function Undergrid() {
     void document.fonts?.ready.then(() => setFontTick((n) => n + 1))
   }, [])
 
+  const sprites = useMemo(() => {
+    const out: Sprite[] = []
+    for (const e of floor.enemies ?? []) {
+      const f = world.foes[e.id]
+      if (f && f.hp > 0) out.push({ id: e.id, x: f.x, y: f.y, kind: e.kind, hp: f.hp / FOES[e.kind].hp, awake: f.awake })
+    }
+    for (const p of floor.pickups ?? []) {
+      if (!world.taken.includes(p.id)) out.push({ id: p.id, x: p.x, y: p.y, kind: 'item', item: p.item })
+    }
+    if (world.timers.scan > 0) {
+      for (const c of caches) {
+        if (!wallet.caches.includes(cacheId(floor.id, c.x, c.y))) out.push({ id: `cache-${c.x}-${c.y}`, x: c.x, y: c.y, kind: 'item', item: 'cache' })
+      }
+    }
+    return out
+  }, [floor, world.foes, world.taken, world.timers.scan, caches, wallet.caches])
+
   useEffect(() => {
     const c = canvasRef.current
     if (!c || !size.w || !size.h) return
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    c.width = Math.round(size.w * dpr)
-    c.height = Math.round(size.h * dpr)
+    // resizing reallocates the backing store, so only do it when the box changes
+    const cw = Math.round(size.w * dpr)
+    const ch = Math.round(size.h * dpr)
+    if (c.width !== cw) c.width = cw
+    if (c.height !== ch) c.height = ch
     const ctx = c.getContext('2d')
     if (!ctx) return
-    renderMaze(ctx, floor, pos, {
+    const s = worldRef.current
+    renderMaze(ctx, view.floor, pos, {
       w: size.w,
       h: size.h,
       dpr,
       blink,
       rgba: phosphorRgba,
       activeTerminal: near?.terminal.id ?? null,
+      world: {
+        dark: (x, y) => view.dark.has(`${x},${y}`),
+        light: s.light / 100,
+        sprites,
+        weapon: s.equipped,
+        hot: s.timers.overclock > 0,
+      },
     })
-  }, [floor, pos, size, blink, near?.terminal.id, fontTick, game])
+  }, [view, pos, size, blink, near?.terminal.id, fontTick, game, sprites, world.light, world.equipped, world.timers.overclock])
 
   // desktop keys
   useEffect(() => {
@@ -182,21 +370,30 @@ export function Undergrid() {
         d: 'strafeRight',
       }
       const m = map[e.key]
+      const n = Number(e.key)
       if (m) {
         e.preventDefault()
-        act(m)
+        move(m)
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
-        interact()
+        primary()
+      } else if (e.key === 'f') send({ t: 'fire' })
+      else if (e.key === 'x') send({ t: 'cycle' })
+      else if (e.key === 'i') setPanel((p) => (p === 'inv' ? null : 'inv'))
+      else if (e.key === 'm') setPanel((p) => (p === 'map' ? null : 'map'))
+      else if (e.key === 'Escape') setPanel(null)
+      else if (n >= 1 && n <= 5) {
+        const w = WEAPON_ORDER[n - 1]!
+        if (worldRef.current.weapons.includes(w)) send({ t: 'equip', w })
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [act, interact, game])
+  }, [move, primary, send, game])
 
   const ask = (e: FormEvent) => {
     e.preventDefault()
-    setOracle(mazeOracle(floor, posRef.current, question))
+    setOracle(worldOracle(floor, worldRef.current, question))
     setQuestion('')
     setAsking(false)
   }
@@ -207,7 +404,7 @@ export function Undergrid() {
       <section className="screen screen-games">
         <BackBar label={gameName(game)} backLabel="UNDERGRID" onBack={() => setGame(null)} />
         <p className="maze-jack">
-          JACKED IN // {near?.terminal.name ?? 'TERMINAL'}
+          JACKED IN // {jackName}
           {jackBonus > 0 ? ` · +${jackBonus} SHARDS` : ''}
         </p>
         <Mini />
@@ -216,27 +413,38 @@ export function Undergrid() {
   }
 
   const f = pos.facing
-  const flavor = oracle ? `ORACLE > ${oracle}` : note ?? hintFor(floor, pos)
+  const flavor = oracle ? `ORACLE > ${oracle}` : (note ?? hintFor(floor, pos))
+  const weapon = world.equipped ? WEAPONS[world.equipped] : null
+  const ammo = !weapon ? '' : weapon.ammo === 'none' ? '∞' : weapon.ammo === 'cell' ? `${world.cells}c` : `${world.bh}◎`
+  const hpPct = Math.max(0, world.hp / MAX_HP)
+  const centre = combat ? 'FIRE' : canUse ? 'USE' : '◇'
+  const timers = (Object.keys(POWERUP_TURNS) as (keyof typeof POWERUP_TURNS)[]).filter((k) => world.timers[k] > 0)
 
   return (
     <section className="screen screen-games screen-maze">
       <BackBar label="UNDERGRID" backLabel="GAMES" onBack={() => navigate('games')} actions={<ShardCounter />} />
       <div
         ref={viewRef}
-        className={`maze-view ${bump ? 'is-bump' : ''}`}
-        onClick={() => (canUse ? interact() : undefined)}
+        className={`maze-view ${shake} ${world.timers.shield > 0 ? 'has-shield' : ''}`}
+        onClick={() => (panel ? undefined : combat || canUse ? primary() : undefined)}
         role="img"
-        aria-label={`UNDERGRID view. Facing ${f}. ${hintFor(floor, pos)}`}
+        aria-label={`UNDERGRID view. Facing ${f}. HP ${world.hp}. ${hintFor(floor, pos)}`}
       >
         <canvas ref={canvasRef} className="maze-canvas" />
+        <canvas ref={fxCanvasRef} className="maze-canvas maze-fx" aria-hidden="true" />
         {cachePop ? (
           <div key={cachePop.id} className="maze-cache-pop" role="status">
             SHARD CACHE +{cachePop.n}
           </div>
         ) : null}
+        {pop ? (
+          <div key={pop.id} className={`maze-cache-pop maze-pop ${pop.tone ? `is-${pop.tone}` : ''}`} role="status">
+            {pop.text}
+          </div>
+        ) : null}
         <div className="maze-hud maze-hud-tl">
           <span>// {floor.title} //</span>
-          <span>{floor.sector}</span>
+          <span>{zone ? sectionName(floor, zone) : floor.sector}</span>
         </div>
         <div className="maze-hud maze-hud-tr">
           <span>DEPTH: {floor.depthM}M</span>
@@ -244,14 +452,51 @@ export function Undergrid() {
             POS: {formatPos(floor, pos)} {f}
           </span>
         </div>
+        <div className="maze-hud maze-hud-bl">
+          <span className="maze-bar" aria-label={`HP ${world.hp}`}>
+            HP
+            <i>
+              <b style={{ width: `${hpPct * 100}%` }} className={hpPct <= 0.3 ? 'is-low' : ''} />
+            </i>
+            {world.hp}
+          </span>
+          {timers.map((k) => (
+            <span key={k} className="maze-bar is-power">
+              {k === 'overclock' ? 'OVR' : k === 'shield' ? 'SHD' : 'SCN'}
+              <i>
+                <b style={{ width: `${(world.timers[k] / POWERUP_TURNS[k]) * 100}%` }} />
+              </i>
+            </span>
+          ))}
+        </div>
+        <div className="maze-hud maze-hud-br">
+          {weapon ? (
+            <span>
+              {weapon.short} {ammo}
+            </span>
+          ) : (
+            <span className="is-dim">UNARMED</span>
+          )}
+          {inDark || world.light < 100 ? <span className={inDark ? '' : 'is-dim'}>LIGHT {Math.round(world.light)}%</span> : null}
+        </div>
+        {panel === 'inv' ? <Inventory world={world} send={send} close={() => setPanel(null)} /> : null}
+        {panel === 'map' ? <AutoMap world={world} close={() => setPanel(null)} /> : null}
       </div>
 
       <div className="maze-signal-row" aria-live="polite">
-        {near ? (
+        {target.foe ? (
+          <>
+            <p className="maze-signal is-hostile">HOSTILE</p>
+            <p className="maze-signal-sub">
+              {FOES[target.foe.kind].name} · {target.foe.d} STEP{target.foe.d === 1 ? '' : 'S'}
+              {target.inRange ? ' · IN RANGE' : weapon ? ` · RANGE ${weapon.range}` : ''}
+            </p>
+          </>
+        ) : near ? (
           <>
             <p className="maze-signal">SIGNAL DETECTED</p>
             {near.facing ? (
-              <button type="button" className="maze-access" onClick={interact}>
+              <button type="button" className="maze-access" onClick={() => send({ t: 'use' })}>
                 &gt; ACCESS {near.terminal.name} ■ {gameName(near.terminal.game)}
               </button>
             ) : (
@@ -270,31 +515,48 @@ export function Undergrid() {
 
       <div className="maze-panel">
         <div className="maze-dpad" role="group" aria-label="Move">
-          <button type="button" className="dp dp-sl" aria-label="Strafe left" onClick={() => act('strafeLeft')}>
+          <button type="button" className="dp dp-sl" aria-label="Strafe left" onClick={() => move('strafeLeft')}>
             «<small>{turnLeft(f)}</small>
           </button>
-          <button type="button" className="dp dp-up is-lit" aria-label="Forward" onClick={() => act('forward')}>
+          <button type="button" className="dp dp-up is-lit" aria-label="Forward" onClick={() => move('forward')}>
             ▲<small>{f}</small>
           </button>
-          <button type="button" className="dp dp-sr" aria-label="Strafe right" onClick={() => act('strafeRight')}>
+          <button type="button" className="dp dp-sr" aria-label="Strafe right" onClick={() => move('strafeRight')}>
             »<small>{turnRight(f)}</small>
           </button>
-          <button type="button" className="dp dp-left" aria-label="Turn left" onClick={() => act('turnLeft')}>
+          <button type="button" className="dp dp-left" aria-label="Turn left" onClick={() => move('turnLeft')}>
             ◀<small>{turnLeft(f)}</small>
           </button>
           <button
             type="button"
-            className={`dp dp-use ${canUse ? 'is-ready' : ''}`}
-            aria-label="Use"
-            onClick={interact}
+            className={`dp dp-use ${combat ? 'is-fire' : canUse ? 'is-ready' : ''}`}
+            aria-label={centre === 'FIRE' ? 'Fire' : 'Use'}
+            onClick={primary}
           >
-            {canUse ? 'USE' : '◇'}
+            {centre}
           </button>
-          <button type="button" className="dp dp-right" aria-label="Turn right" onClick={() => act('turnRight')}>
+          <button type="button" className="dp dp-right" aria-label="Turn right" onClick={() => move('turnRight')}>
             ▶<small>{turnRight(f)}</small>
           </button>
-          <button type="button" className="dp dp-down" aria-label="Back" onClick={() => act('back')}>
+          <button
+            type="button"
+            className="dp dp-wpn"
+            aria-label={`Switch weapon. Equipped: ${weapon?.name ?? 'none'}`}
+            disabled={world.weapons.length < 2}
+            onClick={() => send({ t: 'cycle' })}
+          >
+            ◆<small>{weapon?.short ?? '—'}</small>
+          </button>
+          <button type="button" className="dp dp-down" aria-label="Back" onClick={() => move('back')}>
             ▼<small>{opposite(f)}</small>
+          </button>
+          <button
+            type="button"
+            className={`dp dp-inv ${panel === 'inv' ? 'is-lit' : ''}`}
+            aria-label="Inventory"
+            onClick={() => setPanel((p) => (p === 'inv' ? null : 'inv'))}
+          >
+            ▤<small>INV</small>
           </button>
         </div>
         <div className="maze-side">
@@ -319,7 +581,9 @@ export function Undergrid() {
               &gt; ORACLE <span className={blink ? 'maze-caret' : 'maze-caret is-off'}>_</span>
             </button>
           )}
-          <p className="maze-sys">SYS: ONLINE</p>
+          <button type="button" className={`maze-mapbtn ${panel === 'map' ? 'is-on' : ''}`} onClick={() => setPanel((p) => (p === 'map' ? null : 'map'))}>
+            ▦ MAP{world.scanned ? ' · SCANNED' : ''}
+          </button>
           <p className="maze-sig">{formatSig(sig)}</p>
           <div className="maze-meter" aria-hidden="true">
             {Array.from({ length: 10 }, (_, i) => (
@@ -328,12 +592,145 @@ export function Undergrid() {
           </div>
         </div>
       </div>
-
-      <div className="maze-compass" aria-label={`Facing ${f}`}>
-        <span className="maze-compass-line" />
-        <span className="maze-compass-box">{f}</span>
-        <span className="maze-compass-line" />
-      </div>
     </section>
+  )
+}
+
+function Inventory({ world, send, close }: { world: WorldState; send: (i: WorldInput) => void; close: () => void }) {
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
+  return (
+    <div className="maze-overlay" role="dialog" aria-label="Inventory" onClick={stop}>
+      <div className="maze-overlay-head">
+        <span>// INVENTORY</span>
+        <button type="button" onClick={close} aria-label="Close inventory">
+          ✕
+        </button>
+      </div>
+      <div className="maze-inv-grid">
+        <button type="button" className="maze-inv-item" disabled={!world.medkit || world.hp >= MAX_HP} onClick={() => send({ t: 'item', item: 'medkit' })}>
+          <b>✚ {ITEM_NAMES.medkit}</b>
+          <span>×{world.medkit} · TAP TO HEAL</span>
+        </button>
+        <button type="button" className="maze-inv-item" disabled={!world.battery || world.light >= 100} onClick={() => send({ t: 'item', item: 'battery' })}>
+          <b>▮ {ITEM_NAMES.battery}</b>
+          <span>
+            ×{world.battery} · LIGHT {Math.round(world.light)}%
+          </span>
+        </button>
+        <div className="maze-inv-item">
+          <b>⚡ {ITEM_NAMES.cell}</b>
+          <span>×{world.cells}</span>
+        </div>
+        <div className="maze-inv-item">
+          <b>▭ {ITEM_NAMES.keycard}</b>
+          <span>{world.keys.length ? world.keys.join(' · ') : 'NONE'}</span>
+        </div>
+        {world.bh > 0 || world.weapons.includes('blackhole') ? (
+          <div className="maze-inv-item">
+            <b>◎ {ITEM_NAMES.bh}</b>
+            <span>×{world.bh}</span>
+          </div>
+        ) : null}
+      </div>
+      <p className="maze-inv-label">WEAPONS</p>
+      <div className="maze-inv-weapons">
+        {WEAPON_ORDER.map((w, i) => {
+          const have = world.weapons.includes(w)
+          const spec = WEAPONS[w]
+          return (
+            <button
+              key={w}
+              type="button"
+              className={`maze-inv-wpn ${world.equipped === w ? 'is-on' : ''}`}
+              disabled={!have}
+              onClick={() => send({ t: 'equip', w })}
+              title={spec.blurb}
+            >
+              <b>
+                {i + 1} {have ? spec.short : '???'}
+              </b>
+              <span>{have ? `DMG ${spec.dmg} · R${spec.range}` : 'LOCKED'}</span>
+            </button>
+          )
+        })}
+      </div>
+      {world.equipped ? <p className="maze-inv-blurb">{WEAPONS[world.equipped].name}: {WEAPONS[world.equipped].blurb}</p> : null}
+    </div>
+  )
+}
+
+function AutoMap({ world, close }: { world: WorldState; close: () => void }) {
+  const floor = FLOORS[0]!
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = ref.current
+    if (!c) return
+    const view = worldView(floor, world)
+    const known = knownCells(floor, world)
+    const rows = floor.grid.length
+    const cols = floor.grid[0]!.length
+    const cell = 13
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    c.width = cols * cell * dpr
+    c.height = rows * cell * dpr
+    c.style.width = `${cols * cell}px`
+    c.style.height = `${rows * cell}px`
+    const ctx = c.getContext('2d')!
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    const rgba = phosphorRgba
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const k = `${x},${y}`
+        if (!known.has(k) || floor.grid[y]![x] === '#') continue
+        const solid = view.floor.grid[y]![x] === '#'
+        ctx.fillStyle = rgba(solid ? 0.55 : view.dark.has(k) ? 0.12 : 0.28)
+        ctx.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2)
+        if (solid) {
+          ctx.strokeStyle = rgba(1)
+          ctx.strokeRect(x * cell + 1.5, y * cell + 1.5, cell - 3, cell - 3)
+        }
+      }
+    }
+    ctx.font = '9px "Share Tech Mono", ui-monospace, monospace'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    // terminals
+    for (const t of terminals(floor)) {
+      const [sx, sy] = terminalSpot(t)
+      if (!known.has(`${sx},${sy}`)) continue
+      ctx.fillStyle = rgba(1)
+      ctx.fillText('▣', sx * cell + cell / 2, sy * cell + cell / 2)
+    }
+    if (world.timers.scan > 0 || world.scanned) {
+      for (const e of floor.enemies ?? []) {
+        const f = world.foes[e.id]
+        if (!f || f.hp <= 0) continue
+        ctx.fillStyle = rgba(1)
+        ctx.fillText(e.kind === 'warden' ? 'W' : '×', f.x * cell + cell / 2, f.y * cell + cell / 2)
+      }
+    }
+    // player arrow
+    const { x, y, facing } = world.pos
+    const ang = { N: -Math.PI / 2, E: 0, S: Math.PI / 2, W: Math.PI }[facing]
+    const cx = x * cell + cell / 2
+    const cy = y * cell + cell / 2
+    ctx.fillStyle = rgba(1)
+    ctx.beginPath()
+    ctx.moveTo(cx + Math.cos(ang) * 6, cy + Math.sin(ang) * 6)
+    ctx.lineTo(cx + Math.cos(ang + 2.4) * 5, cy + Math.sin(ang + 2.4) * 5)
+    ctx.lineTo(cx + Math.cos(ang - 2.4) * 5, cy + Math.sin(ang - 2.4) * 5)
+    ctx.fill()
+  }, [floor, world])
+  return (
+    <div className="maze-overlay maze-map" role="dialog" aria-label="Auto-map" onClick={close}>
+      <div className="maze-overlay-head">
+        <span>// AUTO-MAP {world.scanned ? '· SCANNED' : ''}</span>
+        <button type="button" onClick={close} aria-label="Close map">
+          ✕
+        </button>
+      </div>
+      <canvas ref={ref} />
+      <p className="maze-inv-blurb">▣ TERMINAL · ▢ DOOR/BLOCK · DIM = NO POWER</p>
+    </div>
   )
 }

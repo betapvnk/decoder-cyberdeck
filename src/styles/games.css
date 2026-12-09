@@ -888,3 +888,240 @@
   color: var(--phosphor-bright);
   white-space: nowrap;
 }
+
+/* UNDERGRID world layer: HUD, combat, inventory, map */
+.maze-fx {
+  pointer-events: none;
+}
+.maze-view.is-shake {
+  animation: maze-shake 260ms steps(5, end);
+}
+@keyframes maze-shake {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-3px, 2px); }
+  40% { transform: translate(3px, -2px); }
+  60% { transform: translate(-2px, -1px); }
+  80% { transform: translate(2px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+.maze-view.has-shield {
+  box-shadow: var(--glow-box), inset 0 0 0 2px rgba(var(--phosphor-rgb) / 0.55), inset 0 0 26px rgba(var(--phosphor-rgb) / 0.22);
+}
+.maze-hud-bl,
+.maze-hud-br {
+  top: auto;
+  bottom: 6px;
+}
+.maze-hud-bl {
+  left: 7px;
+}
+.maze-hud-br {
+  right: 7px;
+  text-align: right;
+}
+.maze-hud .is-dim {
+  color: var(--phosphor-dim);
+}
+.maze-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.maze-bar i {
+  display: block;
+  width: 64px;
+  height: 6px;
+  border: 1px solid var(--phosphor);
+  background: rgba(0, 0, 0, 0.7);
+}
+.maze-bar b {
+  display: block;
+  height: 100%;
+  background: var(--phosphor);
+  box-shadow: 0 0 4px rgba(var(--phosphor-rgb) / 0.8);
+  transition: width 0.2s;
+}
+.maze-bar b.is-low {
+  animation: maze-low 0.6s steps(2, end) infinite;
+}
+.maze-bar.is-power {
+  font-size: 9px;
+  color: var(--phosphor-bright);
+}
+.maze-bar.is-power i {
+  width: 46px;
+  height: 4px;
+  border-color: color-mix(in srgb, var(--phosphor) 60%, black);
+}
+@keyframes maze-low {
+  50% { opacity: 0.35; }
+}
+.maze-pop {
+  top: 26%;
+  max-width: 88%;
+  white-space: normal;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+.maze-pop.is-power {
+  top: 44%;
+  font-size: 14px;
+  color: #000;
+  background: var(--phosphor);
+  text-shadow: none;
+}
+.maze-pop.is-warn {
+  top: 40%;
+  border-style: double;
+  border-width: 3px;
+}
+.maze-signal.is-hostile {
+  font-size: 16px;
+  animation: maze-low 0.9s steps(2, end) infinite;
+}
+.dp-use.is-fire {
+  color: #000;
+  background: var(--phosphor-bright);
+  border-color: var(--phosphor-bright);
+  box-shadow: var(--glow-box), 0 0 12px rgba(var(--phosphor-rgb) / 0.7);
+  font-size: 13px;
+  font-weight: bold;
+}
+.dp-wpn,
+.dp-inv {
+  font-size: 13px;
+  border-style: dotted;
+}
+.dp-wpn {
+  grid-column: 1;
+  grid-row: 3;
+}
+.dp-wpn:disabled {
+  opacity: 0.35;
+}
+.dp-inv {
+  grid-column: 3;
+  grid-row: 3;
+}
+.maze-mapbtn {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 55%, black);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--phosphor);
+  text-align: left;
+}
+.maze-mapbtn.is-on {
+  border-color: var(--phosphor);
+  box-shadow: var(--glow-box);
+}
+.maze-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.92);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--phosphor);
+}
+.maze-overlay-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--phosphor-bright);
+  text-shadow: var(--glow-text);
+  letter-spacing: 0.16em;
+}
+.maze-overlay-head button {
+  min-width: 34px;
+  min-height: 30px;
+  border: 1px solid var(--phosphor);
+  color: var(--phosphor);
+}
+.maze-inv-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.maze-inv-item,
+.maze-inv-wpn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 5px 7px;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 50%, black);
+  color: var(--phosphor);
+  text-align: left;
+}
+.maze-inv-item b,
+.maze-inv-wpn b {
+  font-weight: normal;
+  font-size: 11px;
+  color: var(--phosphor-bright);
+}
+.maze-inv-item span,
+.maze-inv-wpn span {
+  font-size: 9px;
+  color: var(--phosphor-dim);
+}
+button.maze-inv-item:not(:disabled) {
+  border-color: var(--phosphor);
+  box-shadow: var(--glow-box);
+}
+.maze-inv-item:disabled,
+.maze-inv-wpn:disabled {
+  opacity: 0.45;
+}
+.maze-inv-label {
+  margin: 2px 0 0;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: var(--phosphor-dim);
+}
+.maze-inv-weapons {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.maze-inv-wpn {
+  padding: 4px;
+  align-items: center;
+  text-align: center;
+}
+.maze-inv-wpn.is-on {
+  background: var(--phosphor);
+}
+.maze-inv-wpn.is-on b,
+.maze-inv-wpn.is-on span {
+  color: #000;
+}
+.maze-inv-blurb {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--phosphor) 80%, black);
+}
+.maze-map {
+  align-items: center;
+}
+.maze-map .maze-overlay-head {
+  align-self: stretch;
+}
+.maze-map canvas {
+  max-width: 100%;
+  height: auto !important;
+  image-rendering: pixelated;
+}
+@media (prefers-reduced-motion: reduce) {
+  .maze-view.is-shake,
+  .maze-signal.is-hostile,
+  .maze-bar b.is-low { animation: none; }
+}
