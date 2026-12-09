@@ -209,7 +209,7 @@ console.log('music tests passed')
   assert.equal(anx.durationSec, 188)
   assert.ok(existsSync(new URL('../public/audio/anxiecide.m4a', import.meta.url)))
   const u = UNLOCKS.find((x) => x.id === 'track-sl8')!
-  assert.equal(u.title, 'TRACK 04 // ANXIECIDE')
+  assert.equal(u.title, 'TRANSMISSION 04 // ANXIECIDE')
   assert.equal(u.requirement.type === 'game' && u.requirement.label, 'DEFEAT THE WARDEN // UNDERGRID SUBLEVEL 7')
   assert.ok(anx.hint.includes('WARDEN'))
   assert.equal(anx.lyrics[0]!.text, 'Like You’ve Been There Before', 'the first lyric line is kept')
