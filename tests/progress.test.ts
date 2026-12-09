@@ -258,6 +258,8 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.equal(s.streak.lastDay, null)
   assert.equal(s.streak.best, 3)
   assert.equal(s.skin, 'phosphor')
+  assert.equal(sanitizeProgress({ skin: 'violet' }).skin, 'violet', 'shop skins survive a reload')
+  assert.equal(sanitizeProgress({ skin: 'faded' }).skin, 'faded')
   assert.deepEqual(s.solved, ['2026-12-01'])
   out.push('countdown format, TRANSMISSION LIVE + release unlock, storage sanitising')
 }

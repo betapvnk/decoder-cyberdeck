@@ -22,6 +22,9 @@ import {
   type MoveAction,
 } from '../../lib/maze'
 import { phosphorRgba } from '../../lib/skin'
+import { ShardCounter } from '../../components/ShardCounter'
+import { SHARD_CACHES, cacheId } from '../../data/shop'
+import { payTerminalReward, takeCache, useWallet } from '../../hooks/useWallet'
 import { renderMaze } from './mazeRender'
 import { MINI_GAMES } from './registry'
 
@@ -50,6 +53,11 @@ export function Undergrid() {
   const [question, setQuestion] = useState('')
   const [oracle, setOracle] = useState<string | null>(null)
   const [blink, setBlink] = useState(1)
+  const [cachePop, setCachePop] = useState<{ id: number; n: number } | null>(null)
+  const [jackBonus, setJackBonus] = useState(0)
+  const wallet = useWallet()
+  const caches = SHARD_CACHES[floor.id] ?? []
+  const cachesLeft = caches.filter((c) => !wallet.caches.includes(cacheId(floor.id, c.x, c.y))).length
   const [size, setSize] = useState({ w: 0, h: 0 })
   const viewRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -59,6 +67,20 @@ export function Undergrid() {
   useEffect(() => {
     writeStored(MAZE_POS_KEY, { ...pos, floor: floor.id })
   }, [pos, floor.id])
+
+  // Walking onto a SHARD cache pays it out, one time only.
+  useEffect(() => {
+    const c = caches.find((k) => k.x === pos.x && k.y === pos.y)
+    if (!c) return
+    const gained = takeCache(cacheId(floor.id, c.x, c.y), c.amount)
+    if (gained > 0) {
+      const id = Date.now()
+      setCachePop({ id, n: gained })
+      const t = window.setTimeout(() => setCachePop((p) => (p?.id === id ? null : p)), 1700)
+      return () => window.clearTimeout(t)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos.x, pos.y, floor.id])
 
   const near = nearbyTerminal(floor, pos)
   const ahead = facingDecals(floor, pos)
@@ -91,6 +113,7 @@ export function Undergrid() {
     const t = front.find((d) => d.kind === 'terminal')
     const door = front.find((d) => d.kind === 'door')
     if (t && t.kind === 'terminal') {
+      setJackBonus(payTerminalReward(t.id)) // once per terminal per day
       setGame(t.game)
       return
     }
@@ -183,7 +206,10 @@ export function Undergrid() {
     return (
       <section className="screen screen-games">
         <BackBar label={gameName(game)} backLabel="UNDERGRID" onBack={() => setGame(null)} />
-        <p className="maze-jack">JACKED IN // {near?.terminal.name ?? 'TERMINAL'}</p>
+        <p className="maze-jack">
+          JACKED IN // {near?.terminal.name ?? 'TERMINAL'}
+          {jackBonus > 0 ? ` · +${jackBonus} SHARDS` : ''}
+        </p>
         <Mini />
       </section>
     )
@@ -194,7 +220,7 @@ export function Undergrid() {
 
   return (
     <section className="screen screen-games screen-maze">
-      <BackBar label="UNDERGRID" backLabel="GAMES" onBack={() => navigate('games')} />
+      <BackBar label="UNDERGRID" backLabel="GAMES" onBack={() => navigate('games')} actions={<ShardCounter />} />
       <div
         ref={viewRef}
         className={`maze-view ${bump ? 'is-bump' : ''}`}
@@ -203,6 +229,11 @@ export function Undergrid() {
         aria-label={`UNDERGRID view. Facing ${f}. ${hintFor(floor, pos)}`}
       >
         <canvas ref={canvasRef} className="maze-canvas" />
+        {cachePop ? (
+          <div key={cachePop.id} className="maze-cache-pop" role="status">
+            SHARD CACHE +{cachePop.n}
+          </div>
+        ) : null}
         <div className="maze-hud maze-hud-tl">
           <span>// {floor.title} //</span>
           <span>{floor.sector}</span>
@@ -232,7 +263,10 @@ export function Undergrid() {
         )}
       </div>
 
-      <p className="maze-flavor">{flavor}</p>
+      <p className="maze-flavor">
+        {flavor}
+        {cachesLeft > 0 && !oracle && !note ? <span className="maze-cache-left"> ◇ {cachesLeft} CACHE{cachesLeft === 1 ? '' : 'S'} HIDDEN</span> : null}
+      </p>
 
       <div className="maze-panel">
         <div className="maze-dpad" role="group" aria-label="Move">

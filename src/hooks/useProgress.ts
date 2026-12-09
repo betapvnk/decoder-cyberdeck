@@ -8,6 +8,7 @@ import { applySkin } from '../lib/skin'
 import { diffProgress } from '../lib/events'
 import { eventHelpers, getEvents, logEvent, logEvents } from './useEvents'
 import { STORAGE_KEYS, readStored, writeStored } from './usePersistentState'
+import { payDailyBonus } from './useWallet'
 
 /** Shared album-layer progress store (decoder:v1:progress), synced across tabs. */
 
@@ -52,7 +53,7 @@ export function initProgress(): void {
 }
 
 /** The "DAY COMPLETE" moment, shown once when the third daily task lands. */
-export type Celebration = { id: number; streak: number; passUsed: boolean; newly: string[] }
+export type Celebration = { id: number; streak: number; passUsed: boolean; newly: string[]; shards: number }
 
 let celebration: Celebration | null = null
 let celebrationSeq = 0
@@ -84,8 +85,10 @@ export type TaskOutcome = { checked: boolean; completed: boolean; passUsed: bool
 function settle(r: TaskResult, ms: number, quiet = false): TaskOutcome {
   const u = withUnlocks(r.progress, ms)
   commit(u.progress)
+  // Finishing all 3 tasks pays the small daily SHARDS bonus (once per day, even on a quiet catch-up).
+  const shards = r.completed ? payDailyBonus(dayKey(ms)) : 0
   const streak = u.progress.streak.current
-  if (r.completed && !quiet) setCelebration({ id: ++celebrationSeq, streak, passUsed: r.passUsed, newly: u.newly })
+  if (r.completed && !quiet) setCelebration({ id: ++celebrationSeq, streak, passUsed: r.passUsed, newly: u.newly, shards })
   return { checked: r.checked, completed: r.completed, passUsed: r.passUsed, streak, newly: u.newly }
 }
 

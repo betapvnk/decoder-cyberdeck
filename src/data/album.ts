@@ -73,7 +73,9 @@ export const SIGNALS: readonly string[] = [
 /** Vigenère keys rotated by day (shown in the hint). */
 export const SIGNAL_KEYS: readonly string[] = ['DECODER', 'SIGNAL', 'RESIDUE', 'PHOSPHOR']
 
-export type SkinId = 'phosphor' | 'amber' | 'ice' | 'ghost'
+export type SkinId = 'phosphor' | 'amber' | 'ice' | 'ghost' | 'blue' | 'white' | 'red' | 'violet' | 'faded'
+/** Skins bought in the SHOP with SHARDS (see data/shop.ts). The rest are earned. */
+export const SHOP_SKIN_IDS: readonly SkinId[] = ['blue', 'white', 'red', 'violet', 'faded']
 
 export const SKINS: readonly { id: SkinId; name: string; unlock: string | null }[] = [
   { id: 'phosphor', name: 'PHOSPHOR', unlock: null },

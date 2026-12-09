@@ -1,4 +1,6 @@
-import { SKINS, TRACKS, UNLOCKS, type UnlockItem, type UnlockKind } from '../../data/album'
+import { SKINS, TRACKS, UNLOCKS, type SkinId, type UnlockItem, type UnlockKind } from '../../data/album'
+import { SHOP_ITEMS } from '../../data/shop'
+import { useWallet } from '../../hooks/useWallet'
 import { useDeckRoute } from '../../hooks/useDeckRoute'
 import { pause, playIndex, usePlayer } from '../../lib/player'
 import { setSkin, useProgress } from '../../hooks/useProgress'
@@ -23,6 +25,12 @@ export function ArchiveTool() {
   const p = useProgress()
   const player = usePlayer()
   const { navigate } = useDeckRoute()
+  const wallet = useWallet()
+  // earned skins, plus any colour skins bought in the SHOP
+  const skinChoices: { id: SkinId; name: string; open: boolean }[] = [
+    ...SKINS.map((s) => ({ id: s.id, name: s.name, open: s.unlock == null || p.unlocked.includes(s.unlock) })),
+    ...SHOP_ITEMS.filter((i) => i.kind === 'crt' && wallet.owned.includes(i.id)).map((i) => ({ id: i.skin as SkinId, name: i.name, open: true })),
+  ]
   const streak = streakStatus(p)
   const total = UNLOCKS.length
   const have = UNLOCKS.filter((u) => p.unlocked.includes(u.id)).length
@@ -49,23 +57,23 @@ export function ArchiveTool() {
       <section className="archive-skins" aria-label="Deck skin">
         <p className="ui-label">ACTIVE SKIN</p>
         <div className="ui-seg-row" role="radiogroup" aria-label="Deck skin">
-          {SKINS.map((s) => {
-            const open = s.unlock == null || p.unlocked.includes(s.unlock)
-            return (
-              <button
-                key={s.id}
-                type="button"
-                role="radio"
-                aria-checked={p.skin === s.id}
-                disabled={!open}
-                className={p.skin === s.id ? 'ui-seg-btn is-on' : 'ui-seg-btn'}
-                onClick={() => setSkin(s.id)}
-              >
-                {open ? s.name : '???'}
-              </button>
-            )
-          })}
+          {skinChoices.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={p.skin === s.id}
+              disabled={!s.open}
+              className={p.skin === s.id ? 'ui-seg-btn is-on' : 'ui-seg-btn'}
+              onClick={() => setSkin(s.id)}
+            >
+              {s.open ? s.name : '???'}
+            </button>
+          ))}
         </div>
+        <Button variant="ghost" compact onClick={() => navigate('games', null, 'shop')}>
+          BUY MORE COLORS IN THE SHOP
+        </Button>
       </section>
 
       {SECTIONS.map((sec) => {

@@ -46,7 +46,7 @@ export function emptyProgress(): Progress {
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
-const SKIN_IDS: readonly SkinId[] = ['phosphor', 'amber', 'ice', 'ghost']
+const SKIN_IDS: readonly SkinId[] = ['phosphor', 'amber', 'ice', 'ghost', 'blue', 'white', 'red', 'violet', 'faded']
 
 /** Coerce anything read from storage into a valid Progress. */
 export function sanitizeProgress(raw: unknown): Progress {

@@ -19,6 +19,7 @@ export const STORAGE_KEYS = {
   qrDrops: 'decoder:v1:qr-drops',
   player: 'decoder:v1:player',
   introSeen: 'decoder:v1:intro-seen',
+  wallet: 'decoder:v1:wallet',
 } as const
 
 export const STORAGE_CAPS = {

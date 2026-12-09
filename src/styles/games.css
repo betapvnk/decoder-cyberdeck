@@ -585,3 +585,306 @@
   gap: 5px;
   margin-top: 2px;
 }
+
+/* SHARDS counter */
+.shard-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--phosphor-bright);
+  letter-spacing: 0.08em;
+  text-shadow: var(--glow-text);
+  white-space: nowrap;
+}
+.shard-counter b {
+  font-weight: normal;
+}
+.shard-counter small {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--phosphor-dim);
+  text-shadow: none;
+}
+.shard-glyph {
+  flex: none;
+  filter: drop-shadow(0 0 3px rgba(var(--phosphor-rgb) / 0.8));
+}
+.day-shards {
+  margin: 6px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--phosphor-bright);
+  text-shadow: var(--glow-text);
+}
+
+/* PULSE: shard count in the HUD, game-over earnings */
+.pulse-game-hud-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pulse-game-shards {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.pulse-game-shards em {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--phosphor-dim);
+}
+.pulse-game-sub {
+  font-size: 9px !important;
+  color: var(--phosphor-dim) !important;
+}
+.pulse-game-sub .shard-counter {
+  font-size: 10px;
+}
+.pulse-game-earned {
+  margin: 4px 0 6px;
+}
+.pulse-game-earned-line {
+  font-size: 15px !important;
+  letter-spacing: 0.18em !important;
+  color: var(--phosphor-bright) !important;
+  text-shadow: var(--glow-text);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+
+/* SHOP */
+.screen-shop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.shop-balance {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--phosphor);
+  background: color-mix(in srgb, var(--phosphor) 7%, black);
+  box-shadow: var(--glow-box);
+}
+.shop-balance .shard-counter {
+  font-size: 22px;
+}
+.shop-balance .shard-counter small {
+  font-size: 10px;
+}
+.shop-balance p {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  text-align: right;
+  color: var(--phosphor-dim);
+}
+.shop-section {
+  margin: 6px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: var(--phosphor-dim);
+}
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shop-item {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 40%, black);
+  background: color-mix(in srgb, var(--phosphor) 3%, black);
+}
+.shop-item.is-on {
+  border-color: var(--phosphor);
+  box-shadow: var(--glow-box);
+}
+.shop-swatch {
+  position: relative;
+  width: 64px;
+  height: 52px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--phosphor);
+  background: var(--bg-panel, #030803);
+  color: var(--phosphor);
+  box-shadow: 0 0 8px rgba(var(--phosphor-rgb) / 0.4), inset 0 0 12px rgba(var(--phosphor-rgb) / 0.12);
+  overflow: hidden;
+}
+.shop-swatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.35) 2px 3px);
+  pointer-events: none;
+}
+.shop-swatch b {
+  font-weight: normal;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--phosphor-bright);
+  text-shadow: 0 0 6px rgba(var(--phosphor-rgb) / 0.9);
+}
+.shop-swatch i {
+  display: block;
+  width: 70%;
+  height: 4px;
+  background: var(--phosphor);
+  box-shadow: 0 0 6px var(--phosphor);
+}
+.shop-swatch i + i {
+  width: 45%;
+  background: var(--phosphor-dim);
+  box-shadow: none;
+}
+.shop-swatch canvas {
+  width: 44px;
+  height: 40px;
+}
+.shop-info {
+  min-width: 0;
+}
+.shop-name {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--phosphor-bright);
+  text-shadow: var(--glow-text);
+}
+.shop-blurb {
+  margin: 2px 0 0;
+  font-size: 9px;
+  line-height: 1.45;
+  letter-spacing: 0.06em;
+  color: var(--phosphor-dim);
+}
+.shop-buy {
+  min-width: 92px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid var(--phosphor);
+  background: color-mix(in srgb, var(--phosphor) 8%, black);
+  color: var(--phosphor-bright);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: var(--glow-box);
+}
+.shop-buy .shard-counter {
+  font-size: 11px;
+  justify-content: center;
+}
+.shop-buy.is-need,
+.shop-buy.is-earned {
+  border-color: color-mix(in srgb, var(--phosphor) 35%, black);
+  background: transparent;
+  color: var(--phosphor-dim);
+  box-shadow: none;
+  font-size: 9px;
+  cursor: default;
+}
+.shop-buy.is-equipped {
+  background: var(--phosphor);
+  color: #000;
+  text-shadow: none;
+}
+.shop-note {
+  margin: 4px 0 0;
+  font-size: 9px;
+  line-height: 1.6;
+  letter-spacing: 0.1em;
+  color: var(--phosphor-dim);
+}
+.shop-toast {
+  margin: 0;
+  min-height: 14px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--phosphor-bright);
+  text-shadow: var(--glow-text);
+}
+
+/* Games hub: SHOP tile, shard counter in the bar */
+.games-shop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 10px;
+  text-align: left;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 60%, black);
+  background: color-mix(in srgb, var(--phosphor) 5%, black);
+  color: var(--phosphor);
+}
+.games-shop-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.games-shop-name {
+  font-size: 14px;
+  letter-spacing: 0.2em;
+  color: var(--phosphor-bright);
+  text-shadow: var(--glow-text);
+}
+.games-shop-blurb {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--phosphor-dim);
+}
+.games-shop-cta {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--phosphor-bright);
+}
+.maze-cache-pop {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border: 1px solid var(--phosphor);
+  background: rgba(0, 0, 0, 0.78);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: var(--phosphor-bright);
+  text-shadow: var(--glow-text);
+  box-shadow: var(--glow-box);
+  pointer-events: none;
+  animation: cache-pop 1.6s ease-out forwards;
+}
+@keyframes cache-pop {
+  0% { opacity: 0; transform: translate(-50%, 8px); }
+  15% { opacity: 1; transform: translate(-50%, 0); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -14px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .maze-cache-pop { animation-duration: 0.01s; animation-fill-mode: none; }
+}
+.maze-cache-left {
+  color: var(--phosphor-bright);
+  white-space: nowrap;
+}
+.maze-cache-left {
+  color: var(--phosphor-bright);
+  white-space: nowrap;
+}

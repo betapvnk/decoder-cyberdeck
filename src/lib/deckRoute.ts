@@ -59,6 +59,8 @@ export function parseDeckHash(hash: string): { route: DeckRoute; redirected: boo
   if (first === 'games') {
     if (!second) return gamesRoute(null, false)
     if (isGameId(second)) return gamesRoute(second, false)
+    if (second === 'shop') return gamesRoute('shop', false)
+    if (second === 'skins') return gamesRoute('shop', true)
     const alias = GAME_ALIASES[second]
     return alias ? gamesRoute(alias, true) : gamesRoute(null, true)
   }
@@ -97,7 +99,7 @@ export function hashFor(screen: ScreenId, tool?: SampleToolId | null, sub?: stri
     return '#/transmissions'
   }
   if (screen === 'games') {
-    return isGameId(sub) ? `#/games/${sub}` : '#/games'
+    return isGameId(sub) || sub === 'shop' ? `#/games/${sub}` : '#/games'
   }
   if (screen === 'tools' && tool && MOVED_TO_GAMES[tool]) {
     return `#/games/${MOVED_TO_GAMES[tool]}`

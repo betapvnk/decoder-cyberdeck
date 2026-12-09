@@ -22,6 +22,7 @@ export function DayComplete() {
         <p className="day-kicker">3/3 TASKS</p>
         <p className="day-title">DAY COMPLETE</p>
         <p className="day-streak">{formatStreak(c.streak)}</p>
+        {c.shards > 0 ? <p className="day-shards">+{c.shards} SHARDS</p> : null}
         {c.passUsed ? <p className="day-note">FREE PASS USED · STREAK SAVED</p> : null}
         {c.newly.map((id) => (
           <p key={id} className="day-unlock">

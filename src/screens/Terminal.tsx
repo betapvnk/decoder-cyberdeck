@@ -33,6 +33,8 @@ import { toBase64, fromBase64 } from '../lib/textCodec'
 import { SCREENS, isScreenId, type ScreenId } from '../nav'
 import { GAMES } from '../data/games'
 import { FLOORS } from '../data/maze'
+import { ECONOMY, SHOP_ITEMS } from '../data/shop'
+import { getWallet } from '../hooks/useWallet'
 
 type Line = { id: number; kind: 'in' | 'out'; text: string }
 
@@ -86,6 +88,8 @@ const HELP_LINES = [
   '  metronome            open the metronome tab of TUNE',
   '  games                open the GAMES hub',
   '  undergrid | maze     drop straight into UNDERGRID',
+  '  shop                 spend SHARDS on deck colors and PULSE hearts',
+  '  shards               your SHARDS balance and how to earn more',
   '  open <screen>        jump to a deck screen or tool',
   '  guide [screen]       print a screen guide, or open it',
   '  clear                wipe the buffer',
@@ -110,6 +114,8 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId; sub?
   ascent: { screen: 'games', sub: 'pulse' },
   match: { screen: 'games', sub: 'match' },
   lock: { screen: 'games', sub: 'lock' },
+  shop: { screen: 'games', sub: 'shop' },
+  skins: { screen: 'games', sub: 'shop' },
   signal: { screen: 'tools', tool: 'signal' },
   key: { screen: 'tools', tool: 'cipher', sub: 'key' },
   vitals: { screen: 'tools', tool: 'vitals' },
@@ -143,7 +149,7 @@ function openTargets(): string {
   const tools = Object.entries(OPEN_ALIASES)
     .filter(([key, t]) => t.tool && key === t.tool && !isShelved(t.tool))
     .map(([key]) => key)
-  return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + tools.join(', ') + '  |  games: undergrid, pulse, match, lock, spectrum'
+  return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + tools.join(', ') + '  |  games: undergrid, pulse, match, lock, spectrum, shop'
 }
 
 function albumStatusLines(): string[] {
@@ -529,6 +535,29 @@ export function Terminal() {
           'type undergrid to drop straight in. opening games ...',
         ])
         window.setTimeout(() => navigate('games'), reduced ? 0 : 280)
+        return
+      }
+      case 'shop':
+      case 'skins': {
+        const w = getWallet()
+        enqueue([
+          `SHOP // ${w.shards} SHARDS`,
+          ...SHOP_ITEMS.map((i) => `  ${i.name.padEnd(15)} ${String(i.price).padStart(3)} SHARDS  ${w.owned.includes(i.id) ? 'owned' : ''}`),
+          'opening shop ...',
+        ])
+        window.setTimeout(() => navigate('games', null, 'shop'), reduced ? 0 : 280)
+        return
+      }
+      case 'shards':
+      case 'wallet': {
+        const w = getWallet()
+        enqueue([
+          `SHARDS // ${w.shards} in the wallet (${w.lifetime} earned all time)`,
+          `  PULSE        ${ECONOMY.pulsePickup} per shard in a gap, +1 per ${ECONOMY.pulseRunBonusPerWalls} walls (max ${ECONOMY.pulseRunBonusCap}) at run end`,
+          `  UNDERGRID    shard caches (one time each), +${ECONOMY.terminalUse} per terminal per day`,
+          `  TODAY        +${ECONOMY.dailyBonus} when all 3 tasks are done`,
+          'type shop to spend them.',
+        ])
         return
       }
       case 'maze':

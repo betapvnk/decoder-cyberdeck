@@ -771,7 +771,8 @@
 }
 
 /* Deck skins (unlocked in ARCHIVE). Only colours change; layout is identical. */
-:root[data-skin='amber'] {
+:root[data-skin='amber'],
+.skin-preview[data-skin='amber'] {
   --phosphor: #ffb000;
   --phosphor-bright: #ffd98a;
   --phosphor-dim: #8f6200;
@@ -780,7 +781,8 @@
   --bg-panel: #080500;
 }
 
-:root[data-skin='ice'] {
+:root[data-skin='ice'],
+.skin-preview[data-skin='ice'] {
   --phosphor: #6fe3ff;
   --phosphor-bright: #d0f7ff;
   --phosphor-dim: #2a7f99;
@@ -793,11 +795,79 @@
   --phosphor-blue-rgb: 58 78 255;
 }
 
-:root[data-skin='ghost'] {
+:root[data-skin='ghost'],
+.skin-preview[data-skin='ghost'] {
   --phosphor: #e8f0ea;
   --phosphor-bright: #ffffff;
   --phosphor-dim: #7d8a80;
   --phosphor-faint: #2a302c;
   --phosphor-rgb: 232 240 234;
   --bg-panel: #050605;
+}
+
+/* Plain green preview swatch (the default skin has no data-skin on <html>). */
+.skin-preview[data-skin='phosphor'] {
+  --phosphor: #39ff14;
+  --phosphor-bright: #b8ff7a;
+  --phosphor-dim: #1c8c12;
+  --phosphor-faint: #0a3d08;
+  --phosphor-rgb: 57 255 20;
+  --bg-panel: #030803;
+}
+
+/* Deck skins bought in the SHOP. */
+:root[data-skin='blue'],
+.skin-preview[data-skin='blue'] {
+  --phosphor: #4da3ff;
+  --phosphor-bright: #bcd9ff;
+  --phosphor-dim: #25589c;
+  --phosphor-faint: #0a2244;
+  --phosphor-rgb: 77 163 255;
+  --bg-panel: #00040a;
+  --phosphor-blue: #7a5cff;
+  --phosphor-blue-bright: #cdc2ff;
+  --phosphor-blue-dim: #3a2a99;
+  --phosphor-blue-rgb: 122 92 255;
+}
+
+:root[data-skin='white'],
+.skin-preview[data-skin='white'] {
+  --phosphor: #f2f6ff;
+  --phosphor-bright: #ffffff;
+  --phosphor-dim: #7f8794;
+  --phosphor-faint: #2b2f38;
+  --phosphor-rgb: 242 246 255;
+  --bg-panel: #05060a;
+}
+
+:root[data-skin='red'],
+.skin-preview[data-skin='red'] {
+  --phosphor: #ff3b3b;
+  --phosphor-bright: #ffa0a0;
+  --phosphor-dim: #992222;
+  --phosphor-faint: #3d0a0a;
+  --phosphor-rgb: 255 59 59;
+  --bg-panel: #080000;
+  --phosphor-hot: #ffb000;
+  --phosphor-hot-rgb: 255 176 0;
+}
+
+:root[data-skin='violet'],
+.skin-preview[data-skin='violet'] {
+  --phosphor: #b86bff;
+  --phosphor-bright: #e2c4ff;
+  --phosphor-dim: #6a359c;
+  --phosphor-faint: #24113d;
+  --phosphor-rgb: 184 107 255;
+  --bg-panel: #05000a;
+}
+
+:root[data-skin='faded'],
+.skin-preview[data-skin='faded'] {
+  --phosphor: #7bbf74;
+  --phosphor-bright: #a9d9a3;
+  --phosphor-dim: #4a7a46;
+  --phosphor-faint: #1c2e1a;
+  --phosphor-rgb: 123 191 116;
+  --bg-panel: #030603;
 }

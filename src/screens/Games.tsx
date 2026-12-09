@@ -7,6 +7,8 @@ import { useDeckRoute } from '../hooks/useDeckRoute'
 import { useGuide } from '../hooks/useGuide'
 import { MINI_GAMES } from './games/registry'
 import { Undergrid } from './games/Undergrid'
+import { Shop } from './games/Shop'
+import { ShardCounter } from '../components/ShardCounter'
 
 const STATUS: Record<(typeof GAMES)[number]['status'], string> = {
   playable: 'PLAYABLE',
@@ -35,7 +37,7 @@ function GamesHub() {
   const [featured, ...rest] = GAMES
   return (
     <section className="screen screen-games">
-      <BackBar label={`GAMES · ${GAMES.length}`} onBack={() => navigate('tools')} />
+      <BackBar label={`GAMES · ${GAMES.length}`} onBack={() => navigate('tools')} actions={<ShardCounter />} />
       <button type="button" className="game-feature" onClick={() => open(featured.id)}>
         <MiniCorridor />
         <span className="game-feature-text">
@@ -56,6 +58,13 @@ function GamesHub() {
           </button>
         ))}
       </div>
+      <button type="button" className="games-shop" onClick={() => navigate('games', null, 'shop')}>
+        <span className="games-shop-text">
+          <span className="games-shop-name">SHOP</span>
+          <span className="games-shop-blurb">SPEND SHARDS ON DECK COLORS AND PULSE HEARTS</span>
+        </span>
+        <span className="games-shop-cta">OPEN ▶</span>
+      </button>
       <p className="games-note">SMALLER GAMES ALSO HIDE IN UNDERGRID AS WALL TERMINALS. FOLLOW THE SIG METER.</p>
     </section>
   )
@@ -93,6 +102,7 @@ function SpectrumScreen() {
 
 export function Games() {
   const { sub } = useDeckRoute()
+  if (sub === 'shop') return <Shop />
   if (!isGameId(sub)) return <GamesHub />
   if (sub === 'maze') return <Undergrid />
   if (sub === 'spectrum') return <SpectrumScreen />
