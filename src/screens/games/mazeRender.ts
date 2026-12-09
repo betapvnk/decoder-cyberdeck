@@ -17,6 +17,31 @@ export type RenderOpts = {
   rgba: (a: number) => string
   /** Id of the terminal the player stands at, drawn brighter. */
   activeTerminal: string | null
+  /** World layer: darkness, enemies, pickups, the weapon in your hands. */
+  world?: RenderWorld
+}
+
+export type SpriteKind = 'crawler' | 'sentry' | 'warden' | 'item'
+export type Sprite = {
+  id: string
+  x: number
+  y: number
+  kind: SpriteKind
+  /** Item kind for pickups (medkit, keycard, pistol, overclock, cache ...). */
+  item?: string
+  /** 0..1 health, shown as a bar once damaged. */
+  hp?: number
+  awake?: boolean
+}
+export type RenderWorld = {
+  /** Cell sits in an unpowered section. */
+  dark: (x: number, y: number) => boolean
+  /** Flashlight charge 0..1. */
+  light: number
+  sprites: readonly Sprite[]
+  weapon: string | null
+  /** Overclock active: the weapon glows. */
+  hot?: boolean
 }
 
 const EYE = 0.75 // eye sits behind the centre of its cell
@@ -50,6 +75,13 @@ export function renderMaze(ctx: CanvasRenderingContext2D, floor: MazeFloor, pos:
   const FY = 0.75 * h
   const P = (l: number, z: number, hh: number): Pt => [cx + (l * F) / z, cy + (hh * FY) / z]
   const fade = (z: number) => Math.max(0.1, Math.min(1, 1.2 - z / 8))
+  const world = o.world
+  // flashlight falloff in unpowered sections: bright up close, black a few cells out
+  const flash = (z: number) =>
+    world && world.light > 0
+      ? Math.max(0.03, Math.min(1, (1.3 - 0.34 * z) * (0.5 + 0.5 * world.light)))
+      : Math.max(0.02, Math.min(0.35, 0.42 - 0.2 * z))
+  const vis = (x: number, y: number, z: number) => (world && world.dark(x, y) ? flash(z) : 1)
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.fillStyle = '#000'
@@ -129,6 +161,26 @@ export function renderMaze(ctx: CanvasRenderingContext2D, floor: MazeFloor, pos:
   // horizon haze line
   line([0, cy], [w, cy], 0.1)
 
+  // unpowered floor and ceiling fall to black away from your light
+  if (world) {
+    for (let d = 0; d <= DEPTH; d++) {
+      const zn = Math.max(0.2, d - 0.5 + EYE)
+      const zf = d + 0.5 + EYE
+      const lmax = Math.min(8, Math.ceil((cx / F) * zf + 1))
+      for (let lo = -lmax; lo <= lmax; lo++) {
+        const [x, y] = relCell(pos, d, lo)
+        if (isWall(floor, x, y) || !world.dark(x, y)) continue
+        const a = 1 - flash((zn + zf) / 2)
+        if (a <= 0.02) continue
+        ctx.fillStyle = `rgba(0,0,0,${(a * 0.97).toFixed(3)})`
+        for (const hh of [0.5, -0.5]) {
+          poly(ctx, [P(lo - 0.5, zn, hh), P(lo + 0.5, zn, hh), P(lo + 0.5, zf, hh), P(lo - 0.5, zf, hh)])
+          ctx.fill()
+        }
+      }
+    }
+  }
+
   // bloom on the floor in front of lit doorways
   for (const dcl of floor.decals) {
     if (dcl.kind !== 'door' || !dcl.lit) continue
@@ -139,6 +191,23 @@ export function renderMaze(ctx: CanvasRenderingContext2D, floor: MazeFloor, pos:
   const frontSide = opposite(pos.facing)
   const rightWallSide = turnLeft(pos.facing) // faces of cells on the right point left
   const leftWallSide = turnRight(pos.facing)
+
+  // sprites (enemies, pickups) bucketed by depth so walls nearer than them cover them
+  const byDepth = new Map<number, { lo: number; sp: Sprite }[]>()
+  if (world) {
+    const [fx, fy] = VEC[pos.facing]
+    const [rx, ry] = VEC[turnRight(pos.facing)]
+    for (const sp of world.sprites) {
+      const dx = sp.x - pos.x
+      const dy = sp.y - pos.y
+      const d = dx * fx + dy * fy
+      const lo = dx * rx + dy * ry
+      if (d < 1 || d > DEPTH || Math.abs(lo) > d + 1) continue
+      const list = byDepth.get(d) ?? []
+      list.push({ lo, sp })
+      byDepth.set(d, list)
+    }
+  }
 
   for (let d = DEPTH; d >= 0; d--) {
     const zn = d - 0.5 + EYE
@@ -151,7 +220,7 @@ export function renderMaze(ctx: CanvasRenderingContext2D, floor: MazeFloor, pos:
       const [x, y] = relCell(pos, d, lo)
       if (!isWall(floor, x, y)) continue
       if (d === 0 && lo === 0) continue
-      const alpha = fade(zn)
+      const alpha = fade(zn) * vis(x, y, zn)
       if (lo !== 0) {
         const [ix, iy] = relCell(pos, d, lo - Math.sign(lo))
         if (!isWall(floor, ix, iy)) {
@@ -169,9 +238,54 @@ export function renderMaze(ctx: CanvasRenderingContext2D, floor: MazeFloor, pos:
         drawFace(ctx, map, `${x},${y},${frontSide}`, decalsOn(floor, x, y, frontSide), alpha, true, o)
       }
     }
+    const sprites = byDepth.get(d)
+    if (sprites) {
+      sprites.sort((a, b) => Math.abs(b.lo) - Math.abs(a.lo))
+      const z = d + EYE
+      for (const { lo, sp } of sprites) drawSprite(ctx, sp, P(lo, z, 0.5), (0.75 * h) / z, fade(z) * vis(sp.x, sp.y, z), o)
+    }
   }
   ctx.shadowBlur = 0
+  if (world?.weapon) drawViewmodel(ctx, world.weapon, o, !!world.hot)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+}
+
+/**
+ * Screen position of a cell's floor centre seen from `pos`: x, ground y and pixels per
+ * world unit (vertical). Null when the cell is behind you. Used by the effects layer.
+ */
+export function projectCell(w: number, h: number, pos: MazePos, x: number, y: number): { x: number; y: number; s: number; z: number } | null {
+  const [fx, fy] = VEC[pos.facing]
+  const [rx, ry] = VEC[turnRight(pos.facing)]
+  const dx = x - pos.x
+  const dy = y - pos.y
+  const z = dx * fx + dy * fy + EYE
+  if (z < 0.3) return null
+  const lo = dx * rx + dy * ry
+  return { x: w / 2 + (lo * 0.75 * w) / z, y: h * 0.5 + (0.5 * 0.75 * h) / z, s: (0.75 * h) / z, z }
+}
+
+/** Screen point at distance `d` straight ahead, at chest height. */
+export function aheadPoint(w: number, h: number, d: number): [number, number] {
+  const z = Math.max(0.4, d + EYE)
+  return [w / 2, h * 0.5 + (0.12 * 0.75 * h) / z]
+}
+
+/** Muzzle of the weapon in your hands, in screen space. */
+export function gunTip(w: number, h: number, weapon: string | null): [number, number] {
+  const u = Math.min(w, h * 1.25) / 330
+  const [tx, ty] = TIPS[weapon ?? 'pistol'] ?? TIPS.pistol!
+  return [w * 0.5 + VM_X * u + tx * u, h + ty * u]
+}
+
+/** Viewmodel anchor offset from screen centre, and each weapon's muzzle in local units. */
+const VM_X = 26
+const TIPS: Record<string, [number, number]> = {
+  pistol: [1, -92],
+  chainsaw: [-20, -118],
+  laser: [0, -104],
+  beam: [2, -94],
+  blackhole: [6, -90],
 }
 
 function poly(ctx: CanvasRenderingContext2D, pts: Pt[]) {
@@ -300,6 +414,12 @@ function drawFace(
     if (d.kind === 'glyph') faceText(ctx, map, d.u ?? 0.5, d.v ?? 0.05, d.text, d.size ?? 0.09, Math.min(1, alpha * 1.1), front, o)
     if (d.kind === 'door') drawDoor(ctx, map, d, alpha, scale, front, o, seg)
     if (d.kind === 'terminal') drawTerminal(ctx, map, d, alpha, scale, front, o, seg)
+    if (d.kind === 'switch') drawSwitch(ctx, map, d, alpha, scale, front, o, seg)
+    if (d.kind === 'lift') drawLift(ctx, map, d, alpha, scale, front, o, seg)
+    if (d.kind === 'case') drawCase(ctx, map, d, alpha, scale, front, o, seg)
+    if (d.kind === 'debris') drawDebris(ctx, map, key, alpha, scale, o)
+    if (d.kind === 'tangle') drawTangle(ctx, map, key, alpha, scale, o)
+    if (d.kind === 'blast') drawBlast(ctx, map, alpha, scale, front, o, seg)
   }
 }
 
@@ -428,6 +548,15 @@ function drawDoor(
   ctx.strokeStyle = o.rgba(a)
   ctx.stroke()
   faceText(ctx, map, mid, top + 0.125, d.label, 0.085, a, front, o, 'center', 4.5)
+  if (d.note) faceText(ctx, map, mid, top + 0.255, d.note, 0.05, a * (d.note === 'NO POWER' ? 0.6 : 0.85), front, o, 'center', 3.5)
+  if (d.lock === 'key' && scale > 30) {
+    // card reader beside the door
+    const ru = u1 + 0.04
+    poly(ctx, faceRect(map, ru, -0.06, ru + 0.05, 0.08))
+    ctx.strokeStyle = o.rgba(a * 0.8)
+    ctx.stroke()
+    seg(ru + 0.01, -0.02, ru + 0.04, -0.02, a * 0.9, 1.5)
+  }
   // handle
   const hu = u1 - iu - (u1 - u0) * 0.1
   poly(ctx, faceRect(map, hu - 0.015, 0.14, hu + 0.015, 0.24))
@@ -829,5 +958,739 @@ function drawVeins(ctx: CanvasRenderingContext2D, map: FaceMap, key: string, alp
     }
   }
   branch(fromLeft ? 0 : 1, -0.3 + r() * 0.6, (r() - 0.5) * 0.5, 0.3 + r() * 0.15, 0)
+  ctx.restore()
+}
+
+// ── world decals ────────────────────────────────────────────────────
+
+/** Wall switch or breaker panel. The lever points up when off, down when on. */
+function drawSwitch(
+  ctx: CanvasRenderingContext2D,
+  map: FaceMap,
+  d: Extract<Decal, { kind: 'switch' }>,
+  alpha: number,
+  scale: number,
+  front: boolean,
+  o: RenderOpts,
+  seg: Seg,
+) {
+  const big = !!d.breaker
+  const u0 = big ? 0.26 : 0.36
+  const u1 = big ? 0.74 : 0.64
+  const top = big ? -0.3 : -0.18
+  const bottom = big ? 0.2 : 0.12
+  const a = Math.min(1, alpha * 1.2)
+  facePath(ctx, map, archedRect(u0, top, u1, bottom, 0.03), true)
+  ctx.fillStyle = '#000'
+  ctx.fill()
+  ctx.strokeStyle = o.rgba(a)
+  ctx.lineWidth = scale > 100 ? 1.8 : 1.1
+  ctx.stroke()
+  const mid = (u0 + u1) / 2
+  // lever slot and lever
+  seg(mid, top + 0.1, mid, bottom - 0.06, a * 0.5)
+  const knob = d.on ? bottom - 0.08 : top + 0.12
+  seg(mid - 0.06, knob, mid + 0.06, knob, a, 3)
+  if (big) {
+    for (let i = 0; i < 4; i++) {
+      const v = top + 0.08 + i * 0.03
+      seg(u0 + 0.04, v, u0 + 0.12, v, a * 0.4)
+      seg(u1 - 0.12, v, u1 - 0.04, v, a * 0.4)
+    }
+    // hazard chevrons
+    for (let i = 0; i < 4; i++) {
+      const u = u0 + 0.04 + i * ((u1 - u0 - 0.08) / 4)
+      seg(u, bottom - 0.02, u + 0.04, bottom - 0.05, a * 0.5)
+    }
+  }
+  // status lamp
+  const p = map(u1 - 0.06, top + 0.06)
+  ctx.beginPath()
+  ctx.arc(p[0], p[1], Math.max(1.2, scale * 0.012), 0, Math.PI * 2)
+  ctx.fillStyle = o.rgba(d.on ? a : a * 0.25)
+  ctx.fill()
+  faceText(ctx, map, mid, bottom + 0.06, d.on ? `${d.label} ON` : d.label, 0.045, a * 0.85, front, o, 'center', 3.5)
+}
+
+function drawLift(
+  ctx: CanvasRenderingContext2D,
+  map: FaceMap,
+  d: Extract<Decal, { kind: 'lift' }>,
+  alpha: number,
+  scale: number,
+  front: boolean,
+  o: RenderOpts,
+  seg: Seg,
+) {
+  const a = Math.min(1, alpha * 1.15)
+  facePath(ctx, map, archedRect(0.16, -0.36, 0.84, 0.5, 0.05), true)
+  ctx.fillStyle = '#000'
+  ctx.fill()
+  ctx.strokeStyle = o.rgba(a)
+  ctx.lineWidth = scale > 100 ? 2 : 1.2
+  ctx.stroke()
+  // split doors
+  seg(0.5, -0.3, 0.5, 0.5, a * 0.8)
+  for (const u of [0.24, 0.76]) seg(u, -0.28, u, 0.5, a * 0.35)
+  // floor indicator
+  poly(ctx, faceRect(map, 0.34, -0.47, 0.66, -0.39))
+  ctx.strokeStyle = o.rgba(a * 0.7)
+  ctx.stroke()
+  faceText(ctx, map, 0.5, -0.43, '▼ 8', 0.05, a, front, o, 'center', 3.5)
+  faceText(ctx, map, 0.5, 0.02, d.label, 0.07, a * 0.8, front, o, 'center', 4)
+  // call buttons
+  seg(0.88, -0.02, 0.92, -0.02, a, 2)
+  seg(0.88, 0.04, 0.92, 0.04, a * 0.5, 2)
+}
+
+/** Glass display case with a black hole gun silhouette inside. */
+function drawCase(
+  ctx: CanvasRenderingContext2D,
+  map: FaceMap,
+  d: Extract<Decal, { kind: 'case' }>,
+  alpha: number,
+  scale: number,
+  front: boolean,
+  o: RenderOpts,
+  seg: Seg,
+) {
+  const a = Math.min(1, alpha * 1.15)
+  facePath(ctx, map, archedRect(0.12, -0.32, 0.88, 0.22, 0.04), true)
+  ctx.fillStyle = o.rgba(0.05)
+  ctx.fill()
+  ctx.strokeStyle = o.rgba(a)
+  ctx.lineWidth = scale > 100 ? 1.8 : 1.1
+  ctx.stroke()
+  // glass glare
+  seg(0.2, -0.24, 0.32, -0.1, a * 0.35)
+  seg(0.24, -0.24, 0.36, -0.1, a * 0.2)
+  // the weapon: chamber orb with a spiral and two prongs
+  const c = map(0.5, -0.04)
+  const r = Math.abs(map(0.5, 0.04)[1] - c[1])
+  if (r > 1.5) {
+    ctx.strokeStyle = o.rgba(a * 0.9)
+    ctx.beginPath()
+    ctx.arc(c[0], c[1], r, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.beginPath()
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20
+      const ang = t * Math.PI * 3.2
+      const rr = r * (1 - t) * 0.85
+      const x = c[0] + Math.cos(ang) * rr
+      const y = c[1] + Math.sin(ang) * rr
+      if (i) ctx.lineTo(x, y)
+      else ctx.moveTo(x, y)
+    }
+    ctx.stroke()
+  }
+  seg(0.38, -0.08, 0.2, -0.14, a * 0.8)
+  seg(0.38, 0.0, 0.2, -0.06, a * 0.8)
+  seg(0.62, -0.04, 0.78, -0.02, a * 0.8, 2)
+  // plinth + label
+  seg(0.16, 0.22, 0.84, 0.22, a * 0.6)
+  d.lines.forEach((line, i) => faceText(ctx, map, 0.5, 0.29 + i * 0.065, line, 0.045, a * (i ? 0.7 : 0.95), front, o, 'center', 3.5))
+}
+
+/** Collapsed debris: jagged slabs and rebar piled up the face. */
+function drawDebris(ctx: CanvasRenderingContext2D, map: FaceMap, key: string, alpha: number, scale: number, o: RenderOpts) {
+  const r = rng(hash(key + 'debris'))
+  ctx.save()
+  poly(ctx, faceRect(map, 0, -0.5, 1, 0.5))
+  ctx.clip()
+  // a pile outline rising from the floor
+  const pts: [number, number][] = [[0, 0.5]]
+  for (let i = 0; i <= 10; i++) pts.push([i / 10, -0.25 + r() * 0.35 - Math.sin((i / 10) * Math.PI) * 0.15])
+  pts.push([1, 0.5])
+  facePath(ctx, map, pts, true)
+  ctx.fillStyle = '#000'
+  ctx.fill()
+  ctx.strokeStyle = o.rgba(alpha * 0.9)
+  ctx.lineWidth = scale > 80 ? 1.6 : 1.1
+  ctx.stroke()
+  // slabs
+  ctx.strokeStyle = o.rgba(alpha * 0.55)
+  ctx.lineWidth = 1
+  for (let i = 0; i < 9; i++) {
+    const u = 0.05 + r() * 0.85
+    const v = -0.05 + r() * 0.5
+    const wdt = 0.08 + r() * 0.14
+    const ht = 0.05 + r() * 0.08
+    const sk = (r() - 0.5) * 0.08
+    facePath(ctx, map, [
+      [u, v],
+      [u + wdt, v + sk],
+      [u + wdt - 0.02, v + ht + sk],
+      [u - 0.01, v + ht],
+    ], true)
+    ctx.stroke()
+  }
+  // rebar
+  ctx.strokeStyle = o.rgba(alpha * 0.75)
+  for (let i = 0; i < 4; i++) {
+    const u = 0.1 + r() * 0.8
+    facePath(ctx, map, [
+      [u, 0.1 + r() * 0.2],
+      [u + (r() - 0.5) * 0.2, -0.3 - r() * 0.15],
+    ])
+    ctx.stroke()
+  }
+  ctx.restore()
+  if (scale > 60) faceText(ctx, map, 0.5, 0.42, '// COLLAPSE', 0.04, alpha * 0.6, false, o, 'center', 3)
+}
+
+/** A choking tangle of biomechanical tendrils filling the passage. */
+function drawTangle(ctx: CanvasRenderingContext2D, map: FaceMap, key: string, alpha: number, scale: number, o: RenderOpts) {
+  const r = rng(hash(key + 'tangle'))
+  ctx.save()
+  poly(ctx, faceRect(map, 0, -0.5, 1, 0.5))
+  ctx.clip()
+  const n = scale > 80 ? 26 : 14
+  for (let i = 0; i < n; i++) {
+    const u0 = r()
+    const u1 = r()
+    const side = r() < 0.5
+    const pts = side
+      ? faceCurve(0, -0.45 + r() * 0.9, 0.3 + r() * 0.4, (r() - 0.5) * 0.9, 1, -0.45 + r() * 0.9, 12)
+      : faceCurve(u0, -0.5, (u0 + u1) / 2 + (r() - 0.5) * 0.5, (r() - 0.5) * 0.6, u1, 0.5, 12)
+    facePath(ctx, map, pts)
+    ctx.strokeStyle = o.rgba(alpha * (0.35 + r() * 0.45))
+    ctx.lineWidth = 1 + r() * 1.4
+    ctx.stroke()
+  }
+  // knotted nodes
+  ctx.fillStyle = o.rgba(alpha * 0.5)
+  for (let i = 0; i < 6; i++) {
+    const p = map(0.1 + r() * 0.8, -0.35 + r() * 0.7)
+    ctx.beginPath()
+    ctx.arc(p[0], p[1], Math.max(1, scale * 0.012), 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+/** Jammed blast door with hazard stripes. */
+function drawBlast(ctx: CanvasRenderingContext2D, map: FaceMap, alpha: number, scale: number, front: boolean, o: RenderOpts, seg: Seg) {
+  const a = Math.min(1, alpha * 1.1)
+  poly(ctx, faceRect(map, 0.06, -0.42, 0.94, 0.5))
+  ctx.fillStyle = '#000'
+  ctx.fill()
+  ctx.strokeStyle = o.rgba(a)
+  ctx.lineWidth = scale > 100 ? 2.2 : 1.3
+  ctx.stroke()
+  // the two leaves, stuck a crack apart
+  seg(0.49, -0.42, 0.49, 0.5, a * 0.8)
+  seg(0.51, -0.42, 0.51, 0.5, a * 0.8)
+  for (const v of [-0.3, -0.05, 0.2]) {
+    seg(0.06, v, 0.49, v, a * 0.4)
+    seg(0.51, v, 0.94, v, a * 0.4)
+  }
+  // hazard stripes along the bottom
+  for (let i = 0; i < 9; i++) {
+    const u = 0.08 + i * 0.095
+    seg(u, 0.48, u + 0.06, 0.36, a * 0.65, 1.4)
+  }
+  seg(0.06, 0.36, 0.94, 0.36, a * 0.5)
+  if (scale > 30) faceText(ctx, map, 0.5, -0.17, 'JAMMED', 0.06, a * 0.85, front, o, 'center', 3.5)
+}
+
+// ── sprites ─────────────────────────────────────────────────────────
+
+/** Enemies and pickups standing in a floor cell. `base` = floor centre, S = px per world unit. */
+function drawSprite(ctx: CanvasRenderingContext2D, sp: Sprite, base: Pt, S: number, alpha: number, o: RenderOpts) {
+  if (S < 4 || alpha < 0.03) return
+  ctx.save()
+  ctx.shadowBlur = 0
+  ctx.lineJoin = 'round'
+  const [bx, by] = base
+  if (sp.kind === 'item') drawPickup(ctx, sp, bx, by, S, alpha, o)
+  else {
+    // glitch: a faint offset ghost and a jittered main body
+    const r = rng(hash(sp.id) + o.blink * 7919)
+    const jx = (r() - 0.5) * S * 0.04
+    ctx.globalAlpha = 0.28
+    drawFoe(ctx, sp, bx + S * 0.035 + jx, by, S, alpha, o)
+    ctx.globalAlpha = 1
+    drawFoe(ctx, sp, bx + jx * 0.3, by, S, alpha, o)
+    // glitch slice
+    if (r() < 0.6) {
+      const y = by - S * (0.1 + r() * 0.6) * (sp.kind === 'crawler' ? 0.4 : 1)
+      ctx.strokeStyle = o.rgba(alpha * 0.7)
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(bx - S * 0.25 + jx * 4, y)
+      ctx.lineTo(bx + S * 0.12 + jx * 4, y)
+      ctx.stroke()
+    }
+    if (sp.hp !== undefined && sp.hp < 1) {
+      const top = by - S * (sp.kind === 'warden' ? 1.02 : sp.kind === 'sentry' ? 0.82 : 0.42)
+      const wd = S * 0.42
+      ctx.strokeStyle = o.rgba(alpha * 0.9)
+      ctx.strokeRect(bx - wd / 2, top - 4, wd, 3)
+      ctx.fillStyle = o.rgba(alpha)
+      ctx.fillRect(bx - wd / 2, top - 4, wd * Math.max(0, sp.hp), 3)
+    }
+  }
+  ctx.restore()
+}
+
+function strokeFill(ctx: CanvasRenderingContext2D, o: RenderOpts, a: number, width = 1.2) {
+  ctx.fillStyle = '#000'
+  ctx.fill()
+  ctx.strokeStyle = o.rgba(a)
+  ctx.lineWidth = width
+  ctx.stroke()
+}
+
+function pl(ctx: CanvasRenderingContext2D, pts: readonly (readonly [number, number])[], close = false) {
+  ctx.beginPath()
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+  if (close) ctx.closePath()
+}
+
+function drawFoe(ctx: CanvasRenderingContext2D, sp: Sprite, bx: number, by: number, S: number, alpha: number, o: RenderOpts) {
+  const a = Math.min(1, alpha * 1.2)
+  const lw = S > 120 ? 1.6 : 1.1
+  if (sp.kind === 'crawler') {
+    // legs: three jointed pairs
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const hx = bx + side * S * (0.08 + i * 0.05)
+        const hy = by - S * 0.16
+        pl(ctx, [
+          [hx, hy],
+          [hx + side * S * (0.16 + i * 0.03), by - S * (0.3 - i * 0.03)],
+          [hx + side * S * (0.22 + i * 0.05), by],
+        ])
+        ctx.strokeStyle = o.rgba(a * 0.85)
+        ctx.lineWidth = lw
+        ctx.stroke()
+      }
+    }
+    // segmented body
+    ctx.beginPath()
+    ctx.ellipse(bx, by - S * 0.18, S * 0.22, S * 0.1, 0, 0, Math.PI * 2)
+    strokeFill(ctx, o, a, lw)
+    ctx.beginPath()
+    ctx.ellipse(bx, by - S * 0.27, S * 0.13, S * 0.07, 0, 0, Math.PI * 2)
+    strokeFill(ctx, o, a * 0.9, lw)
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath()
+      ctx.ellipse(bx + i * S * 0.07, by - S * 0.18, S * 0.02, S * 0.085, 0, 0, Math.PI * 2)
+      ctx.strokeStyle = o.rgba(a * 0.45)
+      ctx.lineWidth = 1
+      ctx.stroke()
+    }
+    // head with mandibles and two eyes
+    ctx.beginPath()
+    ctx.ellipse(bx, by - S * 0.12, S * 0.07, S * 0.05, 0, 0, Math.PI * 2)
+    strokeFill(ctx, o, a, lw)
+    for (const side of [-1, 1]) {
+      pl(ctx, [
+        [bx + side * S * 0.04, by - S * 0.09],
+        [bx + side * S * 0.09, by - S * 0.04],
+        [bx + side * S * 0.04, by - S * 0.02],
+      ])
+      ctx.stroke()
+      ctx.fillStyle = o.rgba(sp.awake ? 1 : 0.5)
+      ctx.fillRect(bx + side * S * 0.03 - 1, by - S * 0.135 - 1, 2.5, 2.5)
+    }
+  } else if (sp.kind === 'sentry') {
+    // base
+    pl(ctx, [
+      [bx - S * 0.2, by],
+      [bx + S * 0.2, by],
+      [bx + S * 0.1, by - S * 0.1],
+      [bx - S * 0.1, by - S * 0.1],
+    ], true)
+    strokeFill(ctx, o, a, lw)
+    // vertebral column
+    for (let i = 0; i < 6; i++) {
+      const y = by - S * (0.14 + i * 0.065)
+      ctx.beginPath()
+      ctx.ellipse(bx, y, S * (0.07 - i * 0.004), S * 0.028, 0, 0, Math.PI * 2)
+      strokeFill(ctx, o, a * 0.85, 1)
+    }
+    // cable back down to the floor
+    pl(ctx, [
+      [bx + S * 0.08, by - S * 0.55],
+      [bx + S * 0.2, by - S * 0.35],
+      [bx + S * 0.16, by - S * 0.12],
+      [bx + S * 0.24, by],
+    ])
+    ctx.strokeStyle = o.rgba(a * 0.5)
+    ctx.stroke()
+    // head: elongated hood with a lens
+    pl(ctx, [
+      [bx - S * 0.18, by - S * 0.56],
+      [bx - S * 0.1, by - S * 0.7],
+      [bx + S * 0.06, by - S * 0.76],
+      [bx + S * 0.2, by - S * 0.66],
+      [bx + S * 0.16, by - S * 0.52],
+      [bx - S * 0.12, by - S * 0.5],
+    ], true)
+    strokeFill(ctx, o, a, lw)
+    ctx.beginPath()
+    ctx.arc(bx, by - S * 0.6, S * 0.05, 0, Math.PI * 2)
+    ctx.fillStyle = o.rgba(sp.awake ? 0.85 : 0.25)
+    ctx.fill()
+    ctx.strokeStyle = o.rgba(a)
+    ctx.stroke()
+    // fins
+    for (const side of [-1, 1]) {
+      pl(ctx, [
+        [bx + side * S * 0.16, by - S * 0.62],
+        [bx + side * S * 0.3, by - S * 0.7],
+        [bx + side * S * 0.18, by - S * 0.56],
+      ])
+      ctx.strokeStyle = o.rgba(a * 0.7)
+      ctx.stroke()
+    }
+  } else {
+    // WARDEN: digitigrade legs, ribcage torso, long claws, elongated head
+    ctx.strokeStyle = o.rgba(a)
+    ctx.lineWidth = lw * 1.2
+    for (const side of [-1, 1]) {
+      pl(ctx, [
+        [bx + side * S * 0.1, by - S * 0.42],
+        [bx + side * S * 0.24, by - S * 0.24],
+        [bx + side * S * 0.15, by - S * 0.08],
+        [bx + side * S * 0.27, by],
+      ])
+      ctx.stroke()
+    }
+    pl(ctx, [
+      [bx - S * 0.14, by - S * 0.44],
+      [bx, by - S * 0.38],
+      [bx + S * 0.14, by - S * 0.44],
+    ])
+    ctx.stroke()
+    // spine and ribs
+    pl(ctx, [
+      [bx, by - S * 0.42],
+      [bx, by - S * 0.8],
+    ])
+    ctx.stroke()
+    for (let i = 0; i < 5; i++) {
+      const y = by - S * (0.76 - i * 0.07)
+      const reach = S * (0.2 - Math.abs(i - 1.5) * 0.02)
+      for (const side of [-1, 1]) {
+        ctx.beginPath()
+        ctx.moveTo(bx, y)
+        ctx.quadraticCurveTo(bx + side * reach * 1.1, y - S * 0.02, bx + side * reach * 0.9, y + S * 0.06)
+        ctx.strokeStyle = o.rgba(a * 0.8)
+        ctx.lineWidth = lw
+        ctx.stroke()
+      }
+    }
+    // shoulders and arms with long claws
+    pl(ctx, [
+      [bx - S * 0.28, by - S * 0.8],
+      [bx + S * 0.28, by - S * 0.8],
+    ])
+    ctx.strokeStyle = o.rgba(a)
+    ctx.lineWidth = lw * 1.2
+    ctx.stroke()
+    for (const side of [-1, 1]) {
+      const ex = bx + side * S * 0.38
+      const ey = by - S * 0.56
+      const hx = bx + side * S * 0.3
+      const hy = by - S * 0.34
+      pl(ctx, [
+        [bx + side * S * 0.28, by - S * 0.8],
+        [ex, ey],
+        [hx, hy],
+      ])
+      ctx.stroke()
+      for (let c = 0; c < 3; c++) {
+        pl(ctx, [
+          [hx, hy],
+          [hx + side * S * (0.02 - c * 0.04), hy + S * (0.16 + c * 0.02)],
+        ])
+        ctx.stroke()
+      }
+    }
+    // elongated head sweeping back
+    ctx.beginPath()
+    ctx.ellipse(bx + S * 0.07, by - S * 0.9, S * 0.22, S * 0.075, -0.45, 0, Math.PI * 2)
+    strokeFill(ctx, o, a, lw * 1.2)
+    ctx.beginPath()
+    ctx.ellipse(bx + S * 0.07, by - S * 0.9, S * 0.14, S * 0.035, -0.45, 0, Math.PI * 2)
+    ctx.strokeStyle = o.rgba(a * 0.45)
+    ctx.lineWidth = 1
+    ctx.stroke()
+    // jaw and a lit eye slit
+    pl(ctx, [
+      [bx - S * 0.1, by - S * 0.84],
+      [bx - S * 0.04, by - S * 0.78],
+      [bx + S * 0.04, by - S * 0.8],
+    ])
+    ctx.strokeStyle = o.rgba(a)
+    ctx.stroke()
+    pl(ctx, [
+      [bx - S * 0.1, by - S * 0.88],
+      [bx - S * 0.02, by - S * 0.9],
+    ])
+    ctx.strokeStyle = o.rgba(sp.awake ? 1 : 0.4)
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+}
+
+const PICKUP_LABEL: Record<string, string> = {
+  medkit: 'MEDKIT',
+  battery: 'BATTERY',
+  keycard: 'KEYCARD',
+  cell: 'ENERGY CELL',
+  bh: 'CHARGE',
+  pistol: 'PISTOL',
+  chainsaw: 'CHAINSAW',
+  laser: 'LASER RIFLE',
+  beam: 'ENERGY BEAM',
+  blackhole: 'BLACK HOLE GUN',
+  overclock: 'OVERCLOCK',
+  shield: 'SHIELD',
+  scan: 'SCAN',
+  cache: 'SHARD CACHE',
+}
+
+function drawPickup(ctx: CanvasRenderingContext2D, sp: Sprite, bx: number, by: number, S: number, alpha: number, o: RenderOpts) {
+  const a = Math.min(1, alpha * 1.25)
+  const item = sp.item ?? ''
+  const cy = by - S * 0.14
+  const r = S * 0.08
+  // floor ring and a faint light shaft so pickups read at a distance
+  ctx.beginPath()
+  ctx.ellipse(bx, by, S * 0.16, S * 0.045, 0, 0, Math.PI * 2)
+  ctx.strokeStyle = o.rgba(a * 0.55)
+  ctx.lineWidth = 1
+  ctx.stroke()
+  pl(ctx, [
+    [bx, by],
+    [bx, by - S * 0.42],
+  ])
+  ctx.strokeStyle = o.rgba(a * 0.18)
+  ctx.stroke()
+  ctx.lineWidth = S > 100 ? 1.6 : 1.1
+  ctx.strokeStyle = o.rgba(a)
+  ctx.fillStyle = '#000'
+  if (item === 'medkit') {
+    ctx.beginPath()
+    ctx.rect(bx - r, cy - r * 0.8, r * 2, r * 1.6)
+    strokeFill(ctx, o, a)
+    pl(ctx, [
+      [bx - r * 0.5, cy],
+      [bx + r * 0.5, cy],
+    ])
+    ctx.lineWidth = 2
+    ctx.stroke()
+    pl(ctx, [
+      [bx, cy - r * 0.5],
+      [bx, cy + r * 0.5],
+    ])
+    ctx.stroke()
+  } else if (item === 'keycard') {
+    ctx.beginPath()
+    ctx.rect(bx - r * 1.2, cy - r * 0.75, r * 2.4, r * 1.5)
+    strokeFill(ctx, o, a)
+    ctx.fillStyle = o.rgba(a * 0.8)
+    ctx.fillRect(bx - r * 1.2, cy - r * 0.45, r * 2.4, r * 0.3)
+    ctx.strokeRect(bx - r * 0.9, cy + r * 0.05, r * 0.5, r * 0.4)
+  } else if (item === 'cell' || item === 'battery' || item === 'bh') {
+    ctx.beginPath()
+    ctx.rect(bx - r * 0.55, cy - r, r * 1.1, r * 2)
+    strokeFill(ctx, o, a)
+    ctx.strokeRect(bx - r * 0.25, cy - r * 1.25, r * 0.5, r * 0.25)
+    pl(
+      ctx,
+      item === 'battery'
+        ? [
+            [bx - r * 0.3, cy],
+            [bx + r * 0.3, cy],
+          ]
+        : [
+            [bx + r * 0.15, cy - r * 0.6],
+            [bx - r * 0.2, cy + r * 0.05],
+            [bx + r * 0.2, cy - r * 0.05],
+            [bx - r * 0.15, cy + r * 0.6],
+          ],
+    )
+    ctx.stroke()
+  } else if (item === 'overclock' || item === 'shield' || item === 'scan' || item === 'cache') {
+    const rr = r * 1.3
+    for (const k of [1, 0.65]) {
+      pl(ctx, [
+        [bx, cy - rr * k],
+        [bx + rr * k, cy],
+        [bx, cy + rr * k],
+        [bx - rr * k, cy],
+      ], true)
+      if (k === 1) strokeFill(ctx, o, a)
+      else {
+        ctx.strokeStyle = o.rgba(a * 0.6)
+        ctx.stroke()
+      }
+    }
+    const glyph = item === 'overclock' ? '»' : item === 'shield' ? '◈' : item === 'scan' ? '≋' : '◇'
+    if (r > 3) {
+      ctx.font = `${Math.round(rr)}px "Share Tech Mono", ui-monospace, monospace`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillStyle = o.rgba(a)
+      ctx.fillText(glyph, bx, cy + 1)
+    }
+  } else {
+    // weapon crate on a stand
+    ctx.beginPath()
+    ctx.rect(bx - r * 2.2, cy - r * 0.6, r * 4.4, r * 1.2)
+    strokeFill(ctx, o, a)
+    for (const sx of [-1, 1]) {
+      pl(ctx, [
+        [bx + sx * r * 2.2, cy - r * 0.2],
+        [bx + sx * r * 1.9, cy - r * 0.6],
+      ])
+      ctx.stroke()
+    }
+    pl(ctx, [
+      [bx - r * 1.6, cy],
+      [bx + r * 1.2, cy - r * 0.2],
+    ])
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+  if (S > 46) {
+    ctx.font = `${Math.min(11, Math.max(8, Math.round(S * 0.055)))}px "Share Tech Mono", ui-monospace, monospace`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    ctx.fillStyle = o.rgba(a * 0.85)
+    ctx.fillText(PICKUP_LABEL[item] ?? item.toUpperCase(), bx, by + S * 0.06)
+  }
+}
+
+// ── weapon in your hands ────────────────────────────────────────────
+
+function drawViewmodel(ctx: CanvasRenderingContext2D, weapon: string, o: RenderOpts, hot: boolean) {
+  const { w, h } = o
+  const u = Math.min(w, h * 1.25) / 330
+  const ax = w * 0.5 + VM_X * u
+  const ay = h
+  const P = (x: number, y: number): [number, number] => [ax + x * u, ay + y * u]
+  const shape = (pts: [number, number][], a = 0.95, width = 1.5) => {
+    pl(ctx, pts.map(([x, y]) => P(x, y)), true)
+    strokeFill(ctx, o, a, width)
+  }
+  const line = (pts: [number, number][], a = 0.7, width = 1) => {
+    pl(ctx, pts.map(([x, y]) => P(x, y)))
+    ctx.strokeStyle = o.rgba(a)
+    ctx.lineWidth = width
+    ctx.stroke()
+  }
+  const ring = (x: number, y: number, rx: number, ry: number, rot: number, a = 0.85, fill = true) => {
+    const [cx, cy] = P(x, y)
+    ctx.beginPath()
+    ctx.ellipse(cx, cy, rx * u, ry * u, rot, 0, Math.PI * 2)
+    if (fill) strokeFill(ctx, o, a, 1.2)
+    else {
+      ctx.strokeStyle = o.rgba(a)
+      ctx.lineWidth = 1.2
+      ctx.stroke()
+    }
+  }
+  // gloved hand under the grip, shared by every weapon
+  const hand = () => {
+    shape([[46, -6], [70, -22], [104, 4], [96, 20], [52, 20]], 0.8, 1.3)
+    for (let i = 0; i < 3; i++) line([[58 + i * 10, -10 - i * 3], [66 + i * 10, 6 - i * 2]], 0.45)
+  }
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.shadowColor = o.rgba(1)
+  ctx.shadowBlur = hot ? 8 : 0
+  if (weapon === 'pistol') {
+    // grip, frame, then the slide narrowing toward the muzzle
+    shape([[38, -30], [66, -40], [90, 14], [54, 20]])
+    shape([[10, -70], [46, -24], [58, -16], [56, -32], [22, -78]], 0.9)
+    line([[40, -22], [30, -8], [48, -14]], 0.7, 1.4)
+    shape([[-7, -90], [9, -94], [62, -36], [34, -22]])
+    line([[1, -92], [48, -29]], 0.5)
+    for (let i = 0; i < 5; i++) line([[36 + i * 4, -44 + i * 4.5], [46 + i * 4, -48 + i * 4.5]], 0.55)
+    ring(1, -92, 5, 3, -0.8, 1)
+    line([[3, -96], [6, -100]], 0.9, 2)
+    hand()
+  } else if (weapon === 'chainsaw') {
+    // engine block with a top handle, a long bar and its teeth
+    shape([[6, -50], [66, -70], [102, -10], [34, 16]])
+    for (let i = 0; i < 5; i++) line([[30 + i * 10, -46 - i * 3], [46 + i * 10, -4 - i * 3]], 0.4)
+    line([[22, -58], [36, -96], [78, -96], [80, -70]], 0.9, 2.4)
+    shape([[-28, -116], [-12, -122], [34, -46], [14, -36]])
+    line([[-20, -119], [24, -41]], 0.45)
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10
+      const lx = -28 + 42 * t
+      const ly = -116 + 80 * t
+      const rx = -12 + 46 * t
+      const ry = -122 + 76 * t
+      line([[lx, ly], [lx - 5, ly + 1], [lx + 1, ly + 5]], 0.85)
+      line([[rx, ry], [rx + 5, ry - 1], [rx + 1, ry + 5]], 0.85)
+    }
+    ring(-20, -119, 7, 4, -1, 0.9)
+    hand()
+  } else if (weapon === 'laser') {
+    shape([[20, -46], [76, -68], [104, 0], [38, 16]])
+    shape([[-8, -102], [8, -106], [48, -38], [22, -26]])
+    for (let i = 0; i < 5; i++) ring(5 + i * 8.5, -92 + i * 13, 11, 4.5, -1.0, 0.9)
+    shape([[40, -72], [64, -82], [72, -66], [48, -56]], 0.85, 1.2)
+    ring(68, -75, 4, 4, 0, 1, false)
+    line([[46, -36], [84, -50]], 0.5)
+    line([[52, -24], [90, -38]], 0.5)
+    const [tx, ty] = P(0, -104)
+    ctx.beginPath()
+    ctx.arc(tx, ty, 3.5 * u, 0, Math.PI * 2)
+    ctx.fillStyle = o.rgba(0.95)
+    ctx.fill()
+    hand()
+  } else if (weapon === 'beam') {
+    shape([[18, -40], [80, -62], [106, 4], [36, 16]])
+    shape([[-16, -88], [20, -98], [60, -38], [24, -22]])
+    for (const sgn of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const bx = 2 + i * 12 + sgn * 18
+        const by = -82 + i * 15
+        shape([[bx, by], [bx + sgn * 20, by - 12], [bx + sgn * 6, by + 8]], 0.8, 1.1)
+      }
+    }
+    const [cx, cy] = P(2, -94)
+    ctx.beginPath()
+    ctx.arc(cx, cy, 9 * u, 0, Math.PI * 2)
+    ctx.fillStyle = o.rgba(0.6)
+    ctx.fill()
+    ctx.strokeStyle = o.rgba(1)
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    ring(2, -94, 15, 7, -0.85, 0.7, false)
+    for (let i = 0; i < 4; i++) line([[14 + i * 9, -70 + i * 12], [30 + i * 9, -76 + i * 12]], 0.6)
+    hand()
+  } else if (weapon === 'blackhole') {
+    hand()
+    line([[0, -88], [28, -50]], 0.95, 2.4)
+    line([[14, -92], [42, -54]], 0.95, 2.4)
+    const [cx, cy] = P(48, -34)
+    ctx.beginPath()
+    ctx.arc(cx, cy, 30 * u, 0, Math.PI * 2)
+    strokeFill(ctx, o, 0.95, 1.8)
+    ctx.beginPath()
+    for (let i = 0; i <= 28; i++) {
+      const t = i / 28
+      const ang = t * Math.PI * 4 + o.blink * 0.8
+      const rr = 26 * u * (1 - t)
+      const x = cx + Math.cos(ang) * rr
+      const y = cy + Math.sin(ang) * rr
+      if (i) ctx.lineTo(x, y)
+      else ctx.moveTo(x, y)
+    }
+    ctx.strokeStyle = o.rgba(0.7)
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ring(6, -90, 11, 5, -0.9, 0.95, false)
+  }
   ctx.restore()
 }
