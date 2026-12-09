@@ -9,7 +9,16 @@ import {
   ecgY,
   pulseTuning,
 } from '../../lib/pulseGame'
-import { defibThump, flatlineBeep, primeSfx } from '../../lib/pulseSfx'
+import { defibThump, flatlineBeep, powerChime, primeSfx, shardBlip, shieldBreak } from '../../lib/pulseSfx'
+import {
+  absorbHit, applyPickup, freshPower, magnetPull, planWall, POWER_LABEL, powerTuning, scrollScale, tickPower, timerFrac,
+  type PowerKind, type PowerState,
+} from '../../lib/pulsePowerups'
+import { ECONOMY, type HeartStyle } from '../../data/shop'
+import { earnShards, payRunBonus, useWallet } from '../../hooks/useWallet'
+import { useDeckRoute } from '../../hooks/useDeckRoute'
+import { ShardCounter, ShardGlyph } from '../../components/ShardCounter'
+import { drawHeart, drawPowerGlyph, drawPowerPickup, drawShard, drawShieldRing } from './pulseDraw'
 import { beatPhase } from '../../lib/beat'
 import { getAudioElement, getPlayerState } from '../../lib/player'
 import { TRACKS } from '../../data/album'
@@ -25,6 +34,8 @@ const BEST_KEY = 'decoder:v1:pulse-best-bpm'
 
 type Phase = 'ready' | 'play' | 'down' | 'over'
 type Wall = { x: number; gapY: number; gap: number; passed: boolean; index: number; edgeDist: number }
+type Pickup = { kind: 'shard' | PowerKind; x: number; y: number }
+type RunInfo = { picked: number; bonus: number; walls: number }
 
 function rng(seed: number) {
   let a = seed
@@ -43,93 +54,6 @@ function musicPulse(): number {
   if (!track || !track.bpm) return 0
   const phase = beatPhase(a.currentTime, track.bpm, track.beatOffset)
   return (1 - phase) ** 3
-}
-
-/** Unit heart outline, sampled as a polyline. */
-function heartPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number) {
-  ctx.beginPath()
-  for (let i = 0; i <= 60; i++) {
-    const t = (i / 60) * Math.PI * 2
-    const x = 16 * Math.pow(Math.sin(t), 3)
-    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)
-    const px = cx + (x / 16) * s
-    const py = cy - (y / 16) * s
-    if (i === 0) ctx.moveTo(px, py)
-    else ctx.lineTo(px, py)
-  }
-  ctx.closePath()
-}
-
-function drawHeart(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  s: number,
-  angle: number,
-  beat: number,
-  blink: boolean,
-  now: number,
-) {
-  const g = phosphorRgba
-  ctx.save()
-  if (blink && Math.floor(now / 110) % 2 === 0) ctx.globalAlpha = 0.3
-  ctx.translate(x, y)
-  ctx.rotate(angle)
-  const k = 1 + beat * 0.16
-  ctx.scale(k, k)
-  ctx.shadowColor = g(0.9)
-  ctx.shadowBlur = 8 + beat * 16
-  ctx.lineWidth = 1.8
-  ctx.strokeStyle = g(1)
-  heartPath(ctx, 0, 0, s)
-  ctx.fillStyle = g(0.08 + beat * 0.18)
-  ctx.fill()
-  ctx.save()
-  ctx.clip()
-  ctx.lineWidth = 1
-  ctx.strokeStyle = g(0.75)
-  ctx.beginPath()
-  ctx.moveTo(-s * 0.05, -s * 0.55)
-  ctx.lineTo(-s * 0.05, -s * 0.15)
-  ctx.lineTo(-s * 0.42, -s * 0.15)
-  ctx.lineTo(-s * 0.42, s * 0.2)
-  ctx.lineTo(-s * 0.12, s * 0.5)
-  ctx.moveTo(s * 0.1, -s * 0.45)
-  ctx.lineTo(s * 0.38, -s * 0.17)
-  ctx.lineTo(s * 0.38, s * 0.05)
-  ctx.lineTo(s * 0.05, s * 0.38)
-  ctx.lineTo(s * 0.05, s * 0.8)
-  ctx.stroke()
-  for (const [nx, ny] of [
-    [-0.42, -0.15],
-    [0.38, 0.05],
-    [0.05, 0.38],
-  ] as const) {
-    ctx.fillStyle = g(0.95)
-    ctx.fillRect(nx * s - 1.6, ny * s - 1.6, 3.2, 3.2)
-  }
-  ctx.strokeStyle = g(1)
-  ctx.lineWidth = 1.3
-  ctx.beginPath()
-  const pts: [number, number][] = [
-    [-0.6, 0.05],
-    [-0.3, 0.05],
-    [-0.2, -0.1],
-    [-0.08, 0.25],
-    [0.05, -0.4],
-    [0.18, 0.1],
-    [0.3, 0.05],
-    [0.6, 0.05],
-  ]
-  pts.forEach(([px, py], i) => (i ? ctx.lineTo(px * s, py * s) : ctx.moveTo(px * s, py * s)))
-  ctx.stroke()
-  ctx.restore()
-  ctx.lineWidth = 0.8
-  ctx.strokeStyle = g(0.5)
-  heartPath(ctx, 0, 0, s * 0.86)
-  ctx.stroke()
-  ctx.restore()
-
 }
 
 /** Three wireframe hearts for lives. */
@@ -164,6 +88,12 @@ export function PulseGame() {
   const [syncBpm, setSyncBpm] = useState<number | null>(null)
   const [syncSource, setSyncSource] = useState<'last' | 'scan' | null>(null)
   const [lastReading] = useState(lastVitalsReading)
+  const wallet = useWallet()
+  const { navigate } = useDeckRoute()
+  const heartRef = useRef<HeartStyle>('default')
+  heartRef.current = wallet.heart as HeartStyle
+  const [runPicked, setRunPicked] = useState(0)
+  const [runInfo, setRunInfo] = useState<RunInfo | null>(null)
   const tapRef = useRef<() => void>(() => {})
   const startBpmRef = useRef(pulseTuning.baseBpm)
   const syncingRef = useRef(false)
@@ -238,6 +168,17 @@ export function PulseGame() {
     let joltAt = -1e9
     let deadAt = 0
     let rand = rng(1)
+    // power-ups and SHARDS
+    let power: PowerState = freshPower(true)
+    let pickups: Pickup[] = []
+    let lastPower = -Infinity
+    let picked = 0
+    let bonusPaid = false
+    let gapScale = 1
+    let shieldBreakAt = -1e9
+    let pickupFx: { kind: 'shard' | PowerKind; at: number; x: number; y: number } | null = null
+    const pops: { at: number; x: number; y: number }[] = []
+    const flashes: { text: string; at: number }[] = []
 
     const setBpm = (v: number) => {
       bpmNow = v
@@ -256,6 +197,14 @@ export function PulseGame() {
       const wander = 0.15 + 0.85 * d.level
       const gapY = Math.min(H - margin, Math.max(margin, centre + (rand() - 0.5) * spread * wander))
       walls.push({ x, gapY, gap, passed: false, index: spawned, edgeDist: Infinity })
+      // something floating in the gap: usually nothing, sometimes a SHARD, now and then a power-up
+      const plan = planWall(spawned, lastPower, rand)
+      if (plan.power) {
+        lastPower = spawned
+        pickups.push({ kind: plan.power, x, y: gapY + (rand() - 0.5) * gap * 0.3 })
+      } else if (plan.shard) {
+        pickups.push({ kind: 'shard', x, y: gapY + (rand() - 0.5) * gap * 0.5 })
+      }
       spawned += 1
     }
 
@@ -276,12 +225,28 @@ export function PulseGame() {
       frozenUntil = 0
       crashWall = null
       walls = []
+      pickups = []
+      lastPower = -Infinity
+      power = freshPower(true) // one free shield at the start of every run
+      gapScale = 1
+      picked = 0
+      bonusPaid = false
+      setRunPicked(0)
+      setRunInfo(null)
       for (let i = 0; i < 3; i++) addWall()
       setWallsPassed(0)
       setLivesState(pulseTuning.lives)
       setBpm(startBpmRef.current)
     }
     reset()
+
+    /** Pay the per-run SHARDS bonus once (game over, or leaving mid-run). */
+    const finishRun = () => {
+      if (bonusPaid) return
+      bonusPaid = true
+      const bonus = payRunBonus(passed)
+      setRunInfo({ picked, bonus, walls: passed })
+    }
 
     const die = (wall: Wall | null, floor = false) => {
       lives -= 1
@@ -291,6 +256,7 @@ export function PulseGame() {
       st = lives > 0 ? 'down' : 'over'
       deadAt = performance.now()
       setPhase(st)
+      if (st === 'over') finishRun()
       flatlineBeep()
       setBest((b) => {
         const nb = Math.max(b, Math.round(bpmNow))
@@ -301,7 +267,18 @@ export function PulseGame() {
 
     /** Crash. Returns true if the heart was invulnerable (respawn grace). */
     const hit = (wall: Wall | null, floor = false): boolean => {
-      if (performance.now() < invulnUntil) return true
+      const now = performance.now()
+      if (now < invulnUntil) return true
+      const r = absorbHit(power)
+      if (r.absorbed) {
+        // the shield eats the hit and breaks; a short ghost window lets the heart slip past the wall
+        power = r.power
+        shieldBreakAt = now
+        invulnUntil = now + 1500
+        flashes.push({ text: 'SHIELD BREAK', at: now })
+        shieldBreak()
+        return true
+      }
       die(wall, floor)
       return false
     }
@@ -378,13 +355,17 @@ export function PulseGame() {
         if (!frozen) {
           vy = Math.min(pulseTuning.maxFall, vy + pulseTuning.gravity * dt)
           y += vy * dt
+          power = tickPower(power, dt)
         }
-        if (!frozen) scroll += d.speed * dt
+        // SLOW-MO eases the scroll; WIDE GAP eases every gap open
+        const dx = frozen ? 0 : d.speed * scrollScale(power) * dt
+        gapScale += ((power.wide > 0 ? powerTuning.wideScale : 1) - gapScale) * Math.min(1, dt * 6)
+        scroll += dx
         for (const w of walls) {
-          if (!frozen) w.x -= d.speed * dt
+          w.x -= dx
           const halfW = pulseTuning.wallWidth / 2
-          const top = w.gapY - w.gap / 2
-          const bot = w.gapY + w.gap / 2
+          const top = w.gapY - (w.gap * gapScale) / 2
+          const bot = w.gapY + (w.gap * gapScale) / 2
           const overlapX = Math.abs(hx() - w.x) < halfW + R
           if (overlapX) {
             const dTop = y - R - top
@@ -405,6 +386,36 @@ export function PulseGame() {
               adrenalineAt = now
             }
             setBpm(next)
+          }
+        }
+        // SHARDS and power-ups
+        for (const p of pickups) {
+          p.x -= dx
+          if (p.kind === 'shard' && power.magnet > 0) {
+            const m = magnetPull(p.x, p.y, hx(), y, dt)
+            p.x = m.x
+            p.y = m.y
+          }
+        }
+        for (let i = pickups.length - 1; i >= 0; i--) {
+          const p = pickups[i]!
+          if (p.x < -40) {
+            pickups.splice(i, 1)
+            continue
+          }
+          if (Math.hypot(p.x - hx(), p.y - y) > R + (p.kind === 'shard' ? 11 : 20)) continue
+          pickups.splice(i, 1)
+          pickupFx = { kind: p.kind, at: now, x: p.x, y: p.y }
+          if (p.kind === 'shard') {
+            picked += 1
+            setRunPicked(picked)
+            earnShards(ECONOMY.pulsePickup)
+            pops.push({ at: now, x: hx(), y })
+            shardBlip()
+          } else {
+            power = applyPickup(power, p.kind)
+            flashes.push({ text: POWER_LABEL[p.kind], at: now })
+            powerChime()
           }
         }
         if (y + R > H) {
@@ -457,8 +468,8 @@ export function PulseGame() {
       for (const w of walls) {
         const x0 = w.x - colW / 2
         if (x0 > W + 10 || x0 + colW < -10) continue
-        const top = w.gapY - w.gap / 2
-        const bot = w.gapY + w.gap / 2
+        const top = w.gapY - (w.gap * gapScale) / 2
+        const bot = w.gapY + (w.gap * gapScale) / 2
         for (const [y0, y1] of [
           [0, top],
           [bot, H],
@@ -511,9 +522,29 @@ export function PulseGame() {
         }
       }
 
-      // the heart
+      // SHARDS and power-ups floating in the gaps
+      for (const p of pickups) {
+        if (p.x < -30 || p.x > W + 30) continue
+        if (p.kind === 'shard') drawShard(ctx, p.x, p.y + Math.sin(now / 300 + p.x * 0.05) * 2, 9, 0.95, now / 380 + p.x * 0.03)
+        else drawPowerPickup(ctx, p.kind, p.x, p.y, now)
+      }
+
+      // the heart (and the shield ring round it)
       const beat = Math.max(Math.max(0, 1 - (now - ecgAt) / 260), music)
-      drawHeart(ctx, hx(), y, 21, rot, beat, now < invulnUntil && st === 'play', now)
+      drawHeart(ctx, hx(), y, 21, rot, beat, now < invulnUntil && st === 'play', now, heartRef.current)
+      if (power.shield && (st === 'play' || st === 'ready')) drawShieldRing(ctx, hx(), y, 21 * 0.85, now)
+      const sb = (now - shieldBreakAt) / 450
+      if (sb >= 0 && sb < 1) drawShieldRing(ctx, hx(), y, 21 * 0.85, now, sb)
+      if (power.magnet > 0 && st === 'play') {
+        ctx.save()
+        ctx.strokeStyle = g(0.18 + 0.12 * Math.sin(now / 120))
+        ctx.lineWidth = 1
+        ctx.setLineDash([3, 6])
+        ctx.beginPath()
+        ctx.arc(hx(), y, powerTuning.magnetRadius, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+      }
 
       // ECG line across the whole screen on every tap (and a jolt on restart)
       const age = (now - ecgAt) / 1000
@@ -575,6 +606,77 @@ export function PulseGame() {
         ctx.restore()
       }
       callout('ADRENALINE', adrenalineAt, 1.1, H * 0.3)
+
+      // pickup flash: an expanding ring where it was grabbed, a faint screen flash, and a label
+      if (pickupFx) {
+        const ft = (now - pickupFx.at) / 1000
+        if (ft >= 0 && ft < 0.4) {
+          ctx.save()
+          ctx.strokeStyle = g(1 - ft / 0.4)
+          ctx.lineWidth = 2
+          ctx.shadowColor = g(1)
+          ctx.shadowBlur = 14
+          ctx.beginPath()
+          ctx.arc(hx(), y, 14 + ft * 110, 0, Math.PI * 2)
+          ctx.stroke()
+          if (pickupFx.kind !== 'shard') {
+            ctx.fillStyle = g(0.16 * (1 - ft / 0.4))
+            ctx.fillRect(0, 0, W, H)
+          }
+          ctx.restore()
+        }
+      }
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        if ((now - flashes[i]!.at) / 1000 > 1.3) flashes.splice(i, 1)
+      }
+      flashes.forEach((f, i) => callout(f.text, f.at, 1.3, H * 0.2 + i * 30, 24))
+      for (let i = pops.length - 1; i >= 0; i--) {
+        const pp = pops[i]!
+        const pt = (now - pp.at) / 1000
+        if (pt > 0.7) {
+          pops.splice(i, 1)
+          continue
+        }
+        ctx.save()
+        ctx.font = '14px "Share Tech Mono", ui-monospace, monospace'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = g(1 - pt / 0.7)
+        ctx.shadowColor = g(1)
+        ctx.shadowBlur = 8
+        ctx.fillText(`+${ECONOMY.pulsePickup}`, pp.x + 4, pp.y - 24 - pt * 30)
+        ctx.restore()
+      }
+
+      // HUD timer bars (top-left of the field): one row per power-up that is up
+      {
+        let row = 0
+        const rowH = 20
+        const bar = (kind: PowerKind, frac: number, text: string) => {
+          const by = 12 + row * rowH
+          drawPowerGlyph(ctx, kind, 18, by + 7, 8, 1)
+          ctx.save()
+          ctx.font = '9px "Share Tech Mono", ui-monospace, monospace'
+          ctx.textAlign = 'left'
+          ctx.fillStyle = g(0.95)
+          ctx.shadowColor = g(0.8)
+          ctx.shadowBlur = 6
+          ctx.fillText(text, 34, by + 5)
+          ctx.shadowBlur = 0
+          ctx.strokeStyle = g(0.7)
+          ctx.lineWidth = 1
+          ctx.strokeRect(34.5, by + 8.5, 84, 5)
+          ctx.fillStyle = g(0.95)
+          ctx.fillRect(36, by + 10, 81 * frac, 2)
+          ctx.restore()
+          row += 1
+        }
+        if (st !== 'ready') {
+          if (power.shield) bar('shield', 1, 'SHIELD ARMED')
+          if (power.slow > 0) bar('slow', timerFrac(power, 'slow'), `SLOW-MO ${power.slow.toFixed(1)}S`)
+          if (power.magnet > 0) bar('magnet', timerFrac(power, 'magnet'), `MAGNET ${power.magnet.toFixed(1)}S`)
+          if (power.wide > 0) bar('wide', timerFrac(power, 'wide'), `WIDE GAP ${power.wide.toFixed(1)}S`)
+        }
+      }
       const jt = (now - joltAt) / 1000
       if (jt >= 0 && jt < 0.45) {
         ctx.fillStyle = g(0.35 * (1 - jt / 0.45))
@@ -593,7 +695,33 @@ export function PulseGame() {
       }
     }
     window.addEventListener('keydown', onKey)
+
+    // Debug hook for headless checks: open the page with ?pulsedbg
+    if (window.location.search.includes('pulsedbg')) {
+      ;(window as unknown as { __pulse: unknown }).__pulse = {
+        get s() {
+          return {
+            st, W, H, y, vy, hx: hx(), passed, lives, bpm: bpmNow, picked, power,
+            walls: walls.map((w) => ({ x: w.x, gapY: w.gapY, gap: w.gap * gapScale, i: w.index })),
+            pickups: pickups.map((p) => ({ ...p })),
+          }
+        },
+        give: (k: PowerKind) => {
+          const now = performance.now()
+          power = applyPickup(power, k)
+          flashes.push({ text: POWER_LABEL[k], at: now })
+          pickupFx = { kind: k, at: now, x: hx(), y }
+        },
+        crash: () => {
+          invulnUntil = 0
+          power = { ...power, shield: false }
+          hit(null, true)
+        },
+      }
+    }
     return () => {
+      // leaving mid-run still pays the run bonus
+      if (!bonusPaid && passed > 0 && (st === 'play' || st === 'down')) payRunBonus(passed)
       cancelAnimationFrame(raf)
       ro.disconnect()
       window.removeEventListener('keydown', onKey)
@@ -605,8 +733,14 @@ export function PulseGame() {
   return (
     <div className="pulse-game">
       <div className="pulse-game-hud">
-        <span className="pulse-game-bpm-big">
-          {bpm} <small>BPM</small>
+        <span className="pulse-game-hud-main">
+          <span className="pulse-game-bpm-big">
+            {bpm} <small>BPM</small>
+          </span>
+          <span className="pulse-game-shards">
+            <ShardCounter label />
+            {runPicked > 0 ? <em>+{runPicked} RUN</em> : null}
+          </span>
         </span>
         <span className="pulse-game-hud-side">
           <span>WALLS {String(wallsPassed).padStart(2, '0')}</span>
@@ -629,7 +763,18 @@ export function PulseGame() {
         {phase === 'ready' ? (
           <div className="pulse-game-overlay">
             <p className="pulse-game-title">PULSE</p>
-            <p>TAP ANYWHERE TO FLAP · 3 LIVES</p>
+            <p>TAP ANYWHERE TO FLAP · 3 LIVES · FREE SHIELD</p>
+            <p className="pulse-game-sub">
+              GRAB <ShardGlyph size={9} /> SHARDS AND POWER-UPS IN THE GAPS ·{' '}
+              <button
+                type="button"
+                className="pulse-game-link"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => navigate('games', null, 'shop')}
+              >
+                [SHOP]
+              </button>
+            </p>
             {syncBpm != null ? (
               <p className="pulse-game-sync-ok">
                 SYNCED {syncSource === 'scan' ? 'FROM VITALS' : 'FROM LAST VITALS READING'} · START {syncBpm} BPM{' '}
@@ -681,6 +826,31 @@ export function PulseGame() {
               {bpm} BPM · BEST {best} BPM · WALLS {wallsPassed}
             </p>
             <Lives left={livesState} big />
+            {phase === 'over' && runInfo ? (
+              <div className="pulse-game-earned" data-testid="pulse-earned">
+                <p className="pulse-game-earned-line">
+                  <ShardGlyph size={13} /> SHARDS +{runInfo.picked * ECONOMY.pulsePickup + runInfo.bonus}
+                </p>
+                <p className="pulse-game-sub">
+                  PICKED {runInfo.picked} · RUN BONUS {runInfo.bonus} ({runInfo.walls} WALLS)
+                </p>
+                <p className="pulse-game-sub">
+                  BALANCE <ShardCounter />{' '}
+                  <button
+                    type="button"
+                    className="pulse-game-link"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => navigate('games', null, 'shop')}
+                  >
+                    [SHOP]
+                  </button>
+                </p>
+              </div>
+            ) : phase === 'down' && runPicked > 0 ? (
+              <p className="pulse-game-sub">
+                <ShardGlyph size={10} /> SHARDS THIS RUN +{runPicked}
+              </p>
+            ) : null}
             <p className="pulse-game-blink">
               {phase === 'down'
                 ? `TAP FOR A DEFIB JOLT · CONTINUE AT THIS WALL · ${livesState} ${livesState === 1 ? 'LIFE' : 'LIVES'} LEFT`

@@ -60,3 +60,34 @@ export function defibThump(): void {
   osc.start(t)
   osc.stop(t + 0.42)
 }
+
+function blip(freqs: number[], dur: number, vol: number, type: OscillatorType = 'square'): void {
+  const c = audio()
+  if (!c) return
+  const t = c.currentTime
+  const osc = c.createOscillator()
+  const gain = c.createGain()
+  osc.type = type
+  freqs.forEach((f, i) => osc.frequency.setValueAtTime(f, t + (i * dur) / freqs.length))
+  gain.gain.setValueAtTime(0.0001, t)
+  gain.gain.exponentialRampToValueAtTime(vol, t + 0.01)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  osc.connect(gain).connect(c.destination)
+  osc.start(t)
+  osc.stop(t + dur + 0.02)
+}
+
+/** Tiny two-note chirp for a SHARD. */
+export function shardBlip(): void {
+  blip([1320, 1760], 0.1, 0.035)
+}
+
+/** Rising three-note chime for a power-up. */
+export function powerChime(): void {
+  blip([520, 780, 1040], 0.26, 0.05, 'triangle')
+}
+
+/** Low crunch when the shield eats a hit. */
+export function shieldBreak(): void {
+  blip([300, 180, 90], 0.3, 0.07, 'sawtooth')
+}
