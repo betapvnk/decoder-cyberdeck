@@ -27,8 +27,15 @@ export type TerminalDecal = FaceRef & {
   u1?: number
 }
 export type GlyphDecal = FaceRef & { kind: 'glyph'; text: string; u?: number; v?: number; size?: number }
-export type PipesDecal = FaceRef & { kind: 'pipes' }
-export type Decal = DoorDecal | TerminalDecal | GlyphDecal | PipesDecal
+export type PipesDecal = FaceRef & { kind: 'pipes'; style?: 'plain' | 'spine' }
+/**
+ * Biomechanical (slight Giger) accents, placed per wall face in the floor data:
+ *  - rib: repeating curved rib / vertebrae segments along the face edges
+ *  - spine: segmented spine tubes bundled along the top of the face
+ *  - tendril: organic cable clusters drooping from the ceiling corners
+ */
+export type BioDecal = FaceRef & { kind: 'rib' | 'spine' | 'tendril' }
+export type Decal = DoorDecal | TerminalDecal | GlyphDecal | PipesDecal | BioDecal
 
 export type MazeFloor = {
   id: string

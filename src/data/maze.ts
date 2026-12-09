@@ -35,8 +35,12 @@ export const SUBLEVEL_7: MazeFloor = {
   posOffset: { x: 13, y: -17 },
   decals: [
     // (a) long corridor: pipes down both walls, a lit hatch far away
-    ...[3, 4, 5, 6, 8, 9].map((y) => pipes(3, y, 'E')),
+    // left wall of the corridor: segmented spine tubes; right wall: plain pipes with ribs
+    ...[3, 4, 6, 9].map((y) => pipes(3, y, 'E')),
+    ...[5, 8].map((y) => ({ ...pipes(3, y, 'E' as const), style: 'spine' as const })),
     ...[3, 4, 6, 7, 8, 9].map((y) => pipes(5, y, 'W')),
+    ...[6, 8].map((y) => ({ kind: 'rib' as const, x: 5, y, side: 'W' as const })),
+    { kind: 'tendril', x: 3, y: 6, side: 'E' },
     { kind: 'glyph', x: 3, y: 4, side: 'E', text: 'X7-A', u: 0.55, v: 0.02 },
     { kind: 'glyph', x: 5, y: 7, side: 'W', text: '88.1', u: 0.45, v: 0.06 },
     { kind: 'glyph', x: 3, y: 8, side: 'E', text: '/|-??', u: 0.5, v: 0.1 },
@@ -74,6 +78,14 @@ export const SUBLEVEL_7: MazeFloor = {
       message: 'A-17 // LOCKED. THE NODE BESIDE IT HUMS.',
     },
     { kind: 'glyph', x: 7, y: 4, side: 'E', text: 'Ξ-17', u: 0.5, v: 0.05 },
+    // biomechanical accent cell on the east branch (clear Giger detail)
+    { kind: 'rib', x: 7, y: 4, side: 'E' },
+    { kind: 'spine', x: 7, y: 4, side: 'E' },
+    { kind: 'tendril', x: 9, y: 5, side: 'W' },
+    { kind: 'rib', x: 7, y: 5, side: 'W' },
+    // west branch
+    { kind: 'rib', x: 3, y: 7, side: 'N' },
+    { kind: 'tendril', x: 2, y: 8, side: 'N' },
     pipes(9, 3, 'W'),
     pipes(9, 4, 'W'),
     // side-wall terminal on the east branch
