@@ -3489,3 +3489,19 @@ button.tx-row-btn {
   color: var(--phosphor-dim);
   font-size: 10px;
 }
+
+.archive-item.is-focus {
+  margin: 0 -8px;
+  padding-left: 8px;
+  padding-right: 8px;
+  border: 1px solid var(--phosphor);
+  box-shadow: var(--glow-box);
+  animation: archive-focus 1.6s ease-out 2;
+}
+@keyframes archive-focus {
+  0%, 100% { background: transparent; }
+  40% { background: rgba(var(--phosphor-rgb) / 0.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .archive-item.is-focus { animation: none; }
+}

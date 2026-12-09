@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { ARCHIVE_FOCUS_KEY } from '../../lib/playlist'
 import { SKINS, TRACKS, UNLOCKS, type SkinId, type UnlockItem, type UnlockKind } from '../../data/album'
 import { SHOP_ITEMS } from '../../data/shop'
 import { useWallet } from '../../hooks/useWallet'
@@ -6,6 +8,7 @@ import { pause, playIndex, usePlayer } from '../../lib/player'
 import { setSkin, useProgress } from '../../hooks/useProgress'
 import { Button } from '../../components/ui/Button'
 import { formatStreak, requirementLabel, streakStatus, type Progress } from '../../lib/progress'
+import { trackLabel } from '../../lib/playlist'
 
 const SECTIONS: { kind: UnlockKind; label: string }[] = [
   { kind: 'track', label: 'TRACKS' },
@@ -26,6 +29,21 @@ export function ArchiveTool() {
   const player = usePlayer()
   const { navigate } = useDeckRoute()
   const wallet = useWallet()
+  // OPEN ARCHIVE on the UNDERGRID's SIGNAL RECOVERED screen asks for one item to scroll to.
+  const [focus] = useState<string | null>(() => {
+    try {
+      const id = sessionStorage.getItem(ARCHIVE_FOCUS_KEY)
+      sessionStorage.removeItem(ARCHIVE_FOCUS_KEY)
+      return id
+    } catch {
+      return null
+    }
+  })
+  useEffect(() => {
+    if (!focus) return
+    const t = window.setTimeout(() => document.getElementById(`archive-${focus}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80)
+    return () => window.clearTimeout(t)
+  }, [focus])
   // earned skins, plus any colour skins bought in the SHOP
   const skinChoices: { id: SkinId; name: string; open: boolean }[] = [
     ...SKINS.map((s) => ({ id: s.id, name: s.name, open: s.unlock == null || p.unlocked.includes(s.unlock) })),
@@ -87,7 +105,11 @@ export function ArchiveTool() {
                 const open = p.unlocked.includes(item.id)
                 const hint = progressHint(item, p)
                 return (
-                  <li key={item.id} className={open ? 'archive-item is-open' : 'archive-item'}>
+                  <li
+                    key={item.id}
+                    id={`archive-${item.id}`}
+                    className={`${open ? 'archive-item is-open' : 'archive-item'}${focus === item.id ? ' is-focus' : ''}`}
+                  >
                     {open ? (
                       <>
                         <p className="archive-name">{item.title}</p>
@@ -121,7 +143,7 @@ export function ArchiveTool() {
                     ) : (
                       <>
                         <p className="archive-name">
-                          [LOCKED] {TRACKS.some((t) => t.id === item.id) ? `TRANSMISSION ${String(TRACKS.findIndex((t) => t.id === item.id) + 1).padStart(2, '0')}` : '???'}
+                          [LOCKED] {TRACKS.some((t) => t.id === item.id) ? (item.id === 'track-sl8' ? 'SIGNAL' : `TRANSMISSION ${trackLabel(TRACKS, TRACKS.findIndex((t) => t.id === item.id))}`) : '???'}
                         </p>
                         <p className="archive-text">
                           {requirementLabel(item)}

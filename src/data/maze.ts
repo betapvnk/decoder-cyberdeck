@@ -507,7 +507,7 @@ export const SUBLEVEL_8: MazeFloor = {
     foe: 'archivist',
     unlock: 'track-sl8',
     title: 'SIGNAL RECOVERED',
-    text: 'The ARCHIVIST was holding a song. It is yours now: TOOLS → ARCHIVE.',
+    text: 'The ARCHIVIST was holding ANXIECIDE. It is yours now: TOOLS → ARCHIVE.',
   },
   goals: [
     { until: { opened: 'p03' }, text: 'NORTH is a collapse. Detour: door P-03 on the WEST side of the concourse.', at: [11, 14] },

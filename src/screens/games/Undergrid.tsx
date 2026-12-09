@@ -61,6 +61,7 @@ import { payTerminalReward, takeCache, useWallet } from '../../hooks/useWallet'
 import { aheadPoint, gunTip, projectCell, renderMaze, type Sprite } from './mazeRender'
 import { MazeFx } from './mazeFx'
 import { MINI_GAMES } from './registry'
+import { ARCHIVE_FOCUS_KEY } from '../../lib/playlist'
 
 export { MAZE_CHAR_KEY, MAZE_FLOOR_KEY, MAZE_WORLD_KEY }
 
@@ -812,7 +813,17 @@ function FloorView({ floor, arrival, onTravel }: { floor: MazeFloor; arrival: Ki
             <span className="maze-levelup-lv">{unlockTitle(signal.unlock)}</span>
             <span className="maze-levelup-sub">{signal.text}</span>
             <span className="maze-signalrec-actions">
-              <button type="button" onClick={() => navigate('tools', 'archive')}>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    sessionStorage.setItem(ARCHIVE_FOCUS_KEY, signal.unlock)
+                  } catch {
+                    // storage blocked: ARCHIVE still opens, just without the scroll
+                  }
+                  navigate('tools', 'archive')
+                }}
+              >
                 OPEN ARCHIVE ▸
               </button>
               <button type="button" onClick={() => setSignal(null)}>

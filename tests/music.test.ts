@@ -1,4 +1,6 @@
 /* TRANSMISSIONS tests: unlock gating for the three tracks and playlist skipping. Run: npm test */
+import { existsSync } from 'node:fs'
+import { trackLabel } from '../src/lib/playlist.ts'
 import assert from 'node:assert/strict'
 import { TRACKS, UNLOCKS, CODE_UNLOCKS, RELEASE_DATE } from '../src/data/album.ts'
 import { applyUnlocks, emptyProgress, hashCode, redeemCode, solveSignal, dailySignal } from '../src/lib/progress.ts'
@@ -12,8 +14,8 @@ const now = Date.parse('2026-12-05T12:00:00-08:00')
 const unlockedOf = (p: ReturnType<typeof emptyProgress>) => applyUnlocks(p, UNLOCKS, now, rel).progress.unlocked
 
 // --- data sanity ---
-assert.deepEqual(TRACKS.map((t) => t.title), ['Bolt in the Dark', 'Ghost Meets Machine', 'A Greater Simulation'])
-assert.deepEqual(TRACKS.map((t) => t.slug), ['bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation'])
+assert.deepEqual(TRACKS.map((t) => t.title), ['Bolt in the Dark', 'Ghost Meets Machine', 'A Greater Simulation', 'Anxiecide'])
+assert.deepEqual(TRACKS.map((t) => t.slug), ['bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation', 'anxiecide'])
 for (const t of TRACKS) {
   assert.ok(UNLOCKS.some((u) => u.id === t.id && u.kind === 'track'), `${t.id} has an unlock`)
   assert.ok(t.lyrics.length > 20, `${t.slug} has lyrics`)
@@ -196,4 +198,28 @@ console.log('music tests passed')
   const rich = { ...emptyProgress(), streak: { ...emptyProgress().streak, best: 999, current: 999 }, solved: Array.from({ length: 99 }, (_, i) => `x${i}`) }
   assert.ok(!applyUnlocks(rich, UNLOCKS, rel + 1e12, rel).progress.unlocked.includes('track-sl8'))
   assert.ok(!Object.values(CODE_UNLOCKS).includes('track-sl8'), 'no code opens it')
+}
+
+// ANXIECIDE: the SUBLEVEL 8 boss song, in the playlist after the album transmissions
+{
+  const i = TRACKS.findIndex((t) => t.id === 'track-sl8')
+  assert.equal(i, 3)
+  const anx = TRACKS[i]!
+  assert.equal(anx.src, 'audio/anxiecide.m4a')
+  assert.equal(anx.durationSec, 188)
+  assert.ok(existsSync(new URL('../public/audio/anxiecide.m4a', import.meta.url)))
+  const u = UNLOCKS.find((x) => x.id === 'track-sl8')!
+  assert.equal(u.title, 'SIGNAL // ANXIECIDE')
+  assert.equal(u.placeholder, false)
+  assert.equal(u.requirement.type, 'game')
+  assert.deepEqual(trackLabel(TRACKS, 0), '01')
+  assert.deepEqual(trackLabel(TRACKS, 2), '03')
+  assert.equal(trackLabel(TRACKS, i), 'SIGNAL')
+  // fresh install: locked. After the boss kill (grantUnlocks adds the id): playable.
+  assert.ok(!unlockedIndexes(TRACKS, unlockedOf(emptyProgress())).includes(i))
+  const earned = { ...emptyProgress(), unlocked: ['track-sl8'] }
+  assert.ok(unlockedIndexes(TRACKS, unlockedOf(earned)).includes(i), 'the boss unlock puts it in the player')
+  // streaks/signals/release never grant it
+  const rich = { ...emptyProgress(), streak: { ...emptyProgress().streak, best: 999, current: 999 } }
+  assert.ok(!applyUnlocks(rich, UNLOCKS, rel + 1e12, rel).progress.unlocked.includes('track-sl8'))
 }

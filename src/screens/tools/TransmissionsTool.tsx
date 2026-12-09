@@ -9,14 +9,13 @@ import { useDeckRoute } from '../../hooks/useDeckRoute'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { useProgress } from '../../hooks/useProgress'
 import { cycleRepeat, next, pause, playIndex, prev, seek, seekBy, toggle, usePlayer } from '../../lib/player'
-import { activeLine, formatClock, unlockedIndexes } from '../../lib/playlist'
+import { activeLine, formatClock, trackLabel, transmissionName, unlockedIndexes } from '../../lib/playlist'
 
 const VIEWS = [
   { id: 'viz' as const, label: 'VISUAL' },
   { id: 'lyrics' as const, label: 'LYRICS' },
 ]
 
-const pad = (n: number) => String(n + 1).padStart(2, '0')
 
 function artJpg(path: string): string {
   return `${import.meta.env.BASE_URL}${path.replace(/^\//, '').replace(/\.webp$/i, '.jpg')}`
@@ -66,7 +65,7 @@ export function TransmissionsTool() {
 
         <div className="tx-now">
           <p className="tx-kicker">
-            {trackOpen ? `TRANSMISSION ${pad(displayIndex)} · ${track.album}` : `[LOCKED] TRANSMISSION ${pad(displayIndex)}`}
+            {trackOpen ? `${transmissionName(TRACKS, displayIndex)} · ${track.album}` : `[LOCKED] ${transmissionName(TRACKS, displayIndex)}`}
           </p>
           <p className="tx-title">{trackOpen ? track.title : '???'}</p>
           <p className="tx-status" role="status">
@@ -170,7 +169,7 @@ export function TransmissionsTool() {
                     aria-label={`${i === p.index && p.playing ? 'Pause' : 'Play'} ${t.title}`}
                   >
                     <img className="tx-thumb" src={artJpg(t.art)} alt="" />
-                    <span className="tx-num">{pad(i)}</span>
+                    <span className="tx-num">{trackLabel(TRACKS, i)}</span>
                     <span className="tx-row-name">
                       {t.title}
                       <small>{t.hint.startsWith('FIRST') ? t.hint : `UNLOCKED · ${t.artist}`}</small>
@@ -183,12 +182,12 @@ export function TransmissionsTool() {
                       type="button"
                       className="tx-row-preview"
                       onClick={() => setPeek(i)}
-                      aria-label={`Locked transmission ${pad(i)}, preview the cover`}
+                      aria-label={`Locked transmission ${trackLabel(TRACKS, i)}, preview the cover`}
                     >
                       <img className="tx-thumb is-locked" src={artJpg(t.art)} alt="" />
-                      <span className="tx-num">{pad(i)}</span>
+                      <span className="tx-num">{trackLabel(TRACKS, i)}</span>
                       <span className="tx-row-name">
-                        [LOCKED] TRANSMISSION {pad(i)}
+                        [LOCKED] {transmissionName(TRACKS, i)}
                         <small>{t.hint}</small>
                       </span>
                     </button>
