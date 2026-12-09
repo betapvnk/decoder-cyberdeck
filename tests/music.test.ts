@@ -188,3 +188,12 @@ out.push('3 tracks in order, official A Greater Simulation lyrics, timed cues as
 
 console.log(out.map((l) => `✓ ${l}`).join('\n'))
 console.log('music tests passed')
+
+// UNDERGRID's SUBLEVEL 8 boss song: never unlocked by streaks, signals, codes or release day
+{
+  const sl8 = UNLOCKS.find((u) => u.id === 'track-sl8')
+  assert.ok(sl8 && sl8.kind === 'track' && sl8.requirement.type === 'game')
+  const rich = { ...emptyProgress(), streak: { ...emptyProgress().streak, best: 999, current: 999 }, solved: Array.from({ length: 99 }, (_, i) => `x${i}`) }
+  assert.ok(!applyUnlocks(rich, UNLOCKS, rel + 1e12, rel).progress.unlocked.includes('track-sl8'))
+  assert.ok(!Object.values(CODE_UNLOCKS).includes('track-sl8'), 'no code opens it')
+}

@@ -286,6 +286,8 @@ export function requirementMet(item: UnlockItem, p: Progress, ms: number, releas
       return false // only via redeemCode
     case 'drops':
       return false // only via the QR drop module
+    case 'game':
+      return false // only via grantUnlocks() from the game that awards it
   }
 }
 
@@ -315,6 +317,8 @@ export function requirementLabel(item: UnlockItem): string {
       return 'FREE'
     case 'drops':
       return 'KEEP SCANNING QR CODES FOR BONUS DROPS'
+    case 'game':
+      return r.label
   }
 }
 

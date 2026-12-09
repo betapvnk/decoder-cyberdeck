@@ -91,6 +91,8 @@ export type UnlockRequirement =
   | { type: 'release' }
   | { type: 'free' }
   | { type: 'drops'; count: number }
+  /** Earned inside a game (e.g. an UNDERGRID boss), granted with grantUnlocks(). `label` says how. */
+  | { type: 'game'; label: string }
 
 export type UnlockKind = 'track' | 'skin' | 'oracle' | 'message'
 
@@ -122,6 +124,7 @@ export const UNLOCKS: readonly UnlockItem[] = [
   { id: 'track-04', kind: 'track', title: 'TRACK 04 // MIRROR, SLIGHTLY OFF', text: 'A reversed vocal hides a line you will only hear once you know it is there. (PLACEHOLDER teaser.)', requirement: { type: 'code' }, placeholder: true },
   { id: 'skin-ghost', kind: 'skin', title: 'SKIN // GHOST', text: 'Pale white phosphor. Only from a code found in the wild. Select it below.', requirement: { type: 'code' }, placeholder: false },
   { id: 'message-field', kind: 'message', title: 'MESSAGE // FIELD NOTES', text: 'You keep pointing the deck at the world, and the world answers. Nine field codes. We left this for the ones who look. (PLACEHOLDER message from the band.)', requirement: { type: 'drops', count: 9 }, placeholder: true },
+  { id: 'track-sl8', kind: 'track', title: 'SIGNAL // SUBLEVEL 8', text: 'Pulled out of the ARCHIVIST, deep in the UNDERGRID. A song only the ones who went down there will hear. (PLACEHOLDER: an app-exclusive track or demo goes here; add it to TRACKS with audio when it exists.)', requirement: { type: 'game', label: 'DEFEAT THE ARCHIVIST // UNDERGRID SUBLEVEL 8' }, placeholder: true },
   { id: 'track-title', kind: 'track', title: 'TITLE TRACK // DECODER', text: 'The transmission is live. Go listen. (PLACEHOLDER: add the streaming link as href.)', requirement: { type: 'release' }, placeholder: true },
 ]
 
