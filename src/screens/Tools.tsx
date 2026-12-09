@@ -7,6 +7,7 @@ import { SAMPLE_TOOLS, type SampleToolId } from '../data/sample'
 import { useDeckRoute } from '../hooks/useDeckRoute'
 import { useGuide } from '../hooks/useGuide'
 import { SignalTile } from '../components/SignalTile'
+import { GAMES, MOVED_TO_GAMES } from '../data/games'
 import { ArchiveTool } from './tools/ArchiveTool'
 import { BlackboxTool } from './tools/BlackboxTool'
 import { CalcTool } from './tools/CalcTool'
@@ -67,7 +68,7 @@ function ToolScreen({
 }
 
 /** Tiles in the grid: everything not shelved for v2 and not shown as a featured tile, in HUB_ORDER. */
-const HUB_HIDDEN = new Set<string>([...HUB_FEATURED, ...HUB_BAR])
+const HUB_HIDDEN = new Set<string>([...HUB_FEATURED, ...HUB_BAR, ...Object.keys(MOVED_TO_GAMES)])
 const byId = new Map<string, (typeof SAMPLE_TOOLS)[number]>(SAMPLE_TOOLS.map((t) => [t.id, t]))
 const HUB_TOOLS = [
   ...HUB_ORDER.map((id) => byId.get(id)).filter((t): t is (typeof SAMPLE_TOOLS)[number] => !!t && !isShelved(t.id) && !HUB_HIDDEN.has(t.id)),
@@ -75,6 +76,23 @@ const HUB_TOOLS = [
 ]
 /** Modules on the hub: the grid plus INCOMING SIGNAL and any featured tiles. */
 const HUB_COUNT = HUB_TOOLS.length + 1 + HUB_FEATURED.length
+
+/** Featured GAMES entry at the top of the hub (the bottom bar is locked, so Games lives here). */
+function GamesTile() {
+  const { navigate } = useDeckRoute()
+  return (
+    <button type="button" className="games-tile" onClick={() => navigate('games')}>
+      <span className="games-tile-head">
+        <span className="games-tile-title">
+          <span className="signal-dot" aria-hidden="true" /> GAMES
+        </span>
+        <span className="games-tile-tag">NEW · {GAMES.length}</span>
+      </span>
+      <span className="games-tile-list">{GAMES.map((g) => g.name).join(' · ')}</span>
+      <span className="games-tile-cta">ENTER UNDERGRID ▶</span>
+    </button>
+  )
+}
 
 function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
   const guide = useGuide('tools')
@@ -89,6 +107,7 @@ function ToolsHub({ onOpen }: { onOpen: (id: SampleToolId) => void }) {
         </div>
       </header>
       <GuidePanel id="tools" open={guide.open} onClose={guide.close} />
+      <GamesTile />
       <SignalTile />
       <div className="tool-grid">
         {HUB_TOOLS.map((item, i) => (

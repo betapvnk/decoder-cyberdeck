@@ -88,16 +88,17 @@ export const GUIDES: Record<GuideId, Guide> = {
   tools: {
     id: 'tools',
     title: 'TOOLS',
-    what: 'A rack of everyday modules — a pulse reader, a light map, ciphers, a calculator, a tuner and metronome, an oscilloscope, a spectrum analyzer, and your rewards vault — you can open one at a time.',
+    what: 'A rack of everyday modules — a pulse reader, a light map, ciphers, a calculator, a tuner and metronome, an oscilloscope, and your rewards vault, plus the GAMES tile at the top — you can open one at a time.',
     steps: [
       'Tap a tile to open that tool.',
       'Use the ◀ TOOLS button at the top to come back to this grid.',
-      'Start with TODAY\'S SIGNAL at the top (task 1 of your 3 daily tasks), then open any tool, in order: Scan, Rewards, Calc, Tune, Cipher, Pulse, Spectrum, Scope or Residue.',
+      'GAMES sits at the very top: UNDERGRID, ASCENT and more. TODAY\'S SIGNAL is right under it (task 1 of your 3 daily tasks). Then open any tool, in order: Scan, Rewards, Calc, Tune, Cipher, Pulse, Scope or Residue.',
       'Each tool has its own ? guide once you are inside.',
     ],
     see: [
       { label: 'TODAY\'S SIGNAL', text: 'A new coded message every day. Tap CRACK IN CIPHER to decode it, then type the answer and tap SOLVE. That ticks off "Decode today\'s signal" on your TODAY card.' },
-      { label: 'SCOPE / SPECTRUM', text: 'An oscilloscope and a spectrum analyzer, now in this grid. Sample waves by default, or your mic if you allow it.' },
+      { label: 'GAMES', text: 'UNDERGRID (a first-person maze), ASCENT, Signal Match, Lock and Spectrum. Spectrum moved there from this grid.' },
+      { label: 'SCOPE', text: 'An oscilloscope. Sample waves by default, or your mic if you allow it.' },
       { label: 'SCAN', text: 'A real QR code reader. Scan any QR code for a bonus drop (3 a day). Secret codes that start with DECODER: unlock hidden rewards and do not count toward the 3.' },
       { label: 'REWARDS', text: 'Everything you have unlocked: songs, deck skins, Oracle extras and messages.' },
       { label: 'PULSE', text: 'A heartbeat trace you can tap to a beat.' },
@@ -453,14 +454,14 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'FREQ & TIMEBASE', text: 'Locked out while the mic is live, because those sliders belong to the sample generator.' },
       { label: 'AMP', text: 'Scales the vertical size of the trace, for both sample and mic.' },
     ],
-    tip: 'SCOPE sits in Tools, next to TUNE and SPECTRUM. The built-in waves are a demo signal. MIC is the one that tries to show the real world, and only after you allow it.',
+    tip: 'SCOPE sits in Tools, next to TUNE. The built-in waves are a demo signal. MIC is the one that tries to show the real world, and only after you allow it.',
   },
   spectrum: {
     id: 'spectrum',
     title: 'SPECTRUM',
-    what: 'A spectrum analyzer — bars that show how much energy sits in each frequency band — now a module in Tools. Sample animation by default, or your mic if you allow it.',
+    what: 'A spectrum analyzer — bars that show how much energy sits in each frequency band — now in GAMES. Sample animation by default, or your mic if you allow it.',
     steps: [
-      'Open SPECTRUM from the Tools grid (it used to live on the bottom bar as SPEC).',
+      'Open SPECTRUM from GAMES (Tools → GAMES tile). It used to live in the Tools grid.',
       'Watch the bars dance. The default view is a sample spectrum for the beta.',
       'Turn MIC on to try a live analysis of whatever the microphone hears.',
       'Use BANDS to choose how many bars you see (12 to 48).',
@@ -472,7 +473,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       { label: 'DECAY', text: 'How long a peak lingers before the bar drops.' },
       { label: 'MIC ERROR', text: 'If the browser blocks the mic, a short hint appears and the sample view stays on.' },
     ],
-    tip: 'SPECTRUM sits in Tools, next to SCOPE. If the bars look “fake,” check the SAMPLE / MIC tag. SAMPLE means the demo; MIC means it is listening.',
+    tip: 'SPECTRUM sits in GAMES now. If the bars look “fake,” check the SAMPLE / MIC tag. SAMPLE means the demo; MIC means it is listening.',
   },
 }
 

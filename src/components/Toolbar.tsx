@@ -1,5 +1,5 @@
 import type { ReactNode, SVGProps } from 'react'
-import { SCREENS, type ScreenId } from '../nav'
+import { SCREENS, type ToolbarId } from '../nav'
 
 /**
  * Locked bottom toolbar icons, shared across every screen.
@@ -21,7 +21,7 @@ function Icon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-const ICONS: Record<ScreenId, ReactNode> = {
+const ICONS: Record<ToolbarId, ReactNode> = {
   terminal: (
     <Icon>
       <path d="M4 6h16v12H4z" />
@@ -62,8 +62,8 @@ const ICONS: Record<ScreenId, ReactNode> = {
 }
 
 type ToolbarProps = {
-  active: ScreenId
-  onNavigate: (id: ScreenId) => void
+  active: ToolbarId
+  onNavigate: (id: ToolbarId) => void
 }
 
 export function Toolbar({ active, onNavigate }: ToolbarProps) {

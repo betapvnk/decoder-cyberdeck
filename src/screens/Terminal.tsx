@@ -31,6 +31,8 @@ import { RELEASE_MS, getProgress, redeem, submitSignal, todaysSignal, unlockTitl
 import { countdown, formatCountdown as formatRelease, formatStreak, normalizeCode, parseUnlockPayload, streakStatus, tasksCount, tasksDone } from '../lib/progress'
 import { toBase64, fromBase64 } from '../lib/textCodec'
 import { SCREENS, isScreenId, type ScreenId } from '../nav'
+import { GAMES } from '../data/games'
+import { FLOORS } from '../data/maze'
 
 type Line = { id: number; kind: 'in' | 'out'; text: string }
 
@@ -82,6 +84,8 @@ const HELP_LINES = [
   '  history              commands this session',
   '  tune                 open the tuner (metronome is the other tab)',
   '  metronome            open the metronome tab of TUNE',
+  '  games                open the GAMES hub',
+  '  undergrid | maze     drop straight into UNDERGRID',
   '  open <screen>        jump to a deck screen or tool',
   '  guide [screen]       print a screen guide, or open it',
   '  clear                wipe the buffer',
@@ -96,8 +100,15 @@ const OPEN_ALIASES: Record<string, { screen: ScreenId; tool?: SampleToolId; sub?
   logs: { screen: 'logs' },
   sys: { screen: 'sys' },
   scope: { screen: 'tools', tool: 'scope' },
-  spectrum: { screen: 'tools', tool: 'spectrum' },
-  spec: { screen: 'tools', tool: 'spectrum' },
+  spectrum: { screen: 'games', sub: 'spectrum' },
+  spec: { screen: 'games', sub: 'spectrum' },
+  games: { screen: 'games' },
+  game: { screen: 'games' },
+  maze: { screen: 'games', sub: 'maze' },
+  undergrid: { screen: 'games', sub: 'maze' },
+  ascent: { screen: 'games', sub: 'ascent' },
+  match: { screen: 'games', sub: 'match' },
+  lock: { screen: 'games', sub: 'lock' },
   signal: { screen: 'tools', tool: 'signal' },
   key: { screen: 'tools', tool: 'cipher', sub: 'key' },
   pulse: { screen: 'tools', tool: 'pulse' },
@@ -131,7 +142,7 @@ function openTargets(): string {
   const tools = Object.entries(OPEN_ALIASES)
     .filter(([key, t]) => t.tool && key === t.tool && !isShelved(t.tool))
     .map(([key]) => key)
-  return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + tools.join(', ')
+  return SCREENS.map((s) => s.id).join(', ') + '  |  tools: ' + tools.join(', ') + '  |  games: undergrid, ascent, match, lock, spectrum'
 }
 
 function albumStatusLines(): string[] {
@@ -503,8 +514,26 @@ export function Terminal() {
           enqueue(`unknown target '${args}'. ${openTargets()}`)
           return
         }
-        enqueue(`opening ${'tool' in target && target.tool ? `tools/${target.tool}` : target.screen} ...`)
+        enqueue(
+          `opening ${'tool' in target && target.tool ? `tools/${target.tool}` : target.screen === 'games' && 'sub' in target && target.sub ? `games/${target.sub === 'maze' ? 'undergrid' : target.sub}` : target.screen} ...`,
+        )
         window.setTimeout(() => navigate(target.screen, 'tool' in target ? target.tool ?? null : null, 'sub' in target ? target.sub ?? null : null), reduced ? 0 : 280)
+        return
+      }
+      case 'games':
+      case 'game': {
+        enqueue([
+          'GAMES // 5 MODULES',
+          ...GAMES.map((g, i) => `  ${String(i + 1).padStart(2, '0')}  ${g.name.padEnd(13)} ${g.status === 'soon' ? 'coming online' : g.status === 'module' ? 'module' : 'playable'}`),
+          'type undergrid to drop straight in. opening games ...',
+        ])
+        window.setTimeout(() => navigate('games'), reduced ? 0 : 280)
+        return
+      }
+      case 'maze':
+      case 'undergrid': {
+        enqueue([`UNDERGRID // ${FLOORS[0]!.title}`, `${FLOORS[0]!.sector}  depth ${FLOORS[0]!.depthM}m`, 'jacking in ...'])
+        window.setTimeout(() => navigate('games', null, 'maze'), reduced ? 0 : 420)
         return
       }
       case 'tuner':

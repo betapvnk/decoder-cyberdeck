@@ -1,19 +1,30 @@
 import { isHubBounce, TOOL_REDIRECTS, TOOL_TABS } from '../data/features.ts'
 import type { SampleToolId } from '../data/sample.ts'
+import { GAME_ALIASES, MOVED_TO_GAMES, isGameId } from '../data/games.ts'
 import { DEFAULT_SCREEN, isScreenId, type ScreenId } from '../nav.ts'
 
 export type DeckRoute = {
   screen: ScreenId
   tool: SampleToolId | null
-  /** Tab inside a tool, e.g. cipher/key or tune/metronome. */
+  /** Tab inside a tool (cipher/key, tune/metronome), or the game id on #/games/<id>. */
   sub: string | null
 }
 
 /** Old top-level hashes that now open a Tools module. */
 export const LEGACY_SCREEN_TOOLS: Readonly<Record<string, SampleToolId>> = {
   scope: 'scope',
+}
+
+/** Old top-level hashes that now open a game. */
+const LEGACY_SCREEN_GAMES: Readonly<Record<string, string>> = {
   spectrum: 'spectrum',
   spec: 'spectrum',
+  maze: 'maze',
+  undergrid: 'maze',
+}
+
+function gamesRoute(sub: string | null, redirected: boolean): { route: DeckRoute; redirected: boolean } {
+  return { route: { screen: 'games', tool: null, sub }, redirected }
 }
 
 function isTab(tool: string, sub: string): boolean {
@@ -42,6 +53,16 @@ export function parseDeckHash(hash: string): { route: DeckRoute; redirected: boo
     return { route: { screen: 'tools', tool: legacyTool, sub: null }, redirected: true }
   }
 
+  const legacyGame = LEGACY_SCREEN_GAMES[first]
+  if (legacyGame) return gamesRoute(legacyGame, true)
+
+  if (first === 'games') {
+    if (!second) return gamesRoute(null, false)
+    if (isGameId(second)) return gamesRoute(second, false)
+    const alias = GAME_ALIASES[second]
+    return alias ? gamesRoute(alias, true) : gamesRoute(null, true)
+  }
+
   if (first === 'transmissions' || first === 'trns') {
     return {
       route: { screen: 'transmissions', tool: null, sub: null },
@@ -54,6 +75,8 @@ export function parseDeckHash(hash: string): { route: DeckRoute; redirected: boo
     if (second === 'transmissions') {
       return { route: { screen: 'transmissions', tool: null, sub: null }, redirected: true }
     }
+    const toGames = MOVED_TO_GAMES[second]
+    if (toGames) return gamesRoute(toGames, true)
     const moved = TOOL_REDIRECTS[second]
     if (moved) {
       return { route: { screen, tool: asTool(moved.tool), sub: moved.sub }, redirected: true }
@@ -72,6 +95,12 @@ export function parseDeckHash(hash: string): { route: DeckRoute; redirected: boo
 export function hashFor(screen: ScreenId, tool?: SampleToolId | null, sub?: string | null): string {
   if (screen === 'transmissions' || (screen === 'tools' && tool === 'transmissions')) {
     return '#/transmissions'
+  }
+  if (screen === 'games') {
+    return isGameId(sub) ? `#/games/${sub}` : '#/games'
+  }
+  if (screen === 'tools' && tool && MOVED_TO_GAMES[tool]) {
+    return `#/games/${MOVED_TO_GAMES[tool]}`
   }
   if (screen === 'tools' && tool) {
     return sub && isTab(tool, sub) ? `#/tools/${tool}/${sub}` : `#/tools/${tool}`

@@ -14,7 +14,8 @@ import { Transmissions } from './screens/Transmissions'
 import { Sys } from './screens/Sys'
 import { Terminal } from './screens/Terminal'
 import { Tools } from './screens/Tools'
-import type { ScreenId } from './nav'
+import { Games } from './screens/Games'
+import { toolbarFor, type ScreenId } from './nav'
 
 const SCREENS: Record<ScreenId, ComponentType> = {
   terminal: Terminal,
@@ -23,6 +24,7 @@ const SCREENS: Record<ScreenId, ComponentType> = {
   logs: Logs,
   sys: Sys,
   transmissions: Transmissions,
+  games: Games,
 }
 
 function Deck() {
@@ -41,7 +43,7 @@ function Deck() {
           <DayComplete />
           <FirstRunIntro />
         </div>
-        <Toolbar active={screen} onNavigate={navigate} />
+        <Toolbar active={toolbarFor(screen)} onNavigate={navigate} />
         <CrtFilter />
         <UpdateNotice />
       </div>

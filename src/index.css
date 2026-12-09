@@ -2,6 +2,7 @@
 @import './styles/ui.css';
 @import './styles/screens.css';
 @import './styles/pwa.css';
+@import './styles/games.css';
 
 @font-face {
   font-family: 'Share Tech Mono';
