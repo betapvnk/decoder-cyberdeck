@@ -6,7 +6,7 @@ export const GAMES = [
   {
     id: 'maze',
     name: 'UNDERGRID',
-    blurb: 'First-person crawl through the grid under the deck. Floor 1: SUBLEVEL 7.',
+    blurb: 'First-person crawl through the grid under the deck. SUBLEVEL 7 teaches you; SUBLEVEL 8 waits below.',
     status: 'playable',
   },
   {

@@ -2,7 +2,7 @@ import { BackBar } from '../components/ui/BackBar'
 import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { GAMES, gameName, isGameId, type GameId } from '../data/games'
-import { FLOORS } from '../data/maze'
+import { currentFloor } from './games/mazeSave'
 import { useDeckRoute } from '../hooks/useDeckRoute'
 import { useGuide } from '../hooks/useGuide'
 import { MINI_GAMES } from './games/registry'
@@ -44,7 +44,7 @@ function GamesHub() {
           <span className="tool-glyph">01 // FEATURED</span>
           <span className="game-feature-name">{featured.name}</span>
           <span className="tool-blurb">{featured.blurb}</span>
-          <span className="game-feature-cta">ENTER {FLOORS[0]!.name} ▶</span>
+          <span className="game-feature-cta">ENTER {currentFloor().name} ▶</span>
         </span>
       </button>
       <div className="tool-grid">

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { BackBar } from '../../components/ui/BackBar'
 import { gameName, type MiniGameId } from '../../data/games'
-import { FLOORS } from '../../data/maze'
+import { FLOORS, floorById } from '../../data/maze'
 import { useDeckRoute } from '../../hooks/useDeckRoute'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { readStored, writeStored } from '../../hooks/usePersistentState'
+import type { MazeFloor } from '../../lib/maze'
 import { formatPos, formatSig, hintFor, nearbyTerminal, opposite, signalStrength, terminalSpot, terminals, turnLeft, turnRight, type MoveAction } from '../../lib/maze'
 import {
   HACKS,
@@ -28,6 +29,13 @@ import {
   WEAPON_ORDER,
   aheadOf,
   act as worldAct,
+  arriveWorld,
+  floorOpen,
+  foeSpec,
+  kitOf,
+  lurking,
+  obstructionAt,
+  obstructionShown,
   bonusXp,
   fireTarget,
   hackBlocked,
@@ -39,10 +47,13 @@ import {
   worldOracle,
   worldView,
   zoneAt,
+  type Kit,
   type WorldEvent,
   type WorldInput,
   type WorldState,
 } from '../../lib/mazeWorld'
+import { grantUnlocks, unlockTitle } from '../../hooks/useProgress'
+import { MAZE_CHAR_KEY, MAZE_FLOOR_KEY, MAZE_WORLD_KEY, currentFloor, worldKey } from './mazeSave'
 import { phosphorRgba } from '../../lib/skin'
 import { ShardCounter } from '../../components/ShardCounter'
 import { SHARD_CACHES, cacheId } from '../../data/shop'
@@ -51,22 +62,30 @@ import { aheadPoint, gunTip, projectCell, renderMaze, type Sprite } from './maze
 import { MazeFx } from './mazeFx'
 import { MINI_GAMES } from './registry'
 
-/** Whole-floor save: position, items, weapons, doors, power, foes. */
-export const MAZE_WORLD_KEY = 'decoder:v1:maze-world'
-/** The operator (level, XP, stats) lives apart from the floor and carries between floors. */
-export const MAZE_CHAR_KEY = 'decoder:v1:maze-char'
+export { MAZE_CHAR_KEY, MAZE_FLOOR_KEY, MAZE_WORLD_KEY }
 
 const debugFlag = () => typeof window !== 'undefined' && /[?&]mazedbg\b/.test(window.location.search + window.location.hash)
 
 type Pop = { id: number; text: string; tone?: 'warn' | 'power' }
 type LevelUp = { id: number; level: number; unlocked: HackId[] }
+type Signal = { id: number; unlock: string; title: string; text: string }
+type Travel = (to: string, text: string, kit: Kit | null) => void
 
 const HACK_GLYPH: Record<HackId, string> = { overload: 'ϟ', firewall: '▦', scan: '≋', leech: '∿', emp: '◎' }
 
 /** Load floor + character; saves from before leveling earn their XP here. */
-function loadWorld(floor: (typeof FLOORS)[number]): { s: WorldState; ups: LevelUp | null } {
+function loadWorld(floor: MazeFloor, arrival: Kit | null): { s: WorldState; ups: LevelUp | null } {
   const char = sanitizeChar(readStored<unknown>(MAZE_CHAR_KEY, null))
-  let s = sanitizeWorld(floor, readStored<unknown>(MAZE_WORLD_KEY, null), char)
+  const raw = readStored<unknown>(worldKey(floor.id), null)
+  let s: WorldState
+  if (raw) s = sanitizeWorld(floor, raw, char)
+  else {
+    // first visit: arrive with what you carried on the floor above
+    const i = FLOORS.indexOf(floor)
+    const above = i > 0 ? FLOORS[i - 1]! : null
+    const kit = arrival ?? (above ? kitOf(sanitizeWorld(above, readStored<unknown>(worldKey(above.id), null), char)) : null)
+    s = arriveWorld(floor, char, kit)
+  }
   const r = bonusXp(floor, s)
   s = r.s
   if (debugFlag()) s = grantAll(s)
@@ -81,15 +100,82 @@ function loadWorld(floor: (typeof FLOORS)[number]): { s: WorldState; ups: LevelU
   }
 }
 
-/** UNDERGRID: first-person wireframe crawl. Floor 1 is SUBLEVEL 7, the tutorial. */
+type Transit = { id: number; from: MazeFloor; to: MazeFloor; text: string; kit: Kit | null }
+
+/** UNDERGRID: first-person wireframe crawl. SUBLEVEL 7 is the tutorial; its lift leads down. */
 export function Undergrid() {
-  const floor = FLOORS[0]!
+  const [floor, setFloor] = useState<MazeFloor>(() => currentFloor())
+  const [transit, setTransit] = useState<Transit | null>(null)
+  const [arrival, setArrival] = useState<Kit | null>(null)
+  const reduced = usePrefersReducedMotion()
+  const travel = useCallback<Travel>(
+    (to, text, kit) => {
+      const dest = floorById(to)
+      if (!dest || dest === floor) return
+      writeStored(MAZE_FLOOR_KEY, dest.id)
+      setTransit({ id: Date.now(), from: floor, to: dest, text, kit })
+    },
+    [floor],
+  )
+  const land = useCallback(() => {
+    if (!transit) return
+    setArrival(transit.kit)
+    setFloor(transit.to)
+    setTransit(null)
+  }, [transit])
+  useEffect(() => {
+    if (!transit) return
+    const t = window.setTimeout(land, reduced ? 700 : 3000)
+    return () => window.clearTimeout(t)
+  }, [transit, land, reduced])
+  if (transit) return <Descent transit={transit} skip={land} />
+  return <FloorView key={floor.id} floor={floor} arrival={arrival} onTravel={travel} />
+}
+
+/** The lift ride between floors: a falling shaft and a depth counter. Tap to skip. */
+function Descent({ transit, skip }: { transit: Transit; skip: () => void }) {
+  const { from, to, text } = transit
+  const down = to.depthM >= from.depthM
+  const [depth, setDepth] = useState(from.depthM)
+  useEffect(() => {
+    const t0 = performance.now()
+    const id = window.setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 2400)
+      setDepth(Math.round(from.depthM + (to.depthM - from.depthM) * k))
+    }, 60)
+    return () => window.clearInterval(id)
+  }, [from.depthM, to.depthM])
+  return (
+    <section className="screen screen-games screen-maze">
+      <BackBar label="UNDERGRID" backLabel="GAMES" onBack={skip} actions={<ShardCounter />} />
+      <button type="button" className={`maze-descent ${down ? '' : 'is-up'}`} onClick={skip} aria-label={`${down ? 'Descending' : 'Ascending'} to ${to.name}. Tap to skip.`}>
+        <span className="maze-descent-shaft" aria-hidden="true">
+          {Array.from({ length: 9 }, (_, i) => (
+            <i key={i} style={{ animationDelay: `${-i * 0.18}s` }} />
+          ))}
+        </span>
+        <span className="maze-descent-dir" data-text={down ? 'DESCENDING' : 'ASCENDING'}>
+          {down ? 'DESCENDING' : 'ASCENDING'}
+        </span>
+        <span className="maze-descent-floor">
+          {from.name} {down ? '▼' : '▲'} {to.name}
+        </span>
+        <span className="maze-descent-depth">DEPTH {depth}M</span>
+        <span className="maze-descent-sub">{text}</span>
+        <span className="maze-levelup-tap">TAP TO SKIP</span>
+      </button>
+    </section>
+  )
+}
+
+function FloorView({ floor, arrival, onTravel }: { floor: MazeFloor; arrival: Kit | null; onTravel: Travel }) {
   const { navigate } = useDeckRoute()
   const reduced = usePrefersReducedMotion()
-  const [boot] = useState(() => loadWorld(floor))
+  const [boot] = useState(() => loadWorld(floor, arrival))
   const [world, setWorld] = useState<WorldState>(boot.s)
   const [levelUp, setLevelUp] = useState<LevelUp | null>(boot.ups)
   const [sheet, setSheet] = useState(false)
+  const [signal, setSignal] = useState<Signal | null>(null)
   const pos = world.pos
   const [note, setNote] = useState<string | null>(null)
   const [shake, setShake] = useState<'' | 'is-bump' | 'is-shake'>('')
@@ -118,15 +204,33 @@ export function Undergrid() {
 
   useEffect(() => {
     const { char, ...floorState } = world
-    writeStored(MAZE_WORLD_KEY, floorState)
+    writeStored(worldKey(floor.id), floorState)
     writeStored(MAZE_CHAR_KEY, char)
-  }, [world])
+  }, [world, floor.id])
+
+  // a boss song earned before (or in a save from another device) is always granted
+  useEffect(() => {
+    const r = floor.reward
+    if (r && (world.foes[r.foe]?.hp ?? 1) <= 0) grantUnlocks([r.unlock])
+  }, [floor.reward, world.foes])
+
+  const leave = useCallback(
+    (to: string, text: string) => {
+      const s = worldRef.current
+      const { char, ...floorState } = s
+      writeStored(worldKey(floor.id), floorState)
+      writeStored(MAZE_CHAR_KEY, char)
+      onTravel(to, text, kitOf(s))
+    },
+    [floor.id, onTravel],
+  )
 
   useEffect(() => {
-    if (!levelUp) return
+    // a SIGNAL RECOVERED moment goes first; the level-up waits behind it
+    if (!levelUp || signal) return
     const t = window.setTimeout(() => setLevelUp((l) => (l?.id === levelUp.id ? null : l)), 3600)
     return () => window.clearTimeout(t)
-  }, [levelUp])
+  }, [levelUp, signal])
 
   // Walking onto a SHARD cache pays it out, one time only.
   useEffect(() => {
@@ -217,7 +321,7 @@ export function Undergrid() {
             break
           }
           case 'hit': {
-            const p = at(e.x, e.y, e.kind === 'crawler' ? 0.2 : 0.45)
+            const p = at(e.x, e.y, e.kind === 'crawler' ? 0.2 : e.kind === 'drone' ? 0.55 : 0.45)
             if (fx && p) {
               fx.add({ kind: 'ring', a: p, r: Math.max(8, scaleAt(e.x, e.y) * 0.18) }, 60)
               fx.add({ kind: 'num', a: [p[0] + 10, p[1] - 8], text: e.blocked ? `-${e.dmg} ⛨${e.blocked}` : `-${e.dmg}` }, 60)
@@ -226,6 +330,38 @@ export function Undergrid() {
           }
           case 'shieldDown':
             showPop('SHIELD DOWN', 'power', 1600)
+            break
+          case 'shieldUp': {
+            const p = at(e.x, e.y, 0.5)
+            if (fx && p) {
+              fx.add({ kind: 'ring', a: p, r: Math.max(14, scaleAt(e.x, e.y) * 0.5) }, 40)
+              fx.add({ kind: 'num', a: [p[0] - 10, p[1] - 14], text: `⛨+${e.amount}` }, 40)
+            }
+            notes.push(e.by ? `${FOES.drone.name} SHIELDS THE ${FOES[e.kind].name}. KILL THE DRONE.` : `${FOES[e.kind].name} REWRITES ITS SHIELD.`)
+            if (!e.by) showPop('SHIELD REWRITTEN', 'warn', 2000)
+            break
+          }
+          case 'ambush': {
+            const p = at(e.x, e.y, 0.7)
+            if (fx && p) fx.add({ kind: 'ring', a: p, r: Math.max(20, scaleAt(e.x, e.y) * 0.7) })
+            fx?.add({ kind: 'hurt' })
+            jolt('is-shake')
+            showPop(`${FOES[e.kind].name} DROPS FROM THE CEILING`, 'warn', 1800)
+            break
+          }
+          case 'seal':
+            fx?.add({ kind: 'hurt' })
+            jolt('is-shake')
+            showPop(`${e.label} SEALED BEHIND YOU`, 'warn', 3000)
+            notes.push(e.text)
+            break
+          case 'travel':
+            leave(e.to, e.text)
+            break
+          case 'signal':
+            grantUnlocks([e.unlock])
+            fx?.add({ kind: 'sweep' })
+            setSignal({ id: Date.now(), unlock: e.unlock, title: e.title, text: e.text })
             break
           case 'hack': {
             if (!fx || !w) break
@@ -242,9 +378,10 @@ export function Undergrid() {
             break
           case 'kill': {
             const p = at(e.x, e.y, 0)
-            if (fx && p) fx.add({ kind: 'dissolve', a: p, r: scaleAt(e.x, e.y) * (e.kind === 'warden' ? 0.9 : 0.5) }, 120)
+            const boss = !!FOES[e.kind].boss
+            if (fx && p) fx.add({ kind: 'dissolve', a: p, r: scaleAt(e.x, e.y) * (boss ? 0.9 : 0.5) }, 120)
             notes.push(`${FOES[e.kind].name} DISSOLVED.`)
-            if (e.kind === 'warden') showPop('WARDEN DELETED', 'power', 2400)
+            if (boss) showPop(`${FOES[e.kind].name} DELETED`, 'power', 2400)
             break
           }
           case 'hurt':
@@ -304,7 +441,7 @@ export function Undergrid() {
       }
       if (!keepNote || notes.length) setNote(notes.length ? notes.slice(-2).join(' ') : null)
     },
-    [floor, jolt, showPop],
+    [floor, jolt, showPop, leave],
   )
   const playRef = useRef<typeof playEvents | null>(null)
   useEffect(() => {
@@ -345,11 +482,16 @@ export function Undergrid() {
         setNote(null)
         setPop(null)
         setLevelUp(null)
+        setSignal(null)
         fxRef.current?.clear()
       },
       levelUp: (level: number, unlocked: HackId[] = []) => setLevelUp({ id: Date.now(), level, unlocked }),
       sheet: setSheet,
       send,
+      signal: () => {
+        const r = floor.reward
+        if (r) setSignal({ id: Date.now(), unlock: r.unlock, title: r.title, text: r.text })
+      },
     }
     return () => {
       delete w.__maze
@@ -397,7 +539,17 @@ export function Undergrid() {
     for (const e of floor.enemies ?? []) {
       const f = world.foes[e.id]
       if (f && f.hp > 0)
-        out.push({ id: e.id, x: f.x, y: f.y, kind: e.kind, hp: f.hp / FOES[e.kind].hp, awake: f.awake, shield: (f.sh ?? 0) > 0, stun: (f.stun ?? 0) > 0 })
+        out.push({
+          id: e.id,
+          x: f.x,
+          y: f.y,
+          kind: e.kind,
+          hp: f.hp / foeSpec(floor, e.kind).hp,
+          awake: f.awake,
+          shield: (f.sh ?? 0) > 0,
+          stun: (f.stun ?? 0) > 0,
+          lurk: lurking(floor, e.kind, f),
+        })
     }
     for (const p of floor.pickups ?? []) {
       if (!world.taken.includes(p.id)) out.push({ id: p.id, x: p.x, y: p.y, kind: 'item', item: p.item })
@@ -613,9 +765,10 @@ export function Undergrid() {
           {inDark || world.light < 100 ? <span className={inDark ? '' : 'is-dim'}>LIGHT {Math.round(world.light)}%</span> : null}
         </div>
         {panel === 'inv' ? <Inventory world={world} send={send} close={() => setPanel(null)} /> : null}
-        {panel === 'map' ? <AutoMap world={world} close={() => setPanel(null)} /> : null}
+        {panel === 'map' ? <AutoMap floor={floor} world={world} close={() => setPanel(null)} /> : null}
         {panel === 'hack' ? (
           <HackPicker
+            floor={floor}
             world={world}
             cast={(h) => {
               setPanel(null)
@@ -624,7 +777,7 @@ export function Undergrid() {
             close={() => setPanel(null)}
           />
         ) : null}
-        {levelUp ? (
+        {levelUp && !signal ? (
           <button
             type="button"
             key={levelUp.id}
@@ -645,6 +798,28 @@ export function Undergrid() {
             </span>
             <span className="maze-levelup-tap">TAP TO SPEND ▸</span>
           </button>
+        ) : null}
+        {signal ? (
+          <div key={signal.id} className="maze-levelup maze-signalrec" role="dialog" aria-label={signal.title} onClick={(e) => e.stopPropagation()}>
+            <span className="maze-signalrec-wave" aria-hidden="true">
+              {Array.from({ length: 24 }, (_, i) => (
+                <i key={i} style={{ animationDelay: `${-((i * 37) % 11) * 0.09}s` }} />
+              ))}
+            </span>
+            <span className="maze-levelup-title" data-text={signal.title}>
+              {signal.title}
+            </span>
+            <span className="maze-levelup-lv">{unlockTitle(signal.unlock)}</span>
+            <span className="maze-levelup-sub">{signal.text}</span>
+            <span className="maze-signalrec-actions">
+              <button type="button" onClick={() => navigate('tools', 'archive')}>
+                OPEN ARCHIVE ▸
+              </button>
+              <button type="button" onClick={() => setSignal(null)}>
+                KEEP GOING
+              </button>
+            </span>
+          </div>
         ) : null}
       </div>
 
@@ -775,10 +950,16 @@ export function Undergrid() {
       </div>
       {sheet ? (
         <CharSheet
+          floor={floor}
           world={world}
+          go={(id) => {
+            setSheet(false)
+            leave(id, id === floor.id ? '' : 'SERVICE LIFT. THE FLOOR KEEPS WHERE YOU LEFT IT.')
+          }}
           spend={(stat) => send({ t: 'spend', stat })}
           restart={() => {
             const s = restartFloor(floor, worldRef.current)
+            fxRef.current?.clear()
             worldRef.current = s
             setWorld(s)
             setSheet(false)
@@ -791,8 +972,7 @@ export function Undergrid() {
   )
 }
 
-function HackPicker({ world, cast, close }: { world: WorldState; cast: (h: HackId) => void; close: () => void }) {
-  const floor = FLOORS[0]!
+function HackPicker({ floor, world, cast, close }: { floor: MazeFloor; world: WorldState; cast: (h: HackId) => void; close: () => void }) {
   const lv = charLevel(world.char)
   return (
     <div className="maze-overlay maze-hacks" role="dialog" aria-label="Hacks" onClick={(e) => e.stopPropagation()}>
@@ -822,7 +1002,21 @@ function HackPicker({ world, cast, close }: { world: WorldState; cast: (h: HackI
   )
 }
 
-function CharSheet({ world, spend, restart, close }: { world: WorldState; spend: (s: Stat) => void; restart: () => void; close: () => void }) {
+function CharSheet({
+  floor,
+  world,
+  go,
+  spend,
+  restart,
+  close,
+}: {
+  floor: MazeFloor
+  world: WorldState
+  go: (id: string) => void
+  spend: (s: Stat) => void
+  restart: () => void
+  close: () => void
+}) {
   const c = world.char
   const lv = charLevel(c)
   const pts = unspentPoints(c)
@@ -897,6 +1091,19 @@ function CharSheet({ world, spend, restart, close }: { world: WorldState; spend:
           )
         })}
       </ul>
+      <p className="maze-inv-label">FLOORS</p>
+      <div className="maze-floors">
+        {FLOORS.map((f) => {
+          const open = floorOpen(f, c)
+          const here = f.id === floor.id
+          return (
+            <button key={f.id} type="button" className={`maze-floor ${here ? 'is-here' : ''}`} disabled={here || !open} onClick={() => go(f.id)}>
+              <b>{f.name}</b>
+              <span>{here ? 'YOU ARE HERE' : open ? `${f.depthM}M · TAKE THE LIFT ▸` : 'SEALED // SIGNAL PENDING'}</span>
+            </button>
+          )
+        })}
+      </div>
       <button type="button" className={`maze-restart ${confirm ? 'is-armed' : ''}`} onClick={() => (confirm ? restart() : setConfirm(true))}>
         {confirm ? 'TAP AGAIN: RESET THIS FLOOR (YOU KEEP YOUR LEVEL)' : '↺ RESTART FLOOR'}
       </button>
@@ -967,8 +1174,7 @@ function Inventory({ world, send, close }: { world: WorldState; send: (i: WorldI
   )
 }
 
-function AutoMap({ world, close }: { world: WorldState; close: () => void }) {
-  const floor = FLOORS[0]!
+function AutoMap({ floor, world, close }: { floor: MazeFloor; world: WorldState; close: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current
@@ -990,6 +1196,8 @@ function AutoMap({ world, close }: { world: WorldState; close: () => void }) {
       for (let x = 0; x < cols; x++) {
         const k = `${x},${y}`
         if (!known.has(k) || floor.grid[y]![x] === '#') continue
+        const ob = obstructionAt(floor, x, y)
+        if (ob && !world.cleared.includes(ob.id) && !obstructionShown(world, ob)) continue // a secret stays wall
         const solid = view.floor.grid[y]![x] === '#'
         ctx.fillStyle = rgba(solid ? 0.55 : view.dark.has(k) ? 0.12 : 0.28)
         ctx.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2)
@@ -1014,7 +1222,7 @@ function AutoMap({ world, close }: { world: WorldState; close: () => void }) {
         const f = world.foes[e.id]
         if (!f || f.hp <= 0) continue
         ctx.fillStyle = rgba(1)
-        ctx.fillText(e.kind === 'warden' ? 'W' : '×', f.x * cell + cell / 2, f.y * cell + cell / 2)
+        ctx.fillText(foeSpec(floor, e.kind).boss ? FOES[e.kind].name[0]! : '×', f.x * cell + cell / 2, f.y * cell + cell / 2)
       }
     }
     // player arrow
