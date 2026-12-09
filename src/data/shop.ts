@@ -49,11 +49,11 @@ export type HeartStyle = (typeof HEART_STYLES)[number]
 /** One-time SHARD caches in UNDERGRID, by floor id. Cell is x,y on the floor grid. */
 export const SHARD_CACHES: Readonly<Record<string, readonly { x: number; y: number; amount: number }[]>> = {
   'sublevel-7': [
-    { x: 4, y: 7, amount: 3 },
-    { x: 2, y: 7, amount: 5 },
-    { x: 7, y: 5, amount: 5 },
-    { x: 8, y: 3, amount: 6 },
-    { x: 4, y: 3, amount: 6 },
+    { x: 2, y: 13, amount: 3 }, // A: west dead end
+    { x: 5, y: 5, amount: 5 }, // B: supply
+    { x: 11, y: 3, amount: 5 }, // C: armory corner
+    { x: 13, y: 12, amount: 6 }, // D: dark ring
+    { x: 13, y: 17, amount: 6 }, // E: warden arena
   ],
 }
 

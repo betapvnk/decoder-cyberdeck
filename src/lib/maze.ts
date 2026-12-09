@@ -16,7 +16,19 @@ export const VEC: Readonly<Record<Dir, readonly [number, number]>> = {
 export type MazePos = { x: number; y: number; facing: Dir }
 
 type FaceRef = { x: number; y: number; side: Dir }
-export type DoorDecal = FaceRef & { kind: 'door'; label: string; lit?: boolean; u0?: number; u1?: number; message: string }
+/** How a door opens: plain USE, a keycard, power on its circuit, or never (story). */
+export type DoorLock = 'none' | 'key' | 'power' | 'sealed'
+export type DoorDecal = FaceRef & {
+  kind: 'door'
+  label: string
+  lit?: boolean
+  u0?: number
+  u1?: number
+  message: string
+  lock?: DoorLock
+  /** Small status line under the plate, e.g. KEY RED or NO POWER. */
+  note?: string
+}
 export type TerminalDecal = FaceRef & {
   kind: 'terminal'
   id: string
@@ -35,7 +47,79 @@ export type PipesDecal = FaceRef & { kind: 'pipes'; style?: 'plain' | 'spine' }
  *  - tendril: organic cable clusters drooping from the ceiling corners
  */
 export type BioDecal = FaceRef & { kind: 'rib' | 'spine' | 'tendril' }
-export type Decal = DoorDecal | TerminalDecal | GlyphDecal | PipesDecal | BioDecal
+/** What a wall switch or breaker does when thrown. */
+export type SwitchEffect = { power?: string; clear?: string }
+export type SwitchDecal = FaceRef & {
+  kind: 'switch'
+  id: string
+  label: string
+  breaker?: boolean
+  does: SwitchEffect
+  message: string
+  /** Filled in at render time from the world state. */
+  on?: boolean
+}
+export type LiftDecal = FaceRef & { kind: 'lift'; label: string; message: string }
+/** A sealed display case (glass) with something inside, e.g. a prototype weapon. */
+export type CaseDecal = FaceRef & { kind: 'case'; label: string; lines: readonly string[]; message: string }
+/** Faces of a blocked cell, generated from the world state (debris, tendril tangle, jammed blast door). */
+export type BlockDecal = FaceRef & { kind: 'debris' | 'tangle' | 'blast'; label?: string }
+export type Decal =
+  | DoorDecal
+  | TerminalDecal
+  | GlyphDecal
+  | PipesDecal
+  | BioDecal
+  | SwitchDecal
+  | LiftDecal
+  | CaseDecal
+  | BlockDecal
+
+// ── floor content (all optional: a floor without these is a plain maze) ──
+export type SectionDef = { id: string; name: string; powered: boolean }
+/** A door that fills a floor cell. Closed doors block and render as a wall with a door on it. */
+export type DoorDef = {
+  id: string
+  x: number
+  y: number
+  label: string
+  lock: DoorLock
+  /** Keycard id for lock 'key'. */
+  key?: string
+  /** Circuit (a section id or any switch circuit) for lock 'power'. */
+  power?: string
+  lit?: boolean
+  message?: string
+}
+export type ObstructionKind = 'debris' | 'tendrils' | 'blast'
+export type ObstructionDef = { id: string; x: number; y: number; kind: ObstructionKind; message: string }
+export type ItemKind =
+  | 'medkit'
+  | 'battery'
+  | 'keycard'
+  | 'cell'
+  | 'bh'
+  | 'pistol'
+  | 'chainsaw'
+  | 'laser'
+  | 'beam'
+  | 'blackhole'
+  | 'overclock'
+  | 'shield'
+  | 'scan'
+export type PickupDef = { id: string; x: number; y: number; item: ItemKind; key?: string; amount?: number }
+export type EnemyKind = 'crawler' | 'sentry' | 'warden'
+export type EnemyDef = { id: string; x: number; y: number; kind: EnemyKind }
+export type GoalCond =
+  | { opened: string }
+  | { key: string }
+  | { took: string }
+  | { killed: string }
+  | { cleared: string }
+  | { powered: string }
+  | { never: true }
+/** Tutorial objective: shown by the Oracle until `until` is true. `at` is a cell or a foe. */
+export type GoalDef = { until: GoalCond; text: string; at: readonly [number, number] | { foe: string } }
 
 export type MazeFloor = {
   id: string
@@ -55,6 +139,14 @@ export type MazeFloor = {
   /** Flavour text per floor cell, keyed "x,y". */
   hints: Readonly<Record<string, string>>
   defaultHint: string
+  /** Section letter per cell, same size as grid ('#' = none). */
+  zones?: readonly string[]
+  sections?: readonly SectionDef[]
+  doors?: readonly DoorDef[]
+  obstructions?: readonly ObstructionDef[]
+  pickups?: readonly PickupDef[]
+  enemies?: readonly EnemyDef[]
+  goals?: readonly GoalDef[]
 }
 
 export type MoveAction = 'forward' | 'back' | 'turnLeft' | 'turnRight' | 'strafeLeft' | 'strafeRight'
@@ -100,8 +192,22 @@ export function step(floor: MazeFloor, pos: MazePos, action: MoveAction): { pos:
   return { pos: { ...pos, x: nx, y: ny }, bumped: false }
 }
 
+const decalIndex = new WeakMap<readonly Decal[], Map<string, Decal[]>>()
+const NO_DECALS: Decal[] = []
+
 export function decalsOn(floor: MazeFloor, x: number, y: number, side: Dir): Decal[] {
-  return floor.decals.filter((d) => d.x === x && d.y === y && d.side === side)
+  let idx = decalIndex.get(floor.decals)
+  if (!idx) {
+    idx = new Map()
+    for (const d of floor.decals) {
+      const k = `${d.x},${d.y},${d.side}`
+      const list = idx.get(k)
+      if (list) list.push(d)
+      else idx.set(k, [d])
+    }
+    decalIndex.set(floor.decals, idx)
+  }
+  return idx.get(`${x},${y},${side}`) ?? NO_DECALS
 }
 
 /** Decals on the wall face directly in front of the player (empty if the way ahead is open). */
