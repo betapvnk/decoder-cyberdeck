@@ -92,22 +92,15 @@ export function vizBars(count: number, timeSec: number, pulse: number, energy: n
   return out
 }
 
-/**
- * TRANSMISSIONS rows number only the official album transmissions. An app-exclusive track earned
- * in the UNDERGRID (the SUBLEVEL 8 boss song) is listed after them and labelled SIGNAL.
- */
-export function trackLabel(tracks: readonly { id: string }[], index: number): string {
-  if (tracks[index]?.id === 'track-sl8') return 'SIGNAL'
-  let n = 0
-  for (let i = 0; i <= index && i < tracks.length; i++) if (tracks[i]!.id !== 'track-sl8') n++
-  return String(n).padStart(2, '0')
+/** Playlist position as a two-digit label: 01, 02, 03, 04. */
+export function trackLabel(_tracks: readonly { id: string }[], index: number): string {
+  return String(index + 1).padStart(2, '0')
 }
 
 /** sessionStorage key: an ARCHIVE item id to scroll to and highlight on the next ARCHIVE open. */
 export const ARCHIVE_FOCUS_KEY = 'decoder:v1:archive-focus'
 
-/** "TRANSMISSION 02", or "SIGNAL" for the app-exclusive UNDERGRID track. */
+/** "TRANSMISSION 02" … "TRANSMISSION 04". */
 export function transmissionName(tracks: readonly { id: string }[], index: number): string {
-  const label = trackLabel(tracks, index)
-  return label === 'SIGNAL' ? 'SIGNAL' : `TRANSMISSION ${label}`
+  return `TRANSMISSION ${trackLabel(tracks, index)}`
 }

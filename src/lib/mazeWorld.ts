@@ -293,7 +293,7 @@ export type WorldEvent =
   | { t: 'ambush'; id: string; kind: EnemyKind; x: number; y: number }
   | { t: 'seal'; id: string; label: string; text: string }
   | { t: 'travel'; to: string; text: string }
-  | { t: 'signal'; unlock: string; title: string; text: string }
+  | { t: 'signal'; unlock: string | null; title: string; text: string }
 
 export type WorldInput =
   | { t: 'move'; a: MoveAction }
@@ -889,7 +889,7 @@ function settle(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
     const fresh = !s.char.awarded.includes(k)
     award(k, foeSpec(floor, e.kind).xp, `${FOES[e.kind].name} DOWN`)
     const r = floor.reward
-    if (fresh && r && r.foe === e.id) ev.push({ t: 'signal', unlock: r.unlock, title: r.title, text: r.text })
+    if (fresh && r && r.foe === e.id) ev.push({ t: 'signal', unlock: r.unlock ?? null, title: r.title, text: r.text })
   }
   for (const e of ev) if (e.t === 'terminal') award(`term:${floor.id}:${e.id}`, XP_REWARD.terminal, 'TERMINAL LINKED')
   for (const b of floor.beats ?? []) if (goalDone(s, b.when)) award(`beat:${floor.id}:${b.id}`, b.xp, b.label)

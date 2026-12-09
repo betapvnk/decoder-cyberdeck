@@ -12,7 +12,7 @@
  *   shard     40  +1 toward the nearest shard-eligible ARCHIVE item
  *   relic      5  a line from QR_RELICS
  *
- * Code-gated tracks (A Greater Simulation, track-04) and the other DECODER:
+ * Code-gated tracks (A Greater Simulation) and the other DECODER:
  * exclusive items (message-02, skin-ghost) cannot be earned this way. Album
  * tracks in general stay on their existing paths — a single QR will not open
  * Ghost Meets Machine. Shards are a slower alternate path only for streak and

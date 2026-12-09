@@ -69,7 +69,7 @@ const debugFlag = () => typeof window !== 'undefined' && /[?&]mazedbg\b/.test(wi
 
 type Pop = { id: number; text: string; tone?: 'warn' | 'power' }
 type LevelUp = { id: number; level: number; unlocked: HackId[] }
-type Signal = { id: number; unlock: string; title: string; text: string }
+type Signal = { id: number; unlock: string | null; title: string; text: string }
 type Travel = (to: string, text: string, kit: Kit | null) => void
 
 const HACK_GLYPH: Record<HackId, string> = { overload: 'ϟ', firewall: '▦', scan: '≋', leech: '∿', emp: '◎' }
@@ -212,7 +212,7 @@ function FloorView({ floor, arrival, onTravel }: { floor: MazeFloor; arrival: Ki
   // a boss song earned before (or in a save from another device) is always granted
   useEffect(() => {
     const r = floor.reward
-    if (r && (world.foes[r.foe]?.hp ?? 1) <= 0) grantUnlocks([r.unlock])
+    if (r?.unlock && (world.foes[r.foe]?.hp ?? 1) <= 0) grantUnlocks([r.unlock])
   }, [floor.reward, world.foes])
 
   const leave = useCallback(
@@ -360,7 +360,7 @@ function FloorView({ floor, arrival, onTravel }: { floor: MazeFloor; arrival: Ki
             leave(e.to, e.text)
             break
           case 'signal':
-            grantUnlocks([e.unlock])
+            if (e.unlock) grantUnlocks([e.unlock])
             fx?.add({ kind: 'sweep' })
             setSignal({ id: Date.now(), unlock: e.unlock, title: e.title, text: e.text })
             break
@@ -491,7 +491,7 @@ function FloorView({ floor, arrival, onTravel }: { floor: MazeFloor; arrival: Ki
       send,
       signal: () => {
         const r = floor.reward
-        if (r) setSignal({ id: Date.now(), unlock: r.unlock, title: r.title, text: r.text })
+        if (r) setSignal({ id: Date.now(), unlock: r.unlock ?? null, title: r.title, text: r.text })
       },
     }
     return () => {
@@ -810,14 +810,15 @@ function FloorView({ floor, arrival, onTravel }: { floor: MazeFloor; arrival: Ki
             <span className="maze-levelup-title" data-text={signal.title}>
               {signal.title}
             </span>
-            <span className="maze-levelup-lv">{unlockTitle(signal.unlock)}</span>
+            {signal.unlock && unlockTitle(signal.unlock) !== signal.title ? <span className="maze-levelup-lv">{unlockTitle(signal.unlock)}</span> : null}
             <span className="maze-levelup-sub">{signal.text}</span>
             <span className="maze-signalrec-actions">
+              {signal.unlock ? (
               <button
                 type="button"
                 onClick={() => {
                   try {
-                    sessionStorage.setItem(ARCHIVE_FOCUS_KEY, signal.unlock)
+                    sessionStorage.setItem(ARCHIVE_FOCUS_KEY, signal.unlock ?? '')
                   } catch {
                     // storage blocked: ARCHIVE still opens, just without the scroll
                   }
@@ -826,6 +827,7 @@ function FloorView({ floor, arrival, onTravel }: { floor: MazeFloor; arrival: Ki
               >
                 OPEN ARCHIVE ▸
               </button>
+              ) : null}
               <button type="button" onClick={() => setSignal(null)}>
                 KEEP GOING
               </button>

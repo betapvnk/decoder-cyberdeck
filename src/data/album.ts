@@ -121,10 +121,11 @@ export const UNLOCKS: readonly UnlockItem[] = [
   { id: 'track-03', kind: 'track', title: 'TRANSMISSION 03 // A GREATER SIMULATION', text: 'Found in the wild. Open TRANSMISSIONS to play it.', requirement: { type: 'code' }, placeholder: false, audioUrl: 'audio/a-greater-simulation.m4a' },
   { id: 'message-01', kind: 'message', title: 'MESSAGE // THIRTY DAYS', text: 'You stayed with the signal for a whole month. We see you. This deck was built for people like you. (PLACEHOLDER message from the band.)', requirement: { type: 'streak', days: 30 }, placeholder: true },
   { id: 'message-02', kind: 'message', title: 'MESSAGE // THE GATE', text: 'If you are reading this, you found one of the gates. There are more. Keep your camera close. (PLACEHOLDER.)', requirement: { type: 'code' }, placeholder: true },
-  { id: 'track-04', kind: 'track', title: 'TRACK 04 // MIRROR, SLIGHTLY OFF', text: 'A reversed vocal hides a line you will only hear once you know it is there. (PLACEHOLDER teaser.)', requirement: { type: 'code' }, placeholder: true },
+  { id: 'track-04', kind: 'message', title: 'MESSAGE // A KEY WITH NO DOOR', text: 'This key still works, but the door it opened is gone. Nothing was lost: keep it as a keepsake. (PLACEHOLDER message.)', requirement: { type: 'code' }, placeholder: true },
   { id: 'skin-ghost', kind: 'skin', title: 'SKIN // GHOST', text: 'Pale white phosphor. Only from a code found in the wild. Select it below.', requirement: { type: 'code' }, placeholder: false },
   { id: 'message-field', kind: 'message', title: 'MESSAGE // FIELD NOTES', text: 'You keep pointing the deck at the world, and the world answers. Nine field codes. We left this for the ones who look. (PLACEHOLDER message from the band.)', requirement: { type: 'drops', count: 9 }, placeholder: true },
-  { id: 'track-sl8', kind: 'track', title: 'SIGNAL // ANXIECIDE', text: 'ANXIECIDE, an unmastered mXm demo. Pulled out of the ARCHIVIST, deep in the UNDERGRID: only the ones who went down there will hear it. Play it here or in TRANSMISSIONS.', requirement: { type: 'game', label: 'DEFEAT THE ARCHIVIST // UNDERGRID SUBLEVEL 8' }, placeholder: false, audioUrl: 'audio/anxiecide.m4a' },
+  { id: 'track-sl8', kind: 'track', title: 'TRACK 04 // ANXIECIDE', text: 'ANXIECIDE, an unmastered mXm demo. The WARDEN was holding it in the UNDERGRID: beat the WARDEN on SUBLEVEL 7. Play it here or in TRANSMISSIONS.', requirement: { type: 'game', label: 'DEFEAT THE WARDEN // UNDERGRID SUBLEVEL 7' }, placeholder: false, audioUrl: 'audio/anxiecide.m4a' },
+  { id: 'signal-sl8', kind: 'message', title: 'SIGNAL FRAGMENT // PENDING', text: 'A fragment of a signal, pulled from the ARCHIVIST on SUBLEVEL 8. It has not resolved into a song yet.', requirement: { type: 'game', label: 'DEFEAT THE ARCHIVIST // UNDERGRID SUBLEVEL 8' }, placeholder: true },
   { id: 'track-title', kind: 'track', title: 'TITLE TRACK // DECODER', text: 'The transmission is live. Go listen. (PLACEHOLDER: add the streaming link as href.)', requirement: { type: 'release' }, placeholder: true },
 ]
 
@@ -392,7 +393,7 @@ export const TRACKS: readonly Track[] = [
     art: 'art/elara.webp',
     bpm: 132.5,
     beatOffset: 0,
-    hint: 'DEFEAT THE ARCHIVIST · UNDERGRID SUBLEVEL 8',
+    hint: 'DEFEAT THE WARDEN · UNDERGRID SUBLEVEL 7',
     // Timed lines from the demo's embedded subtitle track (source was Opus in .m4a, re-encoded to AAC).
     lyrics: [
       { t: 5.972, text: 'Like You’ve Been There Before' },
@@ -430,6 +431,7 @@ export const TRACKS: readonly Track[] = [
 export const CODE_UNLOCKS: Readonly<Record<string, string>> = {
   '15b139805346ac26d5f771af706664c6df4a4cc6d7dcdb9b022be09329329f5e': 'track-03',
   '5e06cc75904b80bb8c4f2f598535d42dd16e0e6b14196c512c8799a64ce54e5c': 'message-02',
+    // was the TRACK 04 placeholder. It now opens a harmless message, never a song (ANXIECIDE is game-only).
   '0b77d485d14038c8b430879c219d7a879c691901035329ef82752281e0535c4f': 'track-04',
   '796f34ae1a0f6625ad421ff11ee83359e1b34f7de2a07146c4d46012103513eb': 'skin-ghost',
 }

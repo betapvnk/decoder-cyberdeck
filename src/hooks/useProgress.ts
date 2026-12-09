@@ -6,6 +6,8 @@ import {
 } from '../lib/progress'
 import { applySkin } from '../lib/skin'
 import { diffProgress } from '../lib/events'
+import { savedGameUnlocks } from '../lib/mazeRewards'
+import { MAZE_CHAR_KEY, MAZE_WORLD_KEY } from '../screens/games/mazeSave'
 import { eventHelpers, getEvents, logEvent, logEvents } from './useEvents'
 import { STORAGE_KEYS, readStored, writeStored } from './usePersistentState'
 import { payDailyBonus } from './useWallet'
@@ -37,11 +39,25 @@ export function getProgress(): Progress {
   return state
 }
 
+/**
+ * UNDERGRID boss rewards that saved games already earned (e.g. an old save that beat the WARDEN
+ * gets ANXIECIDE). Reads the raw UNDERGRID saves; never removes anything.
+ */
+function migrateGameUnlocks(): void {
+  try {
+    const read = (k: string) => readStored<unknown>(k, null)
+    grantUnlocks(savedGameUnlocks(read(MAZE_CHAR_KEY), read(MAZE_WORLD_KEY), read(`${MAZE_WORLD_KEY}:sublevel-8`)))
+  } catch {
+    // storage blocked: UNDERGRID grants the same rewards when it loads
+  }
+}
+
 /** Call once at boot: applies the saved skin and any time-based unlocks. */
 export function initProgress(): void {
   applySkin(state.skin)
   syncUnlocks()
   reconcileToday()
+  migrateGameUnlocks()
   window.addEventListener('storage', (e) => {
     if (e.key !== STORAGE_KEYS.progress) return
     const next = sanitizeProgress(readStored<unknown>(STORAGE_KEYS.progress, null))

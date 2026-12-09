@@ -191,7 +191,7 @@ out.push('3 tracks in order, official A Greater Simulation lyrics, timed cues as
 console.log(out.map((l) => `✓ ${l}`).join('\n'))
 console.log('music tests passed')
 
-// UNDERGRID's SUBLEVEL 8 boss song: never unlocked by streaks, signals, codes or release day
+// ANXIECIDE: the WARDEN's song (UNDERGRID SUBLEVEL 7): never unlocked by streaks, signals, codes or release day
 {
   const sl8 = UNLOCKS.find((u) => u.id === 'track-sl8')
   assert.ok(sl8 && sl8.kind === 'track' && sl8.requirement.type === 'game')
@@ -200,7 +200,7 @@ console.log('music tests passed')
   assert.ok(!Object.values(CODE_UNLOCKS).includes('track-sl8'), 'no code opens it')
 }
 
-// ANXIECIDE: the SUBLEVEL 8 boss song, in the playlist after the album transmissions
+// ANXIECIDE: track 04, won from the WARDEN, in the playlist after the album transmissions
 {
   const i = TRACKS.findIndex((t) => t.id === 'track-sl8')
   assert.equal(i, 3)
@@ -209,12 +209,15 @@ console.log('music tests passed')
   assert.equal(anx.durationSec, 188)
   assert.ok(existsSync(new URL('../public/audio/anxiecide.m4a', import.meta.url)))
   const u = UNLOCKS.find((x) => x.id === 'track-sl8')!
-  assert.equal(u.title, 'SIGNAL // ANXIECIDE')
+  assert.equal(u.title, 'TRACK 04 // ANXIECIDE')
+  assert.equal(u.requirement.type === 'game' && u.requirement.label, 'DEFEAT THE WARDEN // UNDERGRID SUBLEVEL 7')
+  assert.ok(anx.hint.includes('WARDEN'))
+  assert.equal(anx.lyrics[0]!.text, 'Like You’ve Been There Before', 'the first lyric line is kept')
   assert.equal(u.placeholder, false)
   assert.equal(u.requirement.type, 'game')
   assert.deepEqual(trackLabel(TRACKS, 0), '01')
   assert.deepEqual(trackLabel(TRACKS, 2), '03')
-  assert.equal(trackLabel(TRACKS, i), 'SIGNAL')
+  assert.equal(trackLabel(TRACKS, i), '04')
   // fresh install: locked. After the boss kill (grantUnlocks adds the id): playable.
   assert.ok(!unlockedIndexes(TRACKS, unlockedOf(emptyProgress())).includes(i))
   const earned = { ...emptyProgress(), unlocked: ['track-sl8'] }
@@ -222,4 +225,18 @@ console.log('music tests passed')
   // streaks/signals/release never grant it
   const rich = { ...emptyProgress(), streak: { ...emptyProgress().streak, best: 999, current: 999 } }
   assert.ok(!applyUnlocks(rich, UNLOCKS, rel + 1e12, rel).progress.unlocked.includes('track-sl8'))
+
+// The old TRACK 04 code: it still redeems, but only to a harmless message, never ANXIECIDE
+{
+  const old = UNLOCKS.find((u) => u.id === 'track-04')
+  assert.ok(old && old.kind === 'message', 'the old id stays, now a harmless message (old redeemers keep a valid item)')
+  assert.ok(!JSON.stringify(UNLOCKS).includes('MIRROR, SLIGHTLY OFF'))
+  const key = Object.keys(CODE_UNLOCKS).find((h) => CODE_UNLOCKS[h] === 'track-04')
+  assert.ok(key, 'the old key is still in the code table')
+  const msg = UNLOCKS.find((u) => u.id === 'track-04')
+  assert.ok(msg && msg.kind === 'message' && !msg.audioUrl)
+  const frag = UNLOCKS.find((u) => u.id === 'signal-sl8')
+  assert.ok(frag && frag.requirement.type === 'game', 'the ARCHIVIST fragment is game-only')
+  assert.ok(!TRACKS.some((t) => t.id === 'signal-sl8'), 'the fragment is not a playable track')
+}
 }

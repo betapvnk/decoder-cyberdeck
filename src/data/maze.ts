@@ -354,6 +354,13 @@ export const SUBLEVEL_7: MazeFloor = {
     '15,16': 'The lift. Face EAST and tap USE.',
   },
   defaultHint: 'Static. The grid goes on.',
+  // the WARDEN's kill recovers ANXIECIDE (TRACK 04), once
+  reward: {
+    foe: 'warden',
+    unlock: 'track-sl8',
+    title: 'SIGNAL RECOVERED',
+    text: 'The WARDEN was holding ANXIECIDE. It is yours now: TOOLS → ARCHIVE.',
+  },
 }
 
 
@@ -503,11 +510,12 @@ export const SUBLEVEL_8: MazeFloor = {
     { id: 'drone-e', x: 19, y: 9, kind: 'drone' },
     { id: 'archivist', x: 17, y: 11, kind: 'archivist' },
   ],
+  // hook for a future song: no unlock yet, so the screen is a neutral SIGNAL FRAGMENT // PENDING
   reward: {
     foe: 'archivist',
-    unlock: 'track-sl8',
-    title: 'SIGNAL RECOVERED',
-    text: 'The ARCHIVIST was holding ANXIECIDE. It is yours now: TOOLS → ARCHIVE.',
+    unlock: 'signal-sl8',
+    title: 'SIGNAL FRAGMENT // PENDING',
+    text: 'The ARCHIVIST drops a fragment of a signal. It has not resolved into a song yet.',
   },
   goals: [
     { until: { opened: 'p03' }, text: 'NORTH is a collapse. Detour: door P-03 on the WEST side of the concourse.', at: [11, 14] },

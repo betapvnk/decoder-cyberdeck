@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { SUBLEVEL_7 as F } from '../src/data/maze.ts'
+import { SUBLEVEL_7 as F, SUBLEVEL_8 } from '../src/data/maze.ts'
+import { savedGameUnlocks } from '../src/lib/mazeRewards.ts'
 import { SHARD_CACHES } from '../src/data/shop.ts'
 import { isWall, type MazeFloor, type MazePos } from '../src/lib/maze.ts'
 import {
@@ -8,6 +9,7 @@ import {
   POWERUP_TURNS,
   WEAPONS,
   act,
+  bonusXp,
   currentGoal,
   fireTarget,
   grantAll,
@@ -296,5 +298,32 @@ const bad = sanitizeWorld(F, { ...saved, pos: { x: 0, y: 0, facing: 'N' }, weapo
 assert.deepEqual(bad.pos, F.start, 'position inside a wall is dropped')
 assert.deepEqual(bad.weapons, ['pistol'])
 assert.deepEqual(bad.opened, ['b07'])
+
+// ── ANXIECIDE (TRACK 04): the WARDEN's kill recovers it, once; the ARCHIVIST leaves a pending fragment
+{
+  const sig = (ev: { t: string }[]) => ev.filter((e) => e.t === 'signal') as { t: 'signal'; unlock: string | null; title: string; text: string }[]
+  const w0 = newWorld(F)
+  const deadWarden = { ...w0, foes: { ...w0.foes, warden: { ...w0.foes.warden!, hp: 0 } } }
+  const r = bonusXp(F, deadWarden)
+  const got = sig(r.ev)
+  assert.equal(got.length, 1, 'WARDEN kill → one SIGNAL RECOVERED')
+  assert.equal(got[0]!.unlock, 'track-sl8')
+  assert.equal(got[0]!.title, 'SIGNAL RECOVERED')
+  assert.ok(/The WARDEN was holding ANXIECIDE/.test(got[0]!.text))
+  assert.ok(r.s.char.awarded.includes('kill:sublevel-7:warden'))
+  assert.equal(sig(bonusXp(F, r.s).ev).length, 0, 'never again on reload')
+  assert.ok(!SUBLEVEL_8.reward?.unlock || SUBLEVEL_8.reward.unlock !== 'track-sl8', 'the ARCHIVIST no longer holds ANXIECIDE')
+  assert.equal(SUBLEVEL_8.reward?.foe, 'archivist')
+  assert.equal(SUBLEVEL_8.reward?.title, 'SIGNAL FRAGMENT // PENDING')
+  assert.equal(SUBLEVEL_8.reward?.unlock, 'signal-sl8')
+
+  // old saves: the WARDEN already dead, either as the XP award or as a dead foe in the SUBLEVEL 7 save
+  assert.deepEqual(savedGameUnlocks({ awarded: ['kill:sublevel-7:warden'] }, null, null), ['track-sl8'])
+  assert.deepEqual(savedGameUnlocks(null, { foes: { warden: { hp: 0 } } }, null), ['track-sl8'])
+  assert.deepEqual(savedGameUnlocks(null, { foes: { warden: { hp: 40 } } }, null), [])
+  assert.deepEqual(savedGameUnlocks(null, null, { foes: { archivist: { hp: 0 } } }), ['signal-sl8'])
+  assert.deepEqual(savedGameUnlocks('junk', 7, []), [])
+  assert.deepEqual(savedGameUnlocks(r.s.char, null, null), ['track-sl8'], 'a real operator save after the kill')
+}
 
 console.log('mazeWorld tests passed')
