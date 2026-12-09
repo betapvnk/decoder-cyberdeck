@@ -132,11 +132,45 @@ export type FoeSpec = {
   xp: number
   /** Boss shield: soaks half of each hit until it is gone. EMP strips it. */
   shield?: number
+  /** Hides on the ceiling, unseen and untargetable, until you come within `aggro`; then drops. */
+  ambush?: boolean
+  /** Projects a shield of `amount` onto an unshielded ally within `radius` (instead of attacking). */
+  shields?: { amount: number; radius: number }
+  /** Keeps its distance: never closes in nearer than 2 cells. */
+  keepAway?: boolean
+  /** Once, at half HP, rewrites its shield to this much. */
+  reshield?: number
 }
 export const FOES: Readonly<Record<EnemyKind, FoeSpec>> = {
   crawler: { name: 'CRAWLER', hp: 24, dmg: 6, every: 1, moves: 1, aggro: 4, xp: 40 },
   sentry: { name: 'SENTRY', hp: 36, dmg: 0, every: 2, moves: 0, aggro: 0, ranged: { dmg: 7, range: 5 }, xp: 70 },
   warden: { name: 'WARDEN', hp: 150, dmg: 14, every: 2, moves: 2, aggro: 5, ranged: { dmg: 9, range: 4 }, boss: true, xp: 220, shield: 40 },
+  stalker: { name: 'STALKER', hp: 30, dmg: 10, every: 1, moves: 1, aggro: 2, xp: 55, ambush: true },
+  drone: {
+    name: 'MEND DRONE',
+    hp: 28,
+    dmg: 0,
+    every: 3,
+    moves: 2,
+    aggro: 4,
+    ranged: { dmg: 4, range: 3 },
+    xp: 50,
+    shields: { amount: 12, radius: 4 },
+    keepAway: true,
+  },
+  archivist: {
+    name: 'ARCHIVIST',
+    hp: 220,
+    dmg: 16,
+    every: 2,
+    moves: 2,
+    aggro: 6,
+    ranged: { dmg: 10, range: 5 },
+    boss: true,
+    xp: 400,
+    shield: 50,
+    reshield: 30,
+  },
 }
 
 /** Per-tier growth for enemy HP, damage and XP. Tier 1 (the tutorial) is the base table. */
@@ -158,6 +192,7 @@ export function foeSpec(floor: MazeFloor, kind: EnemyKind): FoeSpec {
       xp: Math.round(b.xp * m),
       ranged: b.ranged && { ...b.ranged, dmg: Math.round(b.ranged.dmg * m) },
       shield: b.shield && Math.round(b.shield * m),
+      reshield: b.reshield && Math.round(b.reshield * m),
     }
     tierCache.set(k, spec)
   }
@@ -182,7 +217,10 @@ export const ITEM_NAMES: Readonly<Record<ItemKind, string>> = {
 }
 
 // ── state ───────────────────────────────────────────────────────────
-export type Foe = { x: number; y: number; hp: number; cd: number; awake: boolean; stun?: number; sh?: number }
+/** sh: shield left. rs: the one boss re-shield is spent. */
+export type Foe = { x: number; y: number; hp: number; cd: number; awake: boolean; stun?: number; sh?: number; rs?: boolean }
+/** What you carry between floors (taken at arrival so RESTART FLOOR gives it back). */
+export type Kit = { weapons: Weapon[]; equipped: Weapon | null; medkit: number; battery: number; cells: number; bh: number }
 export type WorldState = {
   v: 1
   floor: string
@@ -219,8 +257,12 @@ export type WorldState = {
   fwT: number
   /** The floor's one EMP door/switch jolt is spent. */
   empUsed: boolean
-  /** Story flags ("lift"). */
+  /** Story flags ("lift", trigger ids). */
   flags: string[]
+  /** Doors sealed behind you by a trigger: shut for good. */
+  sealed: string[]
+  /** Loadout you arrived with. */
+  kit: Kit | null
   /** The operator: level, XP, stats. Saved separately (decoder:v1:maze-char). */
   char: CharState
 }
@@ -247,6 +289,11 @@ export type WorldEvent =
   | { t: 'xp'; amount: number; why: string }
   | { t: 'levelup'; level: number; unlocked: HackId[] }
   | { t: 'shieldDown'; id: string; x: number; y: number }
+  | { t: 'shieldUp'; id: string; kind: EnemyKind; x: number; y: number; amount: number; by?: string }
+  | { t: 'ambush'; id: string; kind: EnemyKind; x: number; y: number }
+  | { t: 'seal'; id: string; label: string; text: string }
+  | { t: 'travel'; to: string; text: string }
+  | { t: 'signal'; unlock: string; title: string; text: string }
 
 export type WorldInput =
   | { t: 'move'; a: MoveAction }
@@ -297,8 +344,55 @@ export function newWorld(floor: MazeFloor, char: CharState = newChar()): WorldSt
     fwT: 0,
     empUsed: false,
     flags: [],
+    sealed: [],
+    kit: null,
     char,
   }
+}
+
+const KIT_WEAPONS = new Set<string>(['pistol', 'chainsaw', 'laser', 'beam', 'blackhole'])
+export function kitOf(s: WorldState): Kit {
+  return { weapons: [...s.weapons], equipped: s.equipped, medkit: s.medkit, battery: s.battery, cells: s.cells, bh: s.bh }
+}
+function sanitizeKit(raw: unknown): Kit | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Partial<Kit>
+  const weapons = (Array.isArray(r.weapons) ? [...new Set(r.weapons)].filter((w) => typeof w === 'string' && KIT_WEAPONS.has(w)) : []) as Weapon[]
+  const n = (v: unknown, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(hi, Math.round(v))) : 0)
+  return {
+    weapons,
+    equipped: typeof r.equipped === 'string' && weapons.includes(r.equipped) ? r.equipped : (weapons[0] ?? null),
+    medkit: n(r.medkit, 99),
+    battery: n(r.battery, 99),
+    cells: n(r.cells, 999),
+    bh: n(r.bh, 99),
+  }
+}
+
+/** A fresh floor for an operator arriving with `kit` (weapons, medkits, ammo carry over). */
+export function arriveWorld(floor: MazeFloor, char: CharState, kit: Kit | null): WorldState {
+  const s = newWorld(floor, char)
+  // past the tutorial nobody arrives unarmed: the lift locker always has a pistol
+  const deep = (floor.tier ?? 1) > 1
+  const k = sanitizeKit(kit) ?? (deep ? { weapons: [], equipped: null, medkit: 0, battery: 0, cells: 0, bh: 0 } : null)
+  if (!k) return s
+  if (deep && !k.weapons.includes('pistol')) {
+    k.weapons = ['pistol', ...k.weapons]
+    k.equipped = k.equipped ?? 'pistol'
+  }
+  s.weapons = k.weapons
+  s.equipped = k.equipped
+  s.medkit = k.medkit
+  s.battery = k.battery
+  s.cells = k.cells
+  s.bh = k.bh
+  s.kit = k
+  return s
+}
+
+/** Is this floor open to the operator? (FLOORS without `unlock` always are.) */
+export function floorOpen(floor: MazeFloor, char: CharState): boolean {
+  return !floor.unlock || char.awarded.includes(floor.unlock)
 }
 
 function clone(s: WorldState): WorldState {
@@ -319,6 +413,7 @@ function clone(s: WorldState): WorldState {
     seen: [...s.seen],
     checkpoint: { ...s.checkpoint },
     flags: [...(s.flags ?? [])],
+    sealed: [...(s.sealed ?? [])],
   }
 }
 
@@ -368,6 +463,8 @@ export function sanitizeWorld(floor: MazeFloor, raw: unknown, char: CharState = 
     fwT: int(r.fwT, 0, 99, 0),
     empUsed: r.empUsed === true,
     flags: strs(r.flags),
+    sealed: strs(r.sealed, doorIds),
+    kit: sanitizeKit(r.kit),
   }
   s.equipped = typeof r.equipped === 'string' && s.weapons.includes(r.equipped as Weapon) ? (r.equipped as Weapon) : (s.weapons[0] ?? null)
   if (r.timers && typeof r.timers === 'object') {
@@ -380,7 +477,9 @@ export function sanitizeWorld(floor: MazeFloor, raw: unknown, char: CharState = 
       const hp = int(f.hp, 0, f0.hp, f0.hp)
       const placed = Number.isInteger(f.x) && Number.isInteger(f.y) && !isWall(floor, f.x!, f.y!)
       s.foes[id] = { x: placed ? f.x! : f0.x, y: placed ? f.y! : f0.y, hp, cd: 0, awake: false }
-      if (f0.sh) s.foes[id]!.sh = int(f.sh, 0, f0.sh, f0.sh)
+      // drones can grant shields to anyone, so any foe may carry one
+      if (f0.sh || f.sh) s.foes[id]!.sh = int(f.sh, 0, 999, f0.sh ?? 0)
+      if (f.rs === true) s.foes[id]!.rs = true
     }
   }
   return s
@@ -413,9 +512,17 @@ export function obstructionAt(floor: MazeFloor, x: number, y: number): Obstructi
 /** A closed door or an uncleared obstruction fills this cell. */
 export function isClosed(floor: MazeFloor, s: WorldState, x: number, y: number): boolean {
   const d = doorAt(floor, x, y)
-  if (d && !s.opened.includes(d.id)) return true
+  if (d && (!s.opened.includes(d.id) || s.sealed.includes(d.id))) return true
   const o = obstructionAt(floor, x, y)
   return !!o && !s.cleared.includes(o.id)
+}
+
+/** A hidden grate shows (and can be opened) once SCAN has swept the floor. */
+export const obstructionShown = (s: WorldState, o: ObstructionDef) => !o.hidden || s.scanned
+
+/** A dormant ambusher: on the ceiling, not drawn as a foe and not targetable. */
+export function lurking(floor: MazeFloor, kind: EnemyKind, f: Foe): boolean {
+  return !f.awake && !!foeSpec(floor, kind).ambush
 }
 
 export function solid(floor: MazeFloor, s: WorldState, x: number, y: number): boolean {
@@ -441,7 +548,7 @@ let viewCache: { floor: MazeFloor; key: string; view: WorldView } | null = null
  * obstructions change, so rendering never rebuilds it per frame.
  */
 export function worldView(floor: MazeFloor, s: WorldState): WorldView {
-  const k = `${s.opened.join()}|${s.cleared.join()}|${s.powered.join()}|${s.switched.join()}`
+  const k = `${s.opened.join()}|${s.cleared.join()}|${s.powered.join()}|${s.switched.join()}|${s.sealed.join()}|${s.scanned}`
   if (viewCache && viewCache.floor === floor && viewCache.key === k) return viewCache.view
   const grid = floor.grid.map((row, y) =>
     row
@@ -452,10 +559,20 @@ export function worldView(floor: MazeFloor, s: WorldState): WorldView {
   const open = (x: number, y: number) => grid[y]?.[x] === '.'
   const extra: Decal[] = []
   for (const d of floor.doors ?? []) {
-    if (s.opened.includes(d.id)) continue
-    const powered = d.lock !== 'power' || isPowered(floor, s, d.power)
-    const note =
-      d.lock === 'key' ? `KEY ${d.key ?? '?'}` : d.lock === 'power' ? (powered ? 'POWER OK' : 'NO POWER') : d.lock === 'sealed' ? 'SEALED' : undefined
+    const sealed = s.sealed.includes(d.id)
+    if (s.opened.includes(d.id) && !sealed) continue
+    const powered = !sealed && (d.lock !== 'power' || isPowered(floor, s, d.power))
+    const note = sealed
+      ? 'SEALED'
+      : d.lock === 'key'
+        ? `KEY ${d.key ?? '?'}`
+        : d.lock === 'power'
+          ? powered
+            ? 'POWER OK'
+            : 'NO POWER'
+          : d.lock === 'sealed'
+            ? 'SEALED'
+            : undefined
     for (const side of DIRS) {
       const [dx, dy] = VEC[side]
       if (!open(d.x + dx, d.y + dy)) continue
@@ -468,21 +585,22 @@ export function worldView(floor: MazeFloor, s: WorldState): WorldView {
         lit: d.lit && powered,
         u0: 0.14,
         u1: 0.86,
-        lock: d.lock,
+        lock: sealed ? 'sealed' : d.lock,
         note,
         message: d.message ?? d.label,
       })
     }
   }
   for (const o of floor.obstructions ?? []) {
-    if (s.cleared.includes(o.id)) continue
-    const kind = o.kind === 'tendrils' ? 'tangle' : o.kind
+    if (s.cleared.includes(o.id) || !obstructionShown(s, o)) continue
+    const kind = o.kind === 'tendrils' ? 'tangle' : o.kind === 'collapse' ? 'debris' : o.kind === 'vent' ? 'steam' : o.kind
+    const label = o.kind === 'collapse' ? 'COLLAPSE' : undefined
     for (const side of DIRS) {
       const [dx, dy] = VEC[side]
-      if (open(o.x + dx, o.y + dy)) extra.push({ kind, x: o.x, y: o.y, side })
+      if (open(o.x + dx, o.y + dy)) extra.push({ kind, x: o.x, y: o.y, side, ...(label ? { label } : {}) })
     }
   }
-  const decals = floor.decals.map((d) => (d.kind === 'switch' ? { ...d, on: s.switched.includes(d.id) } : d))
+  const decals = floor.decals.map((d) => (d.kind === 'switch' ? { ...d, on: s.switched.includes(d.id) } : d.kind === 'lift' && d.power ? { ...d, lit: isPowered(floor, s, d.power) } : d))
   const dark = new Set<string>()
   if (floor.zones && floor.sections) {
     const unlit = (x: number, y: number) => {
@@ -563,13 +681,13 @@ export function lineOfFire(floor: MazeFloor, s: WorldState, range = SIGHT): Line
           x,
           y,
           d,
-          obstruction: o && !s.cleared.includes(o.id) ? o : undefined,
+          obstruction: o && !s.cleared.includes(o.id) && obstructionShown(s, o) ? o : undefined,
           door: door && !s.opened.includes(door.id) ? door : undefined,
         },
       }
     }
     const f = foeAt(floor, s, x, y)
-    if (f) foes.push({ ...f, d, x, y })
+    if (f && !lurking(floor, f.kind, f.foe)) foes.push({ ...f, d, x, y })
   }
   return { foes, block: null }
 }
@@ -597,9 +715,9 @@ export type Ahead =
 export function aheadOf(floor: MazeFloor, s: WorldState): Ahead {
   const [x, y] = relCell(s.pos, 1, 0)
   const door = doorAt(floor, x, y)
-  if (door && !s.opened.includes(door.id)) return { kind: 'door', door }
+  if (door && (!s.opened.includes(door.id) || s.sealed.includes(door.id))) return { kind: 'door', door }
   const ob = obstructionAt(floor, x, y)
-  if (ob && !s.cleared.includes(ob.id)) return { kind: 'obstruction', obstruction: ob }
+  if (ob && !s.cleared.includes(ob.id)) return obstructionShown(s, ob) ? { kind: 'obstruction', obstruction: ob } : null
   if (!isWall(floor, x, y)) return null
   const list = decalsOn(floor, x, y, opposite(s.pos.facing))
   const pick =
@@ -617,7 +735,10 @@ export function terminalAt(floor: MazeFloor, x: number, y: number) {
 }
 
 export function checkpointName(floor: MazeFloor, p: MazePos): string {
-  return terminalAt(floor, p.x, p.y)?.name ?? 'ARRIVAL'
+  const t = terminalAt(floor, p.x, p.y)
+  if (t) return t.name
+  const z = zoneAt(floor, p.x, p.y)
+  return z && (p.x !== floor.start.x || p.y !== floor.start.y) ? sectionName(floor, z) : 'ARRIVAL'
 }
 
 // ── goals / oracle ──────────────────────────────────────────────────
@@ -763,7 +884,12 @@ function settle(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
     }
   }
   for (const e of floor.enemies ?? []) {
-    if ((s.foes[e.id]?.hp ?? 1) <= 0) award(`kill:${floor.id}:${e.id}`, foeSpec(floor, e.kind).xp, `${FOES[e.kind].name} DOWN`)
+    if ((s.foes[e.id]?.hp ?? 1) > 0) continue
+    const k = `kill:${floor.id}:${e.id}`
+    const fresh = !s.char.awarded.includes(k)
+    award(k, foeSpec(floor, e.kind).xp, `${FOES[e.kind].name} DOWN`)
+    const r = floor.reward
+    if (fresh && r && r.foe === e.id) ev.push({ t: 'signal', unlock: r.unlock, title: r.title, text: r.text })
   }
   for (const e of ev) if (e.t === 'terminal') award(`term:${floor.id}:${e.id}`, XP_REWARD.terminal, 'TERMINAL LINKED')
   for (const b of floor.beats ?? []) if (goalDone(s, b.when)) award(`beat:${floor.id}:${b.id}`, b.xp, b.label)
@@ -794,7 +920,7 @@ export function bonusXp(floor: MazeFloor, s0: WorldState, key?: string, amount =
 
 /** A fresh copy of the floor for the same operator (XP already paid stays paid). */
 export function restartFloor(floor: MazeFloor, s: WorldState): WorldState {
-  return newWorld(floor, s.char)
+  return arriveWorld(floor, s.char, s.kit)
 }
 
 // ── hacks ───────────────────────────────────────────────────────────
@@ -803,7 +929,7 @@ export const OVERLOAD_DMG = 4
 export const FIREWALL_POOL = 30
 export const FIREWALL_TURNS = 8
 export const LEECH_DMG = 16
-export const EMP_DMG: Readonly<Record<EnemyKind, number>> = { crawler: 12, sentry: 45, warden: 25 }
+export const EMP_DMG: Readonly<Record<EnemyKind, number>> = { crawler: 12, sentry: 45, warden: 25, stalker: 14, drone: 40, archivist: 30 }
 
 /** Why a hack can't be cast right now, or null if it can. */
 export function hackBlocked(floor: MazeFloor, s: WorldState, h: HackId): string | null {
@@ -913,8 +1039,10 @@ function move(floor: MazeFloor, s: WorldState, a: MoveAction, ev: WorldEvent[]) 
       text:
         door && !s.opened.includes(door.id)
           ? `${door.label} IS SHUT. FACE IT AND TAP USE.`
-          : ob && !s.cleared.includes(ob.id)
-            ? ob.message
+          : door && s.sealed.includes(door.id)
+            ? `${door.label} IS SEALED BEHIND YOU. NO WAY BACK.`
+            : ob && !s.cleared.includes(ob.id) && obstructionShown(s, ob)
+              ? ob.message
             : '// FRACTURE WALL. NO PASSAGE.',
     })
     return
@@ -935,6 +1063,22 @@ function move(floor: MazeFloor, s: WorldState, a: MoveAction, ev: WorldEvent[]) 
     ev.push({ t: 'checkpoint', name: t.name })
   }
   tick(floor, s, ev)
+  fireTriggers(floor, s, ev)
+}
+
+/** Seal-behind-you moments: fire once the player is inside the zone and the doorway is clear. */
+function fireTriggers(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
+  for (const t of floor.triggers ?? []) {
+    if (s.flags.includes(t.id) || zoneAt(floor, s.pos.x, s.pos.y) !== t.zone) continue
+    const door = t.seal ? floor.doors?.find((d) => d.id === t.seal) : undefined
+    if (door && (foeAt(floor, s, door.x, door.y) || (s.pos.x === door.x && s.pos.y === door.y))) continue
+    s.flags.push(t.id)
+    if (door && !s.sealed.includes(door.id)) {
+      s.sealed.push(door.id)
+      ev.push({ t: 'seal', id: door.id, label: door.label, text: t.message })
+    } else ev.push({ t: 'msg', text: t.message })
+    if (t.checkpoint) s.checkpoint = { ...t.checkpoint }
+  }
 }
 
 function takePickups(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
@@ -999,6 +1143,10 @@ function interact(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
   }
   if (a.kind === 'door') {
     const d = a.door
+    if (s.sealed.includes(d.id)) {
+      ev.push({ t: 'msg', text: `${d.label} // SEALED BEHIND YOU. THE ONLY WAY IS DOWN.` })
+      return
+    }
     const open = () => {
       s.opened.push(d.id)
       ev.push({ t: 'door', id: d.id, label: d.label })
@@ -1014,7 +1162,15 @@ function interact(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
     return
   }
   if (a.kind === 'obstruction') {
-    ev.push({ t: 'msg', text: a.obstruction.message })
+    const o = a.obstruction
+    if (o.kind === 'grate') {
+      s.cleared.push(o.id)
+      ev.push({ t: 'clear', id: o.id, kind: o.kind, x: o.x, y: o.y })
+      ev.push({ t: 'msg', text: 'YOU PRY THE GRATE LOOSE. A CRAWLSPACE, JUST WIDE ENOUGH.' })
+      tick(floor, s, ev)
+      return
+    }
+    ev.push({ t: 'msg', text: o.message })
     return
   }
   const d = a.decal
@@ -1038,8 +1194,17 @@ function interact(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
       ev.push({ t: 'clear', id: ob.id, kind: ob.kind, x: ob.x, y: ob.y })
     }
   } else if (d.kind === 'lift') {
+    if (d.power && !isPowered(floor, s, d.power)) {
+      ev.push({ t: 'msg', text: `${d.label} // NO POWER. FIND THE BREAKER.` })
+      return
+    }
+    if (d.requires && !goalDone(s, d.requires)) {
+      ev.push({ t: 'msg', text: d.locked ?? `${d.label} // LOCKED.` })
+      return
+    }
     if (!s.flags.includes('lift')) s.flags.push('lift')
-    ev.push({ t: 'lift', text: d.message })
+    if (d.to) ev.push({ t: 'travel', to: d.to, text: d.message })
+    else ev.push({ t: 'lift', text: d.message })
   }
   else if (d.kind === 'case' || d.kind === 'door') ev.push({ t: 'msg', text: d.message })
   else ev.push({ t: 'msg', text: 'NOTHING HERE ANSWERS.' })
@@ -1057,10 +1222,20 @@ function damageFoe(floor: MazeFloor, s: WorldState, h: { id: string; kind: Enemy
   }
   const dealt = Math.min(f.hp, dmg)
   f.hp = Math.max(0, f.hp - dmg)
+  const wasLurking = lurking(floor, h.kind, f)
   f.awake = true
   ev.push({ t: 'hit', id: h.id, kind: h.kind, x: h.x, y: h.y, dmg, ...(blocked ? { blocked } : {}) })
   if (f.hp <= 0) ev.push({ t: 'kill', id: h.id, kind: h.kind, x: h.x, y: h.y })
-  void floor
+  else {
+    if (wasLurking) ev.push({ t: 'ambush', id: h.id, kind: h.kind, x: f.x, y: f.y })
+    const spec = foeSpec(floor, h.kind)
+    if (spec.reshield && !f.rs && f.hp <= spec.hp / 2) {
+      f.rs = true
+      f.sh = Math.max(f.sh ?? 0, spec.reshield)
+      ev.push({ t: 'shieldUp', id: h.id, kind: h.kind, x: f.x, y: f.y, amount: spec.reshield })
+      ev.push({ t: 'msg', text: `${spec.name} REWRITES ITS SHIELD. STRIP IT AGAIN.` })
+    }
+  }
   return dealt
 }
 
@@ -1122,7 +1297,13 @@ function fire(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
               ? 'SHOTS SINK INTO THE TENDRILS. CUT THEM.'
               : ob.kind === 'debris'
                 ? 'TOO SOLID. SOMETHING HOTTER MIGHT BURN IT.'
-                : 'THE BLAST DOOR SHRUGS IT OFF. FIND THE SWITCH.',
+                : ob.kind === 'collapse'
+                  ? 'TONS OF CEILING. NOTHING YOU CARRY MOVES THAT. GO AROUND.'
+                  : ob.kind === 'vent'
+                    ? 'THE STEAM DOES NOT CARE. FIND THE VALVE.'
+                    : ob.kind === 'grate'
+                      ? 'A LOOSE GRATE. FACE IT AND TAP USE.'
+                      : 'THE BLAST DOOR SHRUGS IT OFF. FIND THE SWITCH.',
         })
       } else if (target) ev.push({ t: 'msg', text: `OUT OF RANGE. ${spec.name} REACHES ${spec.range}.` })
     }
@@ -1186,6 +1367,28 @@ function tick(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
       const sees = spec.ranged ? straightSight(floor, s, f.x, f.y, px, py, spec.ranged.range) : false
       if (dist <= spec.aggro || sameZone || sees) f.awake = true
       else continue
+      if (spec.ambush) {
+        // it drops from the ceiling: one beat to react before it strikes
+        ev.push({ t: 'ambush', id: e.id, kind: e.kind, x: f.x, y: f.y })
+        f.cd = Math.max(f.cd, 1)
+        continue
+      }
+    }
+    if (spec.shields && f.cd === 0) {
+      let best: { id: string; f: Foe; kind: EnemyKind } | null = null
+      for (const o of floor.enemies ?? []) {
+        const g = s.foes[o.id]
+        if (!g || o.id === e.id || g.hp <= 0 || (g.sh ?? 0) > 0 || lurking(floor, o.kind, g)) continue
+        if (Math.abs(g.x - f.x) + Math.abs(g.y - f.y) > spec.shields.radius) continue
+        // bosses first, then whoever is closest to you
+        if (!best || (foeSpec(floor, o.kind).boss && !foeSpec(floor, best.kind).boss)) best = { id: o.id, f: g, kind: o.kind }
+      }
+      if (best) {
+        best.f.sh = spec.shields.amount
+        f.cd = spec.every
+        ev.push({ t: 'shieldUp', id: best.id, kind: best.kind, x: best.f.x, y: best.f.y, amount: spec.shields.amount, by: e.id })
+        continue
+      }
     }
     const adjacent = Math.abs(f.x - px) + Math.abs(f.y - py) === 1
     if (adjacent && spec.dmg > 0) {
@@ -1200,7 +1403,7 @@ function tick(floor: MazeFloor, s: WorldState, ev: WorldEvent[]) {
       f.cd = spec.every
       continue
     }
-    if (spec.moves && (spec.moves === 1 || s.turn % 2 === 0) && path?.first && !adjacent) {
+    if (spec.moves && (spec.moves === 1 || s.turn % 2 === 0) && path?.first && !adjacent && !(spec.keepAway && dist <= 2)) {
       const nx = f.x + VEC[path.first][0]
       const ny = f.y + VEC[path.first][1]
       if (!(nx === px && ny === py) && !foeAt(floor, s, nx, ny) && !solid(floor, s, nx, ny)) {

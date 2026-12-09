@@ -59,11 +59,26 @@ export type SwitchDecal = FaceRef & {
   /** Filled in at render time from the world state. */
   on?: boolean
 }
-export type LiftDecal = FaceRef & { kind: 'lift'; label: string; message: string }
+/**
+ * A lift. With `to` it travels to that floor; `power` needs that circuit on, `requires` must hold
+ * (else `locked` is shown). `sign` is the arrow plate on the doors, e.g. "▼ 8".
+ */
+export type LiftDecal = FaceRef & {
+  kind: 'lift'
+  label: string
+  message: string
+  to?: string
+  power?: string
+  requires?: GoalCond
+  locked?: string
+  sign?: string
+  /** Filled in at render time: the lift has power. */
+  lit?: boolean
+}
 /** A sealed display case (glass) with something inside, e.g. a prototype weapon. */
 export type CaseDecal = FaceRef & { kind: 'case'; label: string; lines: readonly string[]; message: string }
 /** Faces of a blocked cell, generated from the world state (debris, tendril tangle, jammed blast door). */
-export type BlockDecal = FaceRef & { kind: 'debris' | 'tangle' | 'blast'; label?: string }
+export type BlockDecal = FaceRef & { kind: 'debris' | 'tangle' | 'blast' | 'steam' | 'grate'; label?: string }
 export type Decal =
   | DoorDecal
   | TerminalDecal
@@ -91,8 +106,21 @@ export type DoorDef = {
   lit?: boolean
   message?: string
 }
-export type ObstructionKind = 'debris' | 'tendrils' | 'blast'
-export type ObstructionDef = { id: string; x: number; y: number; kind: ObstructionKind; message: string }
+/**
+ * debris: the laser burns it. tendrils: the chainsaw cuts them. blast: a switch opens it.
+ * collapse: never clears, go around. vent: scalding steam until a valve switch shuts it.
+ * grate: a vent grate; with `hidden` it is plain wall until SCAN shows it, then USE opens it.
+ */
+export type ObstructionKind = 'debris' | 'tendrils' | 'blast' | 'collapse' | 'vent' | 'grate'
+export type ObstructionDef = { id: string; x: number; y: number; kind: ObstructionKind; message: string; hidden?: boolean }
+/**
+ * Fires once when the player stands in `zone` (and the `seal` door cell is clear): seals that door
+ * behind them for good and moves the checkpoint to `checkpoint` so a death can't strand them.
+ * Sets the flag `id`.
+ */
+export type TriggerDef = { id: string; zone: string; seal?: string; checkpoint?: MazePos; message: string }
+/** A song or ARCHIVE item a boss kill recovers (ids from src/data/album.ts UNLOCKS). */
+export type FloorReward = { foe: string; unlock: string; title: string; text: string }
 export type ItemKind =
   | 'medkit'
   | 'battery'
@@ -109,7 +137,7 @@ export type ItemKind =
   | 'scan'
   | 'ram'
 export type PickupDef = { id: string; x: number; y: number; item: ItemKind; key?: string; amount?: number }
-export type EnemyKind = 'crawler' | 'sentry' | 'warden'
+export type EnemyKind = 'crawler' | 'sentry' | 'warden' | 'stalker' | 'drone' | 'archivist'
 export type EnemyDef = { id: string; x: number; y: number; kind: EnemyKind }
 export type GoalCond =
   | { opened: string }
@@ -153,6 +181,10 @@ export type MazeFloor = {
   beats?: readonly XpBeat[]
   /** Enemy scaling tier. 1 = base stats (the tutorial); later floors raise it. */
   tier?: number
+  /** XP award key (CharState.awarded) that unseals this floor, e.g. "kill:sublevel-7:warden". */
+  unlock?: string
+  triggers?: readonly TriggerDef[]
+  reward?: FloorReward
 }
 
 /** A story beat worth XP the first time its condition holds. */

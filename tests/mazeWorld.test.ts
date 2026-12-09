@@ -235,7 +235,12 @@ assert.ok(cp.ev.some((e) => e.t === 'checkpoint' && e.name === 'NODE 42'))
 assert.deepEqual([cp.s.checkpoint.x, cp.s.checkpoint.y], [8, 9])
 
 // lift and sealed things
-assert.ok(run(place(newWorld(F), at(15, 16, 'E')), { t: 'use' }).ev.some((e) => e.t === 'lift' && /SUBLEVEL 8 — SEALED/.test(e.text)))
+assert.ok(/WARDEN/.test(texts(run(place(newWorld(F), at(15, 16, 'E')), { t: 'use' }).ev)), 'the lift is locked while the WARDEN lives')
+{
+  const w = newWorld(F)
+  const down = run(place({ ...w, foes: { ...w.foes, warden: { ...w.foes.warden!, hp: 0 } } }, at(15, 16, 'E')), { t: 'use' })
+  assert.ok(down.ev.some((e) => e.t === 'travel' && e.to === 'sublevel-8'), 'with the WARDEN dead the lift descends to SUBLEVEL 8')
+}
 assert.match(texts(run(place(newWorld(F), at(10, 3, 'N')), { t: 'use' }).ev), /DEPTH CLEARANCE REQUIRED/)
 assert.ok(!run(place(newWorld(F), at(8, 9, 'N')), { t: 'use' }).ev.some((e) => e.t === 'msg'), 'terminal opens a game, no text')
 assert.ok(run(place(newWorld(F), at(8, 9, 'N')), { t: 'use' }).ev.some((e) => e.t === 'terminal'))

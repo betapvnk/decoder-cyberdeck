@@ -23,7 +23,7 @@ export type FxSpec =
 type Live = { spec: FxSpec; t0: number; dur: number; seed: number }
 
 const DUR: Record<FxSpec['kind'], number> = {
-  tracer: 240,
+  tracer: 360,
   laser: 260,
   beam: 520,
   orb: 260,
@@ -117,32 +117,85 @@ export class MazeFx {
       case 'tracer': {
         const [ax, ay] = spec.a
         const [bx, by] = spec.b
-        // muzzle star
-        if (p < 0.5) {
-          ctx.fillStyle = c(1 - p * 2)
+        const dx = bx - ax
+        const dy = by - ay
+        const len = Math.hypot(dx, dy) || 1
+        const nx = -dy / len
+        const ny = dx / len
+        // muzzle star plus a short flash cone
+        if (p < 0.45) {
+          const k = 1 - p / 0.45
+          ctx.fillStyle = c(k)
           ctx.beginPath()
-          for (let i = 0; i < 10; i++) {
-            const ang = (i / 10) * Math.PI * 2
-            const rr = i % 2 ? 5 : 18 * (1 - p)
+          for (let i = 0; i < 12; i++) {
+            const ang = (i / 12) * Math.PI * 2
+            const rr = i % 2 ? 5 : 22 * k
             ctx.lineTo(ax + Math.cos(ang) * rr, ay + Math.sin(ang) * rr)
           }
           ctx.fill()
+          ctx.beginPath()
+          ctx.moveTo(ax + nx * 6, ay + ny * 6)
+          ctx.lineTo(ax + dx * 0.12, ay + dy * 0.12)
+          ctx.lineTo(ax - nx * 6, ay - ny * 6)
+          ctx.fillStyle = c(0.35 * k)
+          ctx.fill()
         }
-        // faint trail plus a short streak travelling down the line
-        ctx.strokeStyle = c(0.4 * (1 - p))
-        ctx.lineWidth = 1.5
+        // the trail: a soft glow under a thin core, fading from the muzzle out
+        const t0 = Math.min(1, p * 2.2)
+        const t1 = Math.max(0, t0 - 0.6)
+        const tail = 1 - p
+        ctx.lineCap = 'round'
+        ctx.shadowColor = c(1)
+        ctx.shadowBlur = 10
+        ctx.strokeStyle = c(0.4 * tail)
+        ctx.lineWidth = 8
+        ctx.beginPath()
+        ctx.moveTo(ax + dx * t1, ay + dy * t1)
+        ctx.lineTo(ax + dx * t0, ay + dy * t0)
+        ctx.stroke()
+        ctx.shadowBlur = 0
+        ctx.strokeStyle = c(0.45 * tail)
+        ctx.lineWidth = 1.2
         ctx.beginPath()
         ctx.moveTo(ax, ay)
-        ctx.lineTo(bx, by)
+        ctx.lineTo(ax + dx * t0, ay + dy * t0)
         ctx.stroke()
-        const t0 = Math.min(1, p * 1.6)
-        const t1 = Math.max(0, t0 - 0.35)
-        ctx.strokeStyle = c(0.95)
+        ctx.strokeStyle = c(1)
         ctx.lineWidth = 3
         ctx.beginPath()
-        ctx.moveTo(ax + (bx - ax) * t1, ay + (by - ay) * t1)
-        ctx.lineTo(ax + (bx - ax) * t0, ay + (by - ay) * t0)
+        ctx.moveTo(ax + dx * Math.max(t1, t0 - 0.3), ay + dy * Math.max(t1, t0 - 0.3))
+        ctx.lineTo(ax + dx * t0, ay + dy * t0)
         ctx.stroke()
+        // bright slug at the head
+        if (t0 < 1) {
+          const hx = ax + dx * t0
+          const hy = ay + dy * t0
+          ctx.fillStyle = c(1)
+          ctx.beginPath()
+          ctx.moveTo(hx + (dx / len) * 6, hy + (dy / len) * 6)
+          ctx.lineTo(hx + nx * 2.5, hy + ny * 2.5)
+          ctx.lineTo(hx - (dx / len) * 10, hy - (dy / len) * 10)
+          ctx.lineTo(hx - nx * 2.5, hy - ny * 2.5)
+          ctx.fill()
+        } else {
+          // impact: a spark burst and a ring where it lands
+          const q = Math.min(1, (p - 1 / 2.2) / (1 - 1 / 2.2))
+          ctx.strokeStyle = c(1 - q)
+          ctx.lineWidth = 1.5
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2 + 0.3
+            const r0 = 3 + q * 6
+            const r1 = 6 + q * 16
+            ctx.beginPath()
+            ctx.moveTo(bx + Math.cos(ang) * r0, by + Math.sin(ang) * r0)
+            ctx.lineTo(bx + Math.cos(ang) * r1, by + Math.sin(ang) * r1)
+            ctx.stroke()
+          }
+          ctx.beginPath()
+          ctx.arc(bx, by, 4 + q * 12, 0, Math.PI * 2)
+          ctx.stroke()
+        }
+        ctx.lineCap = 'butt'
         break
       }
       case 'laser': {

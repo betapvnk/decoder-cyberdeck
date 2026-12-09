@@ -55,6 +55,13 @@ export const SHARD_CACHES: Readonly<Record<string, readonly { x: number; y: numb
     { x: 13, y: 12, amount: 6 }, // D: dark ring
     { x: 13, y: 17, amount: 6 }, // E: warden arena
   ],
+  'sublevel-8': [
+    { x: 10, y: 18, amount: 4 }, // A: relay room
+    { x: 15, y: 15, amount: 5 }, // B: stores behind the tendrils
+    { x: 3, y: 10, amount: 6 }, // C: the hidden crawlspace
+    { x: 14, y: 5, amount: 6 }, // D: the lower loop
+    { x: 19, y: 12, amount: 7 }, // E: the archive floor
+  ],
 }
 
 export function cacheId(floorId: string, x: number, y: number): string {

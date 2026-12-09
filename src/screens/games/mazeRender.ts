@@ -21,7 +21,7 @@ export type RenderOpts = {
   world?: RenderWorld
 }
 
-export type SpriteKind = 'crawler' | 'sentry' | 'warden' | 'item'
+export type SpriteKind = 'crawler' | 'sentry' | 'warden' | 'stalker' | 'drone' | 'archivist' | 'item'
 export type Sprite = {
   id: string
   x: number
@@ -36,6 +36,8 @@ export type Sprite = {
   shield?: boolean
   /** Frozen by OVERLOAD / EMP. */
   stun?: boolean
+  /** A STALKER still curled up on the ceiling. */
+  lurk?: boolean
 }
 export type RenderWorld = {
   /** Cell sits in an unpowered section. */
@@ -424,6 +426,8 @@ function drawFace(
     if (d.kind === 'debris') drawDebris(ctx, map, key, alpha, scale, o)
     if (d.kind === 'tangle') drawTangle(ctx, map, key, alpha, scale, o)
     if (d.kind === 'blast') drawBlast(ctx, map, alpha, scale, front, o, seg)
+    if (d.kind === 'steam') drawSteam(ctx, map, key, alpha, scale, front, o, seg)
+    if (d.kind === 'grate') drawGrate(ctx, map, alpha, scale, front, o, seg)
   }
 }
 
@@ -1040,8 +1044,10 @@ function drawLift(
   poly(ctx, faceRect(map, 0.34, -0.47, 0.66, -0.39))
   ctx.strokeStyle = o.rgba(a * 0.7)
   ctx.stroke()
-  faceText(ctx, map, 0.5, -0.43, '▼ 8', 0.05, a, front, o, 'center', 3.5)
+  const live = d.lit !== false
+  faceText(ctx, map, 0.5, -0.43, d.sign ?? '▼', 0.05, live ? a : a * 0.35, front, o, 'center', 3.5)
   faceText(ctx, map, 0.5, 0.02, d.label, 0.07, a * 0.8, front, o, 'center', 4)
+  if (!live) faceText(ctx, map, 0.5, 0.12, 'NO POWER', 0.045, a * 0.6, front, o, 'center', 3.5)
   // call buttons
   seg(0.88, -0.02, 0.92, -0.02, a, 2)
   seg(0.88, 0.04, 0.92, 0.04, a * 0.5, 2)
@@ -1143,6 +1149,67 @@ function drawDebris(ctx: CanvasRenderingContext2D, map: FaceMap, key: string, al
   if (scale > 60) faceText(ctx, map, 0.5, 0.42, '// COLLAPSE', 0.04, alpha * 0.6, false, o, 'center', 3)
 }
 
+/** A scalding steam vent filling the passage: plumes, a hazard band, a warning plate. */
+function drawSteam(ctx: CanvasRenderingContext2D, map: FaceMap, key: string, alpha: number, scale: number, front: boolean, o: RenderOpts, seg: Seg) {
+  const r = rng(hash(key + 'steam'))
+  ctx.save()
+  poly(ctx, faceRect(map, 0, -0.5, 1, 0.5))
+  ctx.clip()
+  ctx.fillStyle = o.rgba(0.05)
+  ctx.fill()
+  // broken pipe across the top, venting
+  seg(0, -0.4, 1, -0.4, alpha * 0.8, 2)
+  seg(0, -0.34, 1, -0.34, alpha * 0.5)
+  const n = scale > 80 ? 9 : 5
+  const drift = o.blink * 0.04
+  for (let i = 0; i < n; i++) {
+    const u0 = 0.06 + (i / n) * 0.9 + (r() - 0.5) * 0.04
+    const pts: [number, number][] = []
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12
+      pts.push([u0 + Math.sin(t * 7 + i * 1.7 + drift * 20) * 0.035 * (0.4 + t), -0.34 + t * 0.84])
+    }
+    facePath(ctx, map, pts)
+    ctx.strokeStyle = o.rgba(alpha * (0.22 + r() * 0.3))
+    ctx.lineWidth = 1 + r() * 1.6
+    ctx.stroke()
+  }
+  // condensed curls
+  for (let i = 0; i < 7; i++) {
+    const c = map(0.1 + r() * 0.8, -0.2 + r() * 0.6)
+    ctx.beginPath()
+    ctx.arc(c[0], c[1], Math.max(2, scale * (0.02 + r() * 0.03)), r() * 3, r() * 3 + 3.6)
+    ctx.strokeStyle = o.rgba(alpha * 0.35)
+    ctx.lineWidth = 1
+    ctx.stroke()
+  }
+  ctx.restore()
+  for (let i = 0; i < 8; i++) seg(0.06 + i * 0.11, -0.46, 0.12 + i * 0.11, -0.36, alpha * 0.55, 1.3)
+  if (scale > 34) faceText(ctx, map, 0.5, 0.02, '!! STEAM !!', 0.06, Math.min(1, alpha * 1.1), front, o, 'center', 3.5)
+}
+
+/** A loose vent grate low on the wall: only drawn once SCAN has shown it. */
+function drawGrate(ctx: CanvasRenderingContext2D, map: FaceMap, alpha: number, scale: number, front: boolean, o: RenderOpts, seg: Seg) {
+  const a = Math.min(1, alpha * 1.2)
+  poly(ctx, faceRect(map, 0.2, 0.08, 0.8, 0.46))
+  ctx.fillStyle = '#000'
+  ctx.fill()
+  ctx.strokeStyle = o.rgba(a)
+  ctx.lineWidth = scale > 100 ? 2 : 1.2
+  ctx.stroke()
+  for (let i = 1; i < 7; i++) seg(0.23, 0.08 + i * 0.054, 0.77, 0.08 + i * 0.054, a * 0.6)
+  for (const [u, v] of [[0.24, 0.12], [0.76, 0.12], [0.24, 0.42], [0.76, 0.42]] as const) {
+    const p = map(u, v)
+    ctx.beginPath()
+    ctx.arc(p[0], p[1], Math.max(1, scale * 0.01), 0, Math.PI * 2)
+    ctx.fillStyle = o.rgba(a * 0.8)
+    ctx.fill()
+  }
+  // one corner already bent out
+  seg(0.72, 0.42, 0.84, 0.5, a, 1.5)
+  if (scale > 34) faceText(ctx, map, 0.5, 0.0, 'LOOSE GRATE // USE', 0.045, a * 0.9, front, o, 'center', 3.5)
+}
+
 /** A choking tangle of biomechanical tendrils filling the passage. */
 function drawTangle(ctx: CanvasRenderingContext2D, map: FaceMap, key: string, alpha: number, scale: number, o: RenderOpts) {
   const r = rng(hash(key + 'tangle'))
@@ -1208,6 +1275,7 @@ function drawSprite(ctx: CanvasRenderingContext2D, sp: Sprite, base: Pt, S: numb
   ctx.lineJoin = 'round'
   const [bx, by] = base
   if (sp.kind === 'item') drawPickup(ctx, sp, bx, by, S, alpha, o)
+  else if (sp.lurk) drawFoe(ctx, sp, bx, by, S, alpha, o)
   else {
     // glitch: a faint offset ghost and a jittered main body
     const r = rng(hash(sp.id) + o.blink * 7919)
@@ -1226,14 +1294,15 @@ function drawSprite(ctx: CanvasRenderingContext2D, sp: Sprite, base: Pt, S: numb
       ctx.lineTo(bx + S * 0.12 + jx * 4, y)
       ctx.stroke()
     }
-    const top = by - S * (sp.kind === 'warden' ? 1.02 : sp.kind === 'sentry' ? 0.82 : 0.42)
+    const top = by - S * FOE_TOP[sp.kind]
     if (sp.shield) {
-      // a faint hex-dashed bubble around the boss
+      // a faint hex-dashed bubble around whatever carries a shield
+      const hgt = by - top
       ctx.setLineDash([4, 3])
       ctx.strokeStyle = o.rgba(alpha * 0.55)
       ctx.lineWidth = 1.2
       ctx.beginPath()
-      ctx.ellipse(bx, by - S * 0.52, S * 0.48, S * 0.56, 0, 0, Math.PI * 2)
+      ctx.ellipse(bx, by - hgt * 0.5, Math.max(S * 0.3, hgt * 0.5), hgt * 0.58, 0, 0, Math.PI * 2)
       ctx.stroke()
       ctx.setLineDash([])
     }
@@ -1261,6 +1330,8 @@ function drawSprite(ctx: CanvasRenderingContext2D, sp: Sprite, base: Pt, S: numb
   }
   ctx.restore()
 }
+
+const FOE_TOP: Record<SpriteKind, number> = { crawler: 0.42, sentry: 0.82, warden: 1.02, stalker: 0.62, drone: 0.8, archivist: 1.08, item: 0.4 }
 
 function strokeFill(ctx: CanvasRenderingContext2D, o: RenderOpts, a: number, width = 1.2) {
   ctx.fillStyle = '#000'
@@ -1374,6 +1445,12 @@ function drawFoe(ctx: CanvasRenderingContext2D, sp: Sprite, bx: number, by: numb
       ctx.strokeStyle = o.rgba(a * 0.7)
       ctx.stroke()
     }
+  } else if (sp.kind === 'stalker') {
+    drawStalker(ctx, sp, bx, by, S, a, lw, o)
+  } else if (sp.kind === 'drone') {
+    drawDrone(ctx, sp, bx, by, S, a, lw, o)
+  } else if (sp.kind === 'archivist') {
+    drawArchivist(ctx, sp, bx, by, S, a, lw, o)
   } else {
     // WARDEN: digitigrade legs, ribcage torso, long claws, elongated head
     ctx.strokeStyle = o.rgba(a)
@@ -1463,6 +1540,280 @@ function drawFoe(ctx: CanvasRenderingContext2D, sp: Sprite, bx: number, by: numb
     ctx.lineWidth = 2
     ctx.stroke()
   }
+}
+
+/** STALKER: a long, starved thing. Curled on the ceiling until it drops, then low and all limbs. */
+function drawStalker(ctx: CanvasRenderingContext2D, sp: Sprite, bx: number, by: number, S: number, a: number, lw: number, o: RenderOpts) {
+  const stroke = (al: number, w = lw) => {
+    ctx.strokeStyle = o.rgba(al)
+    ctx.lineWidth = w
+    ctx.stroke()
+  }
+  if (sp.lurk) {
+    // hanging from the ceiling: a curled husk on a root of tendrils, one dim eye
+    const cy = by - S * 0.98
+    const al = a * 0.5
+    for (const dx of [-0.12, -0.04, 0.05, 0.13]) {
+      ctx.beginPath()
+      ctx.moveTo(bx + S * dx * 1.6, cy)
+      ctx.quadraticCurveTo(bx + S * dx * 0.4, cy + S * 0.08, bx + S * dx * 0.5, cy + S * 0.14)
+      stroke(al * 0.8, 1)
+    }
+    ctx.beginPath()
+    ctx.ellipse(bx, cy + S * 0.22, S * 0.1, S * 0.12, 0.2, 0, Math.PI * 2)
+    strokeFill(ctx, o, al, lw)
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath()
+      ctx.ellipse(bx, cy + S * (0.14 + i * 0.045), S * (0.08 - i * 0.008), S * 0.012, 0.2, 0, Math.PI * 2)
+      stroke(al * 0.6, 1)
+    }
+    // folded limbs
+    for (const side of [-1, 1]) {
+      pl(ctx, [
+        [bx + side * S * 0.06, cy + S * 0.16],
+        [bx + side * S * 0.18, cy + S * 0.22],
+        [bx + side * S * 0.1, cy + S * 0.32],
+        [bx + side * S * 0.15, cy + S * 0.36],
+      ])
+      stroke(al * 0.8, 1)
+    }
+    ctx.fillStyle = o.rgba(al * (o.blink ? 0.9 : 0.4))
+    ctx.fillRect(bx - 1, cy + S * 0.3, 2.5, 2.5)
+    return
+  }
+  // a tendril still tying it to the ceiling it fell from
+  ctx.beginPath()
+  ctx.moveTo(bx + S * 0.04, by - S)
+  ctx.bezierCurveTo(bx + S * 0.16, by - S * 0.8, bx - S * 0.08, by - S * 0.7, bx + S * 0.02, by - S * 0.5)
+  stroke(a * 0.35, 1)
+  // long arms planted far forward, elbows high
+  for (const side of [-1, 1]) {
+    pl(ctx, [
+      [bx + side * S * 0.08, by - S * 0.42],
+      [bx + side * S * 0.3, by - S * 0.56],
+      [bx + side * S * 0.36, by - S * 0.2],
+      [bx + side * S * 0.3, by],
+    ])
+    stroke(a, lw * 1.1)
+    for (let c = 0; c < 3; c++) {
+      pl(ctx, [
+        [bx + side * S * 0.3, by],
+        [bx + side * S * (0.24 + c * 0.06), by + S * 0.02],
+      ])
+      stroke(a * 0.7, 1)
+    }
+    // hind legs folded under
+    pl(ctx, [
+      [bx + side * S * 0.06, by - S * 0.24],
+      [bx + side * S * 0.2, by - S * 0.32],
+      [bx + side * S * 0.14, by - S * 0.04],
+      [bx + side * S * 0.2, by],
+    ])
+    stroke(a * 0.8)
+  }
+  // hunched spine, ribbed
+  ctx.beginPath()
+  ctx.moveTo(bx, by - S * 0.22)
+  ctx.quadraticCurveTo(bx - S * 0.02, by - S * 0.62, bx + S * 0.02, by - S * 0.5)
+  stroke(a, lw * 1.2)
+  for (let i = 0; i < 5; i++) {
+    const y = by - S * (0.28 + i * 0.06)
+    pl(ctx, [
+      [bx - S * (0.1 - i * 0.01), y + S * 0.02],
+      [bx, y],
+      [bx + S * (0.1 - i * 0.01), y + S * 0.02],
+    ])
+    stroke(a * 0.6, 1)
+  }
+  // smooth eyeless head thrust forward, a lit mouth
+  ctx.beginPath()
+  ctx.ellipse(bx, by - S * 0.5, S * 0.09, S * 0.12, 0, 0, Math.PI * 2)
+  strokeFill(ctx, o, a, lw * 1.1)
+  pl(ctx, [
+    [bx - S * 0.05, by - S * 0.44],
+    [bx, by - S * 0.41],
+    [bx + S * 0.05, by - S * 0.44],
+  ])
+  stroke(sp.awake ? 1 : 0.4, 2)
+}
+
+/** MEND DRONE: a hovering maintenance unit gone wrong. Rotors, a lens, a projector, a fleshy cable. */
+function drawDrone(ctx: CanvasRenderingContext2D, sp: Sprite, bx: number, by: number, S: number, a: number, lw: number, o: RenderOpts) {
+  const cy = by - S * (0.56 + (o.blink ? 0.02 : 0))
+  const stroke = (al: number, w = lw) => {
+    ctx.strokeStyle = o.rgba(al)
+    ctx.lineWidth = w
+    ctx.stroke()
+  }
+  // dangling umbilical, a little too organic
+  ctx.beginPath()
+  ctx.moveTo(bx, cy + S * 0.08)
+  ctx.bezierCurveTo(bx - S * 0.08, cy + S * 0.2, bx + S * 0.1, cy + S * 0.28, bx - S * 0.02, cy + S * 0.4)
+  stroke(a * 0.55, 1.2)
+  for (let i = 1; i < 4; i++) {
+    const p = cy + S * (0.1 + i * 0.075)
+    ctx.beginPath()
+    ctx.ellipse(bx + Math.sin(i * 1.7) * S * 0.03, p, S * 0.02, S * 0.01, 0, 0, Math.PI * 2)
+    stroke(a * 0.45, 1)
+  }
+  // rotor arms
+  for (const side of [-1, 1]) {
+    pl(ctx, [
+      [bx + side * S * 0.1, cy - S * 0.02],
+      [bx + side * S * 0.24, cy - S * 0.08],
+    ])
+    stroke(a * 0.9)
+    ctx.beginPath()
+    ctx.ellipse(bx + side * S * 0.24, cy - S * 0.1, S * 0.1, S * 0.022, 0, 0, Math.PI * 2)
+    stroke(a * 0.7, 1)
+    pl(ctx, [
+      [bx + side * S * (0.24 - (o.blink ? 0.08 : -0.08)), cy - S * 0.1],
+      [bx + side * S * (0.24 + (o.blink ? 0.08 : -0.08)), cy - S * 0.1],
+    ])
+    stroke(a * 0.5, 1)
+  }
+  // hex body
+  const hex: [number, number][] = []
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + Math.PI / 6
+    hex.push([bx + Math.cos(ang) * S * 0.13, cy + Math.sin(ang) * S * 0.09])
+  }
+  pl(ctx, hex, true)
+  strokeFill(ctx, o, a, lw * 1.1)
+  // lens and a projector fin
+  ctx.beginPath()
+  ctx.arc(bx, cy, S * 0.045, 0, Math.PI * 2)
+  ctx.fillStyle = o.rgba(sp.awake ? 0.9 : 0.3)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.arc(bx, cy, S * 0.07, 0, Math.PI * 2)
+  stroke(a * 0.6, 1)
+  pl(ctx, [
+    [bx - S * 0.05, cy + S * 0.09],
+    [bx, cy + S * 0.15],
+    [bx + S * 0.05, cy + S * 0.09],
+  ])
+  stroke(a * 0.8)
+  // a little + on its back: it was built to heal
+  pl(ctx, [
+    [bx - S * 0.02, cy - S * 0.13],
+    [bx + S * 0.02, cy - S * 0.13],
+  ])
+  stroke(a * 0.7, 1)
+  pl(ctx, [
+    [bx, cy - S * 0.15],
+    [bx, cy - S * 0.11],
+  ])
+  stroke(a * 0.7, 1)
+}
+
+/** ARCHIVIST: a tall, stooped keeper built from storage drawers, cables for a cloak, a tape-reel face. */
+function drawArchivist(ctx: CanvasRenderingContext2D, sp: Sprite, bx: number, by: number, S: number, a: number, lw: number, o: RenderOpts) {
+  const stroke = (al: number, w = lw) => {
+    ctx.strokeStyle = o.rgba(al)
+    ctx.lineWidth = w
+    ctx.stroke()
+  }
+  // cable cloak trailing on the floor
+  const r = rng(hash(sp.id + 'cloak'))
+  for (let i = 0; i < 11; i++) {
+    const u = -0.2 + (i / 10) * 0.4
+    ctx.beginPath()
+    ctx.moveTo(bx + S * u * 0.7, by - S * 0.62)
+    ctx.quadraticCurveTo(bx + S * u * 1.2, by - S * 0.3, bx + S * (u * 1.4 + (r() - 0.5) * 0.08), by)
+    stroke(a * (0.3 + r() * 0.35), 1)
+  }
+  // stacked drawer torso, slightly askew
+  for (let i = 0; i < 4; i++) {
+    const y0 = by - S * (0.86 - i * 0.07)
+    const wdt = S * (0.17 - i * 0.012)
+    const sk = (i % 2 ? 1 : -1) * S * 0.012
+    pl(ctx, [
+      [bx - wdt + sk, y0],
+      [bx + wdt + sk, y0],
+      [bx + wdt + sk, y0 + S * 0.06],
+      [bx - wdt + sk, y0 + S * 0.06],
+    ], true)
+    strokeFill(ctx, o, a * 0.95, lw)
+    pl(ctx, [
+      [bx - S * 0.03 + sk, y0 + S * 0.03],
+      [bx + S * 0.03 + sk, y0 + S * 0.03],
+    ])
+    stroke(a * 0.7, 1.4)
+  }
+  // one drawer hangs open, spilling ribbon
+  ctx.beginPath()
+  ctx.moveTo(bx + S * 0.15, by - S * 0.63)
+  ctx.bezierCurveTo(bx + S * 0.3, by - S * 0.55, bx + S * 0.12, by - S * 0.35, bx + S * 0.26, by - S * 0.18)
+  stroke(a * 0.6, 1)
+  // shoulders, a long index claw and a cradling arm
+  pl(ctx, [
+    [bx - S * 0.26, by - S * 0.86],
+    [bx, by - S * 0.9],
+    [bx + S * 0.26, by - S * 0.86],
+  ])
+  stroke(a, lw * 1.3)
+  pl(ctx, [
+    [bx + S * 0.26, by - S * 0.86],
+    [bx + S * 0.36, by - S * 0.6],
+    [bx + S * 0.3, by - S * 0.38],
+    [bx + S * 0.34, by - S * 0.16],
+  ])
+  stroke(a, lw)
+  pl(ctx, [
+    [bx - S * 0.26, by - S * 0.86],
+    [bx - S * 0.34, by - S * 0.66],
+    [bx - S * 0.16, by - S * 0.56],
+  ])
+  stroke(a, lw)
+  // a little disc it holds close
+  ctx.beginPath()
+  ctx.arc(bx - S * 0.14, by - S * 0.56, S * 0.04, 0, Math.PI * 2)
+  stroke(a * 0.9, 1)
+  // neck vertebrae and the tape-reel head
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath()
+    ctx.ellipse(bx + S * 0.02 * i, by - S * (0.92 + i * 0.03), S * 0.03, S * 0.012, 0, 0, Math.PI * 2)
+    stroke(a * 0.8, 1)
+  }
+  const hx = bx + S * 0.06
+  const hy = by - S * 1.0
+  pl(ctx, [
+    [hx - S * 0.14, hy - S * 0.05],
+    [hx + S * 0.14, hy - S * 0.07],
+    [hx + S * 0.12, hy + S * 0.05],
+    [hx - S * 0.12, hy + S * 0.06],
+  ], true)
+  strokeFill(ctx, o, a, lw * 1.1)
+  const spin = o.blink * 1.3
+  for (const side of [-1, 1]) {
+    const cx = hx + side * S * 0.065
+    ctx.beginPath()
+    ctx.arc(cx, hy, S * 0.035, 0, Math.PI * 2)
+    stroke(a, lw)
+    for (let k = 0; k < 3; k++) {
+      const ang = spin + (k / 3) * Math.PI * 2
+      pl(ctx, [
+        [cx, hy],
+        [cx + Math.cos(ang) * S * 0.03, hy + Math.sin(ang) * S * 0.03],
+      ])
+      stroke(a * 0.7, 1)
+    }
+  }
+  pl(ctx, [
+    [hx - S * 0.03, hy + S * 0.035],
+    [hx + S * 0.03, hy + S * 0.035],
+  ])
+  stroke(sp.awake ? 1 : 0.4, 2)
+  // a halo of loose glyph fragments
+  ctx.font = `${Math.max(7, Math.round(S * 0.05))}px "Share Tech Mono", ui-monospace, monospace`
+  ctx.textAlign = 'center'
+  ctx.fillStyle = o.rgba(a * 0.55)
+  const frags = ['0x', '//', '∆', '01', 'mX']
+  frags.forEach((t, i) => {
+    const ang = (i / frags.length) * Math.PI * 2 + spin * 0.3
+    ctx.fillText(t, hx + Math.cos(ang) * S * 0.24, hy - S * 0.02 + Math.sin(ang) * S * 0.1)
+  })
 }
 
 const PICKUP_LABEL: Record<string, string> = {
@@ -1659,6 +2010,16 @@ function drawViewmodel(ctx: CanvasRenderingContext2D, weapon: string, o: RenderO
     for (let i = 0; i < 5; i++) line([[36 + i * 4, -44 + i * 4.5], [46 + i * 4, -48 + i * 4.5]], 0.55)
     ring(1, -92, 5, 3, -0.8, 1)
     line([[3, -96], [6, -100]], 0.9, 2)
+    // top rail, rear sight, ejection port, a status LED and the trigger guard
+    line([[-3, -95], [9, -99], [60, -41]], 0.55)
+    line([[52, -50], [57, -54], [60, -48]], 0.85, 1.4)
+    shape([[22, -66], [32, -70], [38, -62], [28, -58]], 0.7, 1)
+    line([[46, -22], [40, -6], [56, -2], [60, -14]], 0.6)
+    const [lx, ly] = P(48, -30)
+    ctx.beginPath()
+    ctx.arc(lx, ly, 1.8 * u, 0, Math.PI * 2)
+    ctx.fillStyle = o.rgba(o.blink ? 1 : 0.4)
+    ctx.fill()
     hand()
   } else if (weapon === 'chainsaw') {
     // engine block with a top handle, a long bar and its teeth
@@ -1677,6 +2038,12 @@ function drawViewmodel(ctx: CanvasRenderingContext2D, weapon: string, o: RenderO
       line([[rx, ry], [rx + 5, ry - 1], [rx + 1, ry + 5]], 0.85)
     }
     ring(-20, -119, 7, 4, -1, 0.9)
+    // exhaust grille, pull-cord ring, fuel cap and a cable into the glove
+    for (let i = 0; i < 4; i++) line([[70 + i * 6, -62 + i * 8], [78 + i * 6, -66 + i * 8]], 0.6)
+    ring(88, -34, 7, 5, 0.4, 0.8, false)
+    line([[88, -34], [72, -40]], 0.5)
+    ring(40, -60, 4, 3, 0, 0.8)
+    line([[94, -10], [104, 8], [96, 18]], 0.45)
     hand()
   } else if (weapon === 'laser') {
     shape([[20, -46], [76, -68], [104, 0], [38, 16]])
@@ -1686,6 +2053,11 @@ function drawViewmodel(ctx: CanvasRenderingContext2D, weapon: string, o: RenderO
     ring(68, -75, 4, 4, 0, 1, false)
     line([[46, -36], [84, -50]], 0.5)
     line([[52, -24], [90, -38]], 0.5)
+    // heat-sink fins along the barrel, a charge gauge and the power cable
+    for (let i = 0; i < 4; i++) line([[16 + i * 8, -84 + i * 12], [26 + i * 8, -90 + i * 12]], 0.55)
+    shape([[56, -54], [74, -60], [78, -52], [60, -46]], 0.7, 1)
+    for (let i = 0; i < 4; i++) line([[59 + i * 4, -53 + i * -1.4], [59 + i * 4, -49 + i * -1.4]], i < 3 ? 0.95 : 0.3, 1.6)
+    line([[92, -20], [110, -6], [104, 14]], 0.45, 1.2)
     const [tx, ty] = P(0, -104)
     ctx.beginPath()
     ctx.arc(tx, ty, 3.5 * u, 0, Math.PI * 2)
@@ -1712,6 +2084,11 @@ function drawViewmodel(ctx: CanvasRenderingContext2D, weapon: string, o: RenderO
     ctx.stroke()
     ring(2, -94, 15, 7, -0.85, 0.7, false)
     for (let i = 0; i < 4; i++) line([[14 + i * 9, -70 + i * 12], [30 + i * 9, -76 + i * 12]], 0.6)
+    // coil windings around the emitter neck, a vent and the feed line
+    for (let i = 0; i < 6; i++) ring(10 + i * 4, -80 + i * 6, 6, 2.5, -0.9, 0.55, false)
+    shape([[66, -40], [86, -48], [90, -36], [70, -28]], 0.7, 1)
+    for (let i = 0; i < 3; i++) line([[70 + i * 6, -38], [74 + i * 6, -32]], 0.5)
+    line([[96, -8], [112, 4], [104, 18]], 0.45, 1.2)
     hand()
   } else if (weapon === 'blackhole') {
     hand()
@@ -1735,6 +2112,14 @@ function drawViewmodel(ctx: CanvasRenderingContext2D, weapon: string, o: RenderO
     ctx.lineWidth = 1
     ctx.stroke()
     ring(6, -90, 11, 5, -0.9, 0.95, false)
+    // containment clamps around the chamber and a warning tick
+    for (const ang of [0.6, 2.2, 3.8, 5.4]) {
+      const x0 = 48 + Math.cos(ang) * 30
+      const y0 = -34 + Math.sin(ang) * 30
+      line([[x0, y0], [48 + Math.cos(ang) * 37, -34 + Math.sin(ang) * 37]], 0.85, 2)
+    }
+    ring(48, -34, 34, 34, 0, 0.3, false)
+    line([[74, -62], [80, -70]], o.blink ? 0.9 : 0.3, 2)
   }
   ctx.restore()
 }
