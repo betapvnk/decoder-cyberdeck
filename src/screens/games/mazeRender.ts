@@ -32,6 +32,10 @@ export type Sprite = {
   /** 0..1 health, shown as a bar once damaged. */
   hp?: number
   awake?: boolean
+  /** Boss shield still up. */
+  shield?: boolean
+  /** Frozen by OVERLOAD / EMP. */
+  stun?: boolean
 }
 export type RenderWorld = {
   /** Cell sits in an unpowered section. */
@@ -1222,8 +1226,32 @@ function drawSprite(ctx: CanvasRenderingContext2D, sp: Sprite, base: Pt, S: numb
       ctx.lineTo(bx + S * 0.12 + jx * 4, y)
       ctx.stroke()
     }
+    const top = by - S * (sp.kind === 'warden' ? 1.02 : sp.kind === 'sentry' ? 0.82 : 0.42)
+    if (sp.shield) {
+      // a faint hex-dashed bubble around the boss
+      ctx.setLineDash([4, 3])
+      ctx.strokeStyle = o.rgba(alpha * 0.55)
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      ctx.ellipse(bx, by - S * 0.52, S * 0.48, S * 0.56, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.setLineDash([])
+    }
+    if (sp.stun) {
+      // crackling sparks over its head
+      ctx.strokeStyle = o.rgba(alpha)
+      ctx.lineWidth = 1.4
+      for (const sx of [-1, 1]) {
+        pl(ctx, [
+          [bx + sx * S * 0.06, top - 6],
+          [bx + sx * S * 0.1, top - 12],
+          [bx + sx * S * 0.05, top - 14],
+          [bx + sx * S * 0.11, top - 22],
+        ])
+        ctx.stroke()
+      }
+    }
     if (sp.hp !== undefined && sp.hp < 1) {
-      const top = by - S * (sp.kind === 'warden' ? 1.02 : sp.kind === 'sentry' ? 0.82 : 0.42)
       const wd = S * 0.42
       ctx.strokeStyle = o.rgba(alpha * 0.9)
       ctx.strokeRect(bx - wd / 2, top - 4, wd, 3)
@@ -1452,6 +1480,7 @@ const PICKUP_LABEL: Record<string, string> = {
   shield: 'SHIELD',
   scan: 'SCAN',
   cache: 'SHARD CACHE',
+  ram: 'RAM CELL',
 }
 
 function drawPickup(ctx: CanvasRenderingContext2D, sp: Sprite, bx: number, by: number, S: number, alpha: number, o: RenderOpts) {
@@ -1496,6 +1525,21 @@ function drawPickup(ctx: CanvasRenderingContext2D, sp: Sprite, bx: number, by: n
     ctx.fillStyle = o.rgba(a * 0.8)
     ctx.fillRect(bx - r * 1.2, cy - r * 0.45, r * 2.4, r * 0.3)
     ctx.strokeRect(bx - r * 0.9, cy + r * 0.05, r * 0.5, r * 0.4)
+  } else if (item === 'ram') {
+    // memory chip with pins
+    ctx.beginPath()
+    ctx.rect(bx - r * 1.1, cy - r * 0.7, r * 2.2, r * 1.4)
+    strokeFill(ctx, o, a)
+    for (let i = 0; i < 4; i++) {
+      const x = bx - r * 0.8 + i * r * 0.53
+      pl(ctx, [
+        [x, cy + r * 0.7],
+        [x, cy + r],
+      ])
+      ctx.stroke()
+    }
+    ctx.fillStyle = o.rgba(a * 0.8)
+    ctx.fillRect(bx - r * 0.6, cy - r * 0.3, r * 1.2, r * 0.6)
   } else if (item === 'cell' || item === 'battery' || item === 'bh') {
     ctx.beginPath()
     ctx.rect(bx - r * 0.55, cy - r, r * 1.1, r * 2)

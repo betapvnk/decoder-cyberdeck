@@ -18,6 +18,7 @@ export type FxSpec =
   | { kind: 'clear'; a: Pt; r: number }
   | { kind: 'hurt' }
   | { kind: 'sweep' }
+  | { kind: 'hack'; hack: 'overload' | 'firewall' | 'scan' | 'leech' | 'emp'; a: Pt; from: Pt; name: string }
 
 type Live = { spec: FxSpec; t0: number; dur: number; seed: number }
 
@@ -34,6 +35,7 @@ const DUR: Record<FxSpec['kind'], number> = {
   clear: 700,
   hurt: 340,
   sweep: 800,
+  hack: 760,
 }
 
 function rng(seed: number) {
@@ -339,6 +341,10 @@ export class MazeFx {
         }
         break
       }
+      case 'hack': {
+        this.drawHack(ctx, spec, p, l.seed)
+        break
+      }
       case 'sweep': {
         const y = this.h * p
         ctx.fillStyle = c(0.12 * (1 - p))
@@ -353,5 +359,136 @@ export class MazeFx {
       }
     }
     ctx.restore()
+  }
+
+  /** Hacks: a glitch burst across the view, the hack's name, and its own signature. */
+  private drawHack(ctx: CanvasRenderingContext2D, spec: Extract<FxSpec, { kind: 'hack' }>, p: number, seed: number) {
+    const c = this.rgba
+    const { w, h } = this
+    const k = 1 - p
+    // the glitch re-rolls a few times per cast, so it stutters like a bad signal
+    const g = rng(seed + Math.floor(p * 14) * 977)
+    if (p < 0.55) {
+      for (let i = 0; i < 9; i++) {
+        const y = g() * h
+        const bh = 2 + g() * 9
+        ctx.fillStyle = c((0.1 + g() * 0.3) * k)
+        ctx.fillRect((g() - 0.3) * w * 0.5, y, w * (0.3 + g() * 0.8), bh)
+      }
+      ctx.font = '10px "Share Tech Mono", ui-monospace, monospace'
+      ctx.fillStyle = c(0.55 * k)
+      for (let i = 0; i < 10; i++) ctx.fillText((g() * 0xffff).toString(16).toUpperCase().padStart(4, '0'), g() * w, g() * h)
+    }
+    // the name, with a split-channel ghost
+    ctx.font = 'bold 22px "Share Tech Mono", ui-monospace, monospace'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    const jx = (g() - 0.5) * 6 * k
+    ctx.fillStyle = c(0.35 * k)
+    ctx.fillText(`> ${spec.name}`, w / 2 + 3 + jx, h * 0.24 + 1)
+    ctx.fillStyle = c(Math.min(1, 1.4 * k))
+    ctx.fillText(`> ${spec.name}`, w / 2 + jx, h * 0.24)
+    const [ax, ay] = spec.a
+    const [fx, fy] = spec.from
+    const bolt = (alpha: number, width: number, segs = 9) => {
+      ctx.strokeStyle = c(alpha)
+      ctx.lineWidth = width
+      ctx.beginPath()
+      ctx.moveTo(fx, fy)
+      for (let i = 1; i < segs; i++) {
+        const t = i / segs
+        ctx.lineTo(fx + (ax - fx) * t + (g() - 0.5) * 26, fy + (ay - fy) * t + (g() - 0.5) * 14)
+      }
+      ctx.lineTo(ax, ay)
+      ctx.stroke()
+    }
+    switch (spec.hack) {
+      case 'overload': {
+        if (p < 0.6) {
+          bolt(0.9 * k, 2.5)
+          bolt(0.4 * k, 1)
+        }
+        ctx.strokeStyle = c(k)
+        ctx.lineWidth = 2
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath()
+          ctx.arc(ax, ay, 8 + i * 9 + p * 24, 0, Math.PI * 2)
+          ctx.stroke()
+        }
+        break
+      }
+      case 'leech': {
+        if (p < 0.5) bolt(0.6 * k, 1.5, 6)
+        // motes flow from the target back to you
+        for (let i = 0; i < 18; i++) {
+          const t = (p * 1.6 + i / 18) % 1
+          const wob = Math.sin(i * 2.3 + p * 9) * 18 * (1 - t)
+          const x = ax + (fx - ax) * t + wob
+          const y = ay + (fy - ay) * t
+          ctx.fillStyle = c(k * (0.5 + 0.5 * t))
+          ctx.fillRect(x - 2, y - 2, 4, 4)
+        }
+        break
+      }
+      case 'emp': {
+        for (let i = 0; i < 3; i++) {
+          const q = Math.max(0, p - i * 0.12)
+          ctx.strokeStyle = c((1 - q) * 0.9)
+          ctx.lineWidth = 3 - i
+          ctx.beginPath()
+          ctx.ellipse(ax, ay, q * w * 0.9, q * h * 0.6, 0, 0, Math.PI * 2)
+          ctx.stroke()
+        }
+        if (p < 0.15) {
+          ctx.fillStyle = c(0.5 * (1 - p / 0.15))
+          ctx.fillRect(0, 0, w, h)
+        }
+        break
+      }
+      case 'firewall': {
+        // a hex lattice snaps up in front of you
+        const r = 16
+        ctx.strokeStyle = c(0.6 * k)
+        ctx.lineWidth = 1.2
+        for (let row = 0; row * r * 1.5 < h + r; row++) {
+          for (let col = 0; col * r * 1.75 < w + r; col++) {
+            const cx = col * r * 1.75 + (row % 2 ? r * 0.87 : 0)
+            const cy = row * r * 1.5
+            if (g() < 0.25) continue
+            ctx.beginPath()
+            for (let i = 0; i < 6; i++) {
+              const ang = Math.PI / 6 + (i * Math.PI) / 3
+              const x = cx + Math.cos(ang) * r * 0.9
+              const y = cy + Math.sin(ang) * r * 0.9
+              if (i) ctx.lineTo(x, y)
+              else ctx.moveTo(x, y)
+            }
+            ctx.closePath()
+            ctx.stroke()
+          }
+        }
+        break
+      }
+      case 'scan': {
+        const x = w * p
+        ctx.strokeStyle = c(k)
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(x, 0)
+        ctx.lineTo(x, h)
+        ctx.stroke()
+        ctx.fillStyle = c(0.1 * k)
+        ctx.fillRect(0, 0, x, h)
+        ctx.strokeStyle = c(0.25 * k)
+        ctx.lineWidth = 1
+        for (let gx = 0; gx < x; gx += 22) {
+          ctx.beginPath()
+          ctx.moveTo(gx, 0)
+          ctx.lineTo(gx, h)
+          ctx.stroke()
+        }
+        break
+      }
+    }
   }
 }

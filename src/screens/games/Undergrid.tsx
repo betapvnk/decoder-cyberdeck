@@ -7,15 +7,31 @@ import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { readStored, writeStored } from '../../hooks/usePersistentState'
 import { formatPos, formatSig, hintFor, nearbyTerminal, opposite, signalStrength, terminalSpot, terminals, turnLeft, turnRight, type MoveAction } from '../../lib/maze'
 import {
+  HACKS,
+  HACK_ORDER,
+  XP_REWARD,
+  aimMult,
+  level as charLevel,
+  maxHp,
+  maxRam,
+  sanitizeChar,
+  unspentPoints,
+  xpProgress,
+  type HackId,
+  type Stat,
+} from '../../lib/mazeChar'
+import {
   FOES,
   ITEM_NAMES,
-  MAX_HP,
   POWERUP_TURNS,
   WEAPONS,
   WEAPON_ORDER,
   aheadOf,
   act as worldAct,
+  bonusXp,
   fireTarget,
+  hackBlocked,
+  restartFloor,
   grantAll,
   knownCells,
   sanitizeWorld,
@@ -37,20 +53,43 @@ import { MINI_GAMES } from './registry'
 
 /** Whole-floor save: position, items, weapons, doors, power, foes. */
 export const MAZE_WORLD_KEY = 'decoder:v1:maze-world'
+/** The operator (level, XP, stats) lives apart from the floor and carries between floors. */
+export const MAZE_CHAR_KEY = 'decoder:v1:maze-char'
 
 const debugFlag = () => typeof window !== 'undefined' && /[?&]mazedbg\b/.test(window.location.search + window.location.hash)
 
 type Pop = { id: number; text: string; tone?: 'warn' | 'power' }
+type LevelUp = { id: number; level: number; unlocked: HackId[] }
+
+const HACK_GLYPH: Record<HackId, string> = { overload: 'ϟ', firewall: '▦', scan: '≋', leech: '∿', emp: '◎' }
+
+/** Load floor + character; saves from before leveling earn their XP here. */
+function loadWorld(floor: (typeof FLOORS)[number]): { s: WorldState; ups: LevelUp | null } {
+  const char = sanitizeChar(readStored<unknown>(MAZE_CHAR_KEY, null))
+  let s = sanitizeWorld(floor, readStored<unknown>(MAZE_WORLD_KEY, null), char)
+  const r = bonusXp(floor, s)
+  s = r.s
+  if (debugFlag()) s = grantAll(s)
+  const lv = r.ev.filter((e) => e.t === 'levelup')
+  const last = lv[lv.length - 1]
+  return {
+    s,
+    ups:
+      last && last.t === 'levelup'
+        ? { id: Date.now(), level: last.level, unlocked: lv.flatMap((e) => (e.t === 'levelup' ? e.unlocked : [])) }
+        : null,
+  }
+}
 
 /** UNDERGRID: first-person wireframe crawl. Floor 1 is SUBLEVEL 7, the tutorial. */
 export function Undergrid() {
   const floor = FLOORS[0]!
   const { navigate } = useDeckRoute()
   const reduced = usePrefersReducedMotion()
-  const [world, setWorld] = useState<WorldState>(() => {
-    const s = sanitizeWorld(floor, readStored<unknown>(MAZE_WORLD_KEY, null))
-    return debugFlag() ? grantAll(s) : s
-  })
+  const [boot] = useState(() => loadWorld(floor))
+  const [world, setWorld] = useState<WorldState>(boot.s)
+  const [levelUp, setLevelUp] = useState<LevelUp | null>(boot.ups)
+  const [sheet, setSheet] = useState(false)
   const pos = world.pos
   const [note, setNote] = useState<string | null>(null)
   const [shake, setShake] = useState<'' | 'is-bump' | 'is-shake'>('')
@@ -58,7 +97,7 @@ export function Undergrid() {
   const [asking, setAsking] = useState(false)
   const [question, setQuestion] = useState('')
   const [oracle, setOracle] = useState<string | null>(null)
-  const [panel, setPanel] = useState<'inv' | 'map' | null>(null)
+  const [panel, setPanel] = useState<'inv' | 'map' | 'hack' | null>(null)
   const [blink, setBlink] = useState(1)
   const [pop, setPop] = useState<Pop | null>(null)
   const [cachePop, setCachePop] = useState<{ id: number; n: number } | null>(null)
@@ -78,8 +117,16 @@ export function Undergrid() {
   sizeRef.current = size
 
   useEffect(() => {
-    writeStored(MAZE_WORLD_KEY, world)
+    const { char, ...floorState } = world
+    writeStored(MAZE_WORLD_KEY, floorState)
+    writeStored(MAZE_CHAR_KEY, char)
   }, [world])
+
+  useEffect(() => {
+    if (!levelUp) return
+    const t = window.setTimeout(() => setLevelUp((l) => (l?.id === levelUp.id ? null : l)), 3600)
+    return () => window.clearTimeout(t)
+  }, [levelUp])
 
   // Walking onto a SHARD cache pays it out, one time only.
   useEffect(() => {
@@ -89,6 +136,11 @@ export function Undergrid() {
     if (gained > 0) {
       const id = Date.now()
       setCachePop({ id, n: gained })
+      const before = worldRef.current
+      const r = bonusXp(floor, before, `cache:${cacheId(floor.id, c.x, c.y)}`, XP_REWARD.cache, 'SHARD CACHE')
+      worldRef.current = r.s
+      setWorld(r.s)
+      playRef.current?.(r.ev, before, true)
       const t = window.setTimeout(() => setCachePop((p) => (p?.id === id ? null : p)), 1700)
       return () => window.clearTimeout(t)
     }
@@ -122,7 +174,7 @@ export function Undergrid() {
 
   /** Turn engine events into effects, pops and notes. */
   const playEvents = useCallback(
-    (ev: WorldEvent[], before: WorldState) => {
+    (ev: WorldEvent[], before: WorldState, keepNote = false) => {
       const fx = fxRef.current
       const { w, h } = sizeRef.current
       const at = (x: number, y: number, lift = 0.35): [number, number] | null => {
@@ -131,6 +183,8 @@ export function Undergrid() {
       }
       const scaleAt = (x: number, y: number) => projectCell(w, h, before.pos, x, y)?.s ?? 60
       const notes: string[] = []
+      const ups: LevelUp[] = []
+      let xpGain = 0
       for (const e of ev) {
         switch (e.t) {
           case 'msg':
@@ -166,10 +220,26 @@ export function Undergrid() {
             const p = at(e.x, e.y, e.kind === 'crawler' ? 0.2 : 0.45)
             if (fx && p) {
               fx.add({ kind: 'ring', a: p, r: Math.max(8, scaleAt(e.x, e.y) * 0.18) }, 60)
-              fx.add({ kind: 'num', a: [p[0] + 10, p[1] - 8], text: `-${e.dmg}` }, 60)
+              fx.add({ kind: 'num', a: [p[0] + 10, p[1] - 8], text: e.blocked ? `-${e.dmg} ⛨${e.blocked}` : `-${e.dmg}` }, 60)
             }
             break
           }
+          case 'shieldDown':
+            showPop('SHIELD DOWN', 'power', 1600)
+            break
+          case 'hack': {
+            if (!fx || !w) break
+            const p = e.x !== undefined && e.y !== undefined ? at(e.x, e.y, 0.4) : null
+            fx.add({ kind: 'hack', hack: e.hack, a: p ?? [w / 2, h * 0.45], from: [w / 2, h], name: HACKS[e.hack].name })
+            if (e.hack === 'emp') jolt('is-shake')
+            break
+          }
+          case 'xp':
+            xpGain += e.amount
+            break
+          case 'levelup':
+            ups.push({ id: Date.now() + e.level, level: e.level, unlocked: e.unlocked })
+            break
           case 'kill': {
             const p = at(e.x, e.y, 0)
             if (fx && p) fx.add({ kind: 'dissolve', a: p, r: scaleAt(e.x, e.y) * (e.kind === 'warden' ? 0.9 : 0.5) }, 120)
@@ -222,10 +292,24 @@ export function Undergrid() {
             break
         }
       }
-      setNote(notes.length ? notes.slice(-2).join(' ') : null)
+      if (xpGain && fx && w) fx.add({ kind: 'num', a: [64, h - 64], text: `+${xpGain} XP` })
+      if (ups.length) {
+        const last = ups[ups.length - 1]!
+        const unlocked = ups.flatMap((u) => u.unlocked)
+        setLevelUp({ ...last, unlocked })
+        fx?.add({ kind: 'sweep' })
+        // teach whatever just unlocked
+        if (unlocked.length) notes.push(HACKS[unlocked[unlocked.length - 1]!].tip)
+        else notes.push(`LEVEL ${last.level}. Spend your point: tap LV or CHAR.`)
+      }
+      if (!keepNote || notes.length) setNote(notes.length ? notes.slice(-2).join(' ') : null)
     },
     [floor, jolt, showPop],
   )
+  const playRef = useRef<typeof playEvents | null>(null)
+  useEffect(() => {
+    playRef.current = playEvents
+  }, [playEvents])
 
   const send = useCallback(
     (input: WorldInput) => {
@@ -260,8 +344,11 @@ export function Undergrid() {
         setWorld(s)
         setNote(null)
         setPop(null)
+        setLevelUp(null)
         fxRef.current?.clear()
       },
+      levelUp: (level: number, unlocked: HackId[] = []) => setLevelUp({ id: Date.now(), level, unlocked }),
+      sheet: setSheet,
       send,
     }
     return () => {
@@ -309,7 +396,8 @@ export function Undergrid() {
     const out: Sprite[] = []
     for (const e of floor.enemies ?? []) {
       const f = world.foes[e.id]
-      if (f && f.hp > 0) out.push({ id: e.id, x: f.x, y: f.y, kind: e.kind, hp: f.hp / FOES[e.kind].hp, awake: f.awake })
+      if (f && f.hp > 0)
+        out.push({ id: e.id, x: f.x, y: f.y, kind: e.kind, hp: f.hp / FOES[e.kind].hp, awake: f.awake, shield: (f.sh ?? 0) > 0, stun: (f.stun ?? 0) > 0 })
     }
     for (const p of floor.pickups ?? []) {
       if (!world.taken.includes(p.id)) out.push({ id: p.id, x: p.x, y: p.y, kind: 'item', item: p.item })
@@ -381,7 +469,12 @@ export function Undergrid() {
       else if (e.key === 'x') send({ t: 'cycle' })
       else if (e.key === 'i') setPanel((p) => (p === 'inv' ? null : 'inv'))
       else if (e.key === 'm') setPanel((p) => (p === 'map' ? null : 'map'))
-      else if (e.key === 'Escape') setPanel(null)
+      else if (e.key === 'h') setPanel((p) => (p === 'hack' ? null : 'hack'))
+      else if (e.key === 'c') setSheet((v) => !v)
+      else if (e.key === 'Escape') {
+        setPanel(null)
+        setSheet(false)
+      }
       else if (n >= 1 && n <= 5) {
         const w = WEAPON_ORDER[n - 1]!
         if (worldRef.current.weapons.includes(w)) send({ t: 'equip', w })
@@ -416,7 +509,14 @@ export function Undergrid() {
   const flavor = oracle ? `ORACLE > ${oracle}` : (note ?? hintFor(floor, pos))
   const weapon = world.equipped ? WEAPONS[world.equipped] : null
   const ammo = !weapon ? '' : weapon.ammo === 'none' ? '∞' : weapon.ammo === 'cell' ? `${world.cells}c` : `${world.bh}◎`
-  const hpPct = Math.max(0, world.hp / MAX_HP)
+  const ch = world.char
+  const hpMax = maxHp(ch)
+  const ramMax = maxRam(ch)
+  const hpPct = Math.max(0, world.hp / hpMax)
+  const lv = charLevel(ch)
+  const pts = unspentPoints(ch)
+  const xpP = xpProgress(ch)
+  const castable = HACK_ORDER.some((k) => !hackBlocked(floor, world, k))
   const centre = combat ? 'FIRE' : canUse ? 'USE' : '◇'
   const timers = (Object.keys(POWERUP_TURNS) as (keyof typeof POWERUP_TURNS)[]).filter((k) => world.timers[k] > 0)
 
@@ -453,13 +553,48 @@ export function Undergrid() {
           </span>
         </div>
         <div className="maze-hud maze-hud-bl">
-          <span className="maze-bar" aria-label={`HP ${world.hp}`}>
+          <button
+            type="button"
+            className={`maze-lv ${pts ? 'has-points' : ''}`}
+            aria-label={`Level ${lv}. Open character sheet`}
+            onClick={(e) => {
+              e.stopPropagation()
+              setSheet(true)
+            }}
+          >
+            LV {lv}
+            {pts ? <i>+{pts}</i> : null}
+          </button>
+          <span className="maze-bar" aria-label={`HP ${world.hp} of ${hpMax}`}>
             HP
             <i>
               <b style={{ width: `${hpPct * 100}%` }} className={hpPct <= 0.3 ? 'is-low' : ''} />
             </i>
             {world.hp}
           </span>
+          <span className="maze-bar is-ram" aria-label={`RAM ${world.ram} of ${ramMax}`}>
+            RAM
+            <i>
+              <b style={{ width: `${(world.ram / ramMax) * 100}%` }} />
+            </i>
+            {world.ram}
+          </span>
+          <span className="maze-bar is-xp" aria-label={`XP ${xpP.into} of ${xpP.need}`}>
+            XP
+            <i>
+              <b style={{ width: `${xpP.frac * 100}%` }} />
+            </i>
+          </span>
+        </div>
+        <div className="maze-hud maze-hud-br">
+          {world.fwT > 0 ? (
+            <span className="maze-bar is-power">
+              FWL
+              <i>
+                <b style={{ width: `${(world.fw / 30) * 100}%` }} />
+              </i>
+            </span>
+          ) : null}
           {timers.map((k) => (
             <span key={k} className="maze-bar is-power">
               {k === 'overclock' ? 'OVR' : k === 'shield' ? 'SHD' : 'SCN'}
@@ -468,8 +603,6 @@ export function Undergrid() {
               </i>
             </span>
           ))}
-        </div>
-        <div className="maze-hud maze-hud-br">
           {weapon ? (
             <span>
               {weapon.short} {ammo}
@@ -481,6 +614,38 @@ export function Undergrid() {
         </div>
         {panel === 'inv' ? <Inventory world={world} send={send} close={() => setPanel(null)} /> : null}
         {panel === 'map' ? <AutoMap world={world} close={() => setPanel(null)} /> : null}
+        {panel === 'hack' ? (
+          <HackPicker
+            world={world}
+            cast={(h) => {
+              setPanel(null)
+              send({ t: 'hack', h })
+            }}
+            close={() => setPanel(null)}
+          />
+        ) : null}
+        {levelUp ? (
+          <button
+            type="button"
+            key={levelUp.id}
+            className="maze-levelup"
+            onClick={(e) => {
+              e.stopPropagation()
+              setLevelUp(null)
+              setSheet(true)
+            }}
+          >
+            <span className="maze-levelup-title" data-text="LEVEL UP">
+              LEVEL UP
+            </span>
+            <span className="maze-levelup-lv">LV {levelUp.level}</span>
+            <span className="maze-levelup-sub">
+              HP + RAM RESTORED · +1 POINT
+              {levelUp.unlocked.length ? ` · ${levelUp.unlocked.map((h) => HACKS[h].name).join(' + ')} UNLOCKED` : ''}
+            </span>
+            <span className="maze-levelup-tap">TAP TO SPEND ▸</span>
+          </button>
+        ) : null}
       </div>
 
       <div className="maze-signal-row" aria-live="polite">
@@ -581,9 +746,25 @@ export function Undergrid() {
               &gt; ORACLE <span className={blink ? 'maze-caret' : 'maze-caret is-off'}>_</span>
             </button>
           )}
-          <button type="button" className={`maze-mapbtn ${panel === 'map' ? 'is-on' : ''}`} onClick={() => setPanel((p) => (p === 'map' ? null : 'map'))}>
-            ▦ MAP{world.scanned ? ' · SCANNED' : ''}
+          <button
+            type="button"
+            className={`maze-hackbtn ${castable ? 'is-ready' : ''} ${panel === 'hack' ? 'is-on' : ''}`}
+            aria-label="Hacks"
+            onClick={() => setPanel((p) => (p === 'hack' ? null : 'hack'))}
+          >
+            <span>⌁ HACK</span>
+            <small>
+              RAM {world.ram}/{ramMax}
+            </small>
           </button>
+          <div className="maze-siderow">
+            <button type="button" className={`maze-mapbtn ${panel === 'map' ? 'is-on' : ''}`} onClick={() => setPanel((p) => (p === 'map' ? null : 'map'))}>
+              ▦ MAP
+            </button>
+            <button type="button" className={`maze-mapbtn ${pts ? 'has-points' : ''}`} onClick={() => setSheet(true)}>
+              ◉ CHAR{pts ? ` +${pts}` : ''}
+            </button>
+          </div>
           <p className="maze-sig">{formatSig(sig)}</p>
           <div className="maze-meter" aria-hidden="true">
             {Array.from({ length: 10 }, (_, i) => (
@@ -592,7 +773,134 @@ export function Undergrid() {
           </div>
         </div>
       </div>
+      {sheet ? (
+        <CharSheet
+          world={world}
+          spend={(stat) => send({ t: 'spend', stat })}
+          restart={() => {
+            const s = restartFloor(floor, worldRef.current)
+            worldRef.current = s
+            setWorld(s)
+            setSheet(false)
+            showPop('FLOOR RESET // OPERATOR KEPT', 'power')
+          }}
+          close={() => setSheet(false)}
+        />
+      ) : null}
     </section>
+  )
+}
+
+function HackPicker({ world, cast, close }: { world: WorldState; cast: (h: HackId) => void; close: () => void }) {
+  const floor = FLOORS[0]!
+  const lv = charLevel(world.char)
+  return (
+    <div className="maze-overlay maze-hacks" role="dialog" aria-label="Hacks" onClick={(e) => e.stopPropagation()}>
+      <div className="maze-overlay-head">
+        <span>
+          // HACK · RAM {world.ram}/{maxRam(world.char)}
+        </span>
+        <button type="button" onClick={close} aria-label="Close hacks">
+          ✕
+        </button>
+      </div>
+      {HACK_ORDER.map((h) => {
+        const spec = HACKS[h]
+        const locked = lv < spec.level
+        const why = hackBlocked(floor, world, h)
+        return (
+          <button key={h} type="button" className={`maze-hack ${locked ? 'is-locked' : ''}`} disabled={!!why} onClick={() => cast(h)}>
+            <b>
+              {HACK_GLYPH[h]} {locked ? '???' : spec.name}
+            </b>
+            <em>{locked ? `LV ${spec.level}` : `${spec.cost} RAM`}</em>
+            <span>{locked ? 'LOCKED' : why && !/^NOT ENOUGH/.test(why) && spec.range ? why : spec.blurb}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function CharSheet({ world, spend, restart, close }: { world: WorldState; spend: (s: Stat) => void; restart: () => void; close: () => void }) {
+  const c = world.char
+  const lv = charLevel(c)
+  const pts = unspentPoints(c)
+  const p = xpProgress(c)
+  const [confirm, setConfirm] = useState(false)
+  const stats: { id: Stat; name: string; val: number; eff: string; gain: string }[] = [
+    { id: 'core', name: 'CORE', val: c.core, eff: `MAX HP ${maxHp(c)}`, gain: '+15 MAX HP' },
+    { id: 'ram', name: 'RAM', val: c.ram, eff: `MAX RAM ${maxRam(c)}`, gain: '+8 MAX RAM' },
+    { id: 'aim', name: 'AIM', val: c.aim, eff: `DMG +${Math.round((aimMult(c) - 1) * 100)}%`, gain: '+10% DAMAGE' },
+  ]
+  return (
+    <div className="maze-sheet" role="dialog" aria-label="Character sheet">
+      <div className="maze-overlay-head">
+        <span>// OPERATOR · LV {lv}</span>
+        <button type="button" onClick={close} aria-label="Close character sheet">
+          ✕
+        </button>
+      </div>
+      <div className="maze-sheet-xp">
+        <span>
+          XP {c.xp}
+          {p.need ? ` · ${p.need - p.into} TO LV ${lv + 1}` : ' · MAX'}
+        </span>
+        <span className="maze-bar is-wide">
+          <i>
+            <b style={{ width: `${p.frac * 100}%` }} />
+          </i>
+        </span>
+        <span>
+          HP {world.hp}/{maxHp(c)} · RAM {world.ram}/{maxRam(c)}
+        </span>
+      </div>
+      <p className={`maze-inv-label ${pts ? 'is-hot' : ''}`}>{pts ? `${pts} POINT${pts === 1 ? '' : 'S'} TO SPEND` : 'STATS'}</p>
+      <div className="maze-sheet-stats">
+        {stats.map((s) => (
+          <button key={s.id} type="button" className="maze-stat" disabled={!pts} onClick={() => spend(s.id)} aria-label={`Spend a point on ${s.name}`}>
+            <b>
+              {s.name} {s.val}
+            </b>
+            <span>{s.eff}</span>
+            <em>{pts ? `TAP ${s.gain}` : s.gain}</em>
+          </button>
+        ))}
+      </div>
+      <p className="maze-inv-label">HACKS</p>
+      <ul className="maze-sheet-list">
+        {HACK_ORDER.map((h) => {
+          const spec = HACKS[h]
+          const on = lv >= spec.level
+          return (
+            <li key={h} className={on ? '' : 'is-off'}>
+              <b>
+                {HACK_GLYPH[h]} {spec.name}
+              </b>
+              <em>{on ? `${spec.cost} RAM` : `LV ${spec.level}`}</em>
+              <span>{spec.blurb}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="maze-inv-label">WEAPONS</p>
+      <ul className="maze-sheet-list">
+        {WEAPON_ORDER.map((w) => {
+          const spec = WEAPONS[w]
+          const have = world.weapons.includes(w)
+          return (
+            <li key={w} className={have ? '' : 'is-off'}>
+              <b>{have ? spec.name : '???'}</b>
+              <em>{have ? `DMG ${Math.round(spec.dmg * aimMult(c))} · R${spec.range}` : 'NOT FOUND'}</em>
+              <span>{have ? spec.blurb : 'Somewhere below.'}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <button type="button" className={`maze-restart ${confirm ? 'is-armed' : ''}`} onClick={() => (confirm ? restart() : setConfirm(true))}>
+        {confirm ? 'TAP AGAIN: RESET THIS FLOOR (YOU KEEP YOUR LEVEL)' : '↺ RESTART FLOOR'}
+      </button>
+    </div>
   )
 }
 
@@ -607,7 +915,7 @@ function Inventory({ world, send, close }: { world: WorldState; send: (i: WorldI
         </button>
       </div>
       <div className="maze-inv-grid">
-        <button type="button" className="maze-inv-item" disabled={!world.medkit || world.hp >= MAX_HP} onClick={() => send({ t: 'item', item: 'medkit' })}>
+        <button type="button" className="maze-inv-item" disabled={!world.medkit || world.hp >= maxHp(world.char)} onClick={() => send({ t: 'item', item: 'medkit' })}>
           <b>✚ {ITEM_NAMES.medkit}</b>
           <span>×{world.medkit} · TAP TO HEAL</span>
         </button>
