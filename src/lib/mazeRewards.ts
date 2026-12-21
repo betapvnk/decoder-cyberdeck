@@ -22,7 +22,8 @@ export function worldKilled(world: unknown, foe: string): boolean {
 
 /**
  * Unlock ids earned in UNDERGRID saves. ANXIECIDE (track-sl8) comes from beating the WARDEN
- * on SUBLEVEL 7. The ARCHIVIST's fragment (signal-sl8) is for saves that beat the ARCHIVIST.
+ * on SUBLEVEL 7. DEMON YOU DENY (signal-sl8, the old SIGNAL FRAGMENT slot's id) comes from beating the ARCHIVIST
+ * on SUBLEVEL 8.
  */
 export function savedGameUnlocks(char: unknown, sublevel7: unknown, sublevel8: unknown): string[] {
   const out: string[] = []

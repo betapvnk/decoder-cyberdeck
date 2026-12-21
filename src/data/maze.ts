@@ -510,12 +510,12 @@ export const SUBLEVEL_8: MazeFloor = {
     { id: 'drone-e', x: 19, y: 9, kind: 'drone' },
     { id: 'archivist', x: 17, y: 11, kind: 'archivist' },
   ],
-  // hook for a future song: no unlock yet, so the screen is a neutral SIGNAL FRAGMENT // PENDING
+  // the ARCHIVIST's kill recovers DEMON YOU DENY (TRANSMISSION 05), once
   reward: {
     foe: 'archivist',
     unlock: 'signal-sl8',
-    title: 'SIGNAL FRAGMENT // PENDING',
-    text: 'The ARCHIVIST drops a fragment of a signal. It has not resolved into a song yet.',
+    title: 'SIGNAL RECOVERED',
+    text: 'The ARCHIVIST was holding DEMON YOU DENY. It is yours now: TOOLS → ARCHIVE.',
   },
   goals: [
     { until: { opened: 'p03' }, text: 'NORTH is a collapse. Detour: door P-03 on the WEST side of the concourse.', at: [11, 14] },

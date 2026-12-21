@@ -123,7 +123,7 @@ export type TriggerDef = { id: string; zone: string; seal?: string; checkpoint?:
 /**
  * A moment when a boss kill recovers something. With `unlock` (an id from src/data/album.ts UNLOCKS)
  * the SIGNAL RECOVERED screen grants it and offers OPEN ARCHIVE. Without one it is a neutral
- * "SIGNAL FRAGMENT // PENDING" screen: a hook for a future song.
+ * screen that shows only its own title (a hook for a future song).
  */
 export type FloorReward = { foe: string; unlock?: string; title: string; text: string }
 export type ItemKind =

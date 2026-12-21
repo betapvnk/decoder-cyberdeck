@@ -299,7 +299,7 @@ assert.deepEqual(bad.pos, F.start, 'position inside a wall is dropped')
 assert.deepEqual(bad.weapons, ['pistol'])
 assert.deepEqual(bad.opened, ['b07'])
 
-// ── ANXIECIDE (TRACK 04): the WARDEN's kill recovers it, once; the ARCHIVIST leaves a pending fragment
+// ── ANXIECIDE (TRANSMISSION 04): the WARDEN's kill recovers it, once; the ARCHIVIST holds DEMON YOU DENY (TRANSMISSION 05)
 {
   const sig = (ev: { t: string }[]) => ev.filter((e) => e.t === 'signal') as { t: 'signal'; unlock: string | null; title: string; text: string }[]
   const w0 = newWorld(F)
@@ -314,7 +314,8 @@ assert.deepEqual(bad.opened, ['b07'])
   assert.equal(sig(bonusXp(F, r.s).ev).length, 0, 'never again on reload')
   assert.ok(!SUBLEVEL_8.reward?.unlock || SUBLEVEL_8.reward.unlock !== 'track-sl8', 'the ARCHIVIST no longer holds ANXIECIDE')
   assert.equal(SUBLEVEL_8.reward?.foe, 'archivist')
-  assert.equal(SUBLEVEL_8.reward?.title, 'SIGNAL FRAGMENT // PENDING')
+  assert.equal(SUBLEVEL_8.reward?.title, 'SIGNAL RECOVERED')
+  assert.ok(/The ARCHIVIST was holding DEMON YOU DENY/.test(SUBLEVEL_8.reward!.text))
   assert.equal(SUBLEVEL_8.reward?.unlock, 'signal-sl8')
 
   // old saves: the WARDEN already dead, either as the XP award or as a dead foe in the SUBLEVEL 7 save

@@ -145,9 +145,7 @@ export function ArchiveTool() {
                         <p className="archive-name">
                           [LOCKED] {TRACKS.some((t) => t.id === item.id)
                               ? `TRANSMISSION ${trackLabel(TRACKS, TRACKS.findIndex((t) => t.id === item.id))}`
-                              : item.id === 'signal-sl8'
-                                ? 'SIGNAL FRAGMENT // PENDING'
-                                : '???'}
+                              : '???'}
                         </p>
                         <p className="archive-text">
                           {requirementLabel(item)}

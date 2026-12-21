@@ -1,6 +1,6 @@
 /* TRANSMISSIONS tests: unlock gating for the three tracks and playlist skipping. Run: npm test */
 import { existsSync } from 'node:fs'
-import { trackLabel } from '../src/lib/playlist.ts'
+import { trackLabel, transmissionName } from '../src/lib/playlist.ts'
 import assert from 'node:assert/strict'
 import { TRACKS, UNLOCKS, CODE_UNLOCKS, RELEASE_DATE } from '../src/data/album.ts'
 import { applyUnlocks, emptyProgress, hashCode, redeemCode, solveSignal, dailySignal } from '../src/lib/progress.ts'
@@ -14,8 +14,8 @@ const now = Date.parse('2026-12-05T12:00:00-08:00')
 const unlockedOf = (p: ReturnType<typeof emptyProgress>) => applyUnlocks(p, UNLOCKS, now, rel).progress.unlocked
 
 // --- data sanity ---
-assert.deepEqual(TRACKS.map((t) => t.title), ['Bolt in the Dark', 'Ghost Meets Machine', 'A Greater Simulation', 'Anxiecide'])
-assert.deepEqual(TRACKS.map((t) => t.slug), ['bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation', 'anxiecide'])
+assert.deepEqual(TRACKS.map((t) => t.title), ['Bolt in the Dark', 'Ghost Meets Machine', 'A Greater Simulation', 'Anxiecide', 'Demon You Deny'])
+assert.deepEqual(TRACKS.map((t) => t.slug), ['bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation', 'anxiecide', 'demon-you-deny'])
 for (const t of TRACKS) {
   assert.ok(UNLOCKS.some((u) => u.id === t.id && u.kind === 'track'), `${t.id} has an unlock`)
   assert.ok(t.lyrics.length > 20, `${t.slug} has lyrics`)
@@ -235,8 +235,41 @@ console.log('music tests passed')
   assert.ok(key, 'the old key is still in the code table')
   const msg = UNLOCKS.find((u) => u.id === 'track-04')
   assert.ok(msg && msg.kind === 'message' && !msg.audioUrl)
-  const frag = UNLOCKS.find((u) => u.id === 'signal-sl8')
-  assert.ok(frag && frag.requirement.type === 'game', 'the ARCHIVIST fragment is game-only')
-  assert.ok(!TRACKS.some((t) => t.id === 'signal-sl8'), 'the fragment is not a playable track')
+}
+
+// DEMON YOU DENY: TRANSMISSION 05, won only from the ARCHIVIST (UNDERGRID SUBLEVEL 8)
+{
+  const i = TRACKS.findIndex((t) => t.id === 'signal-sl8')
+  assert.equal(i, 4, 'right after ANXIECIDE')
+  const dyd = TRACKS[i]!
+  assert.equal(dyd.title, 'Demon You Deny')
+  assert.equal(dyd.artist, 'mXm')
+  assert.equal(dyd.src, 'audio/demon-you-deny.m4a')
+  assert.equal(dyd.durationSec, 302)
+  assert.ok(existsSync(new URL('../public/audio/demon-you-deny.m4a', import.meta.url)), 'audio file is in public/audio')
+  assert.equal(dyd.lyrics.length, 34)
+  assert.equal(dyd.lyrics[0]!.text, 'Beneath your words, the silence grows,')
+  assert.ok(dyd.lyrics.every((l, k) => k === 0 || l.t >= dyd.lyrics[k - 1]!.t), 'lyric times never go backwards')
+  assert.ok(!dyd.lyrics.some((l) => /suno|prompt|\[|\]/i.test(l.text)), 'no prompt or section-header lines')
+  assert.equal(trackLabel(TRACKS, i), '05')
+  assert.equal(transmissionName(TRACKS, i), 'TRANSMISSION 05')
+  const u = UNLOCKS.find((x) => x.id === 'signal-sl8')!
+  assert.equal(u.kind, 'track')
+  assert.equal(u.title, 'TRANSMISSION 05 // DEMON YOU DENY')
+  assert.equal(u.placeholder, false)
+  assert.equal(u.audioUrl, 'audio/demon-you-deny.m4a')
+  assert.equal(u.requirement.type === 'game' && u.requirement.label, 'DEFEAT THE ARCHIVIST // UNDERGRID SUBLEVEL 8')
+  assert.ok(!JSON.stringify(UNLOCKS).includes('SIGNAL FRAGMENT // PENDING'), 'the pending slot is filled')
+  // gating: streaks, signals, codes and release day never grant it
+  const rich = { ...emptyProgress(), streak: { ...emptyProgress().streak, best: 999, current: 999 }, solved: Array.from({ length: 99 }, (_, k) => `x${k}`) }
+  assert.ok(!applyUnlocks(rich, UNLOCKS, rel + 1e12, rel).progress.unlocked.includes('signal-sl8'))
+  assert.ok(!Object.values(CODE_UNLOCKS).includes('signal-sl8'), 'no code opens it')
+  // fresh install: locked. Beating the WARDEN (ANXIECIDE) does not open it.
+  assert.ok(!unlockedIndexes(TRACKS, unlockedOf(emptyProgress())).includes(i))
+  assert.ok(!unlockedIndexes(TRACKS, unlockedOf({ ...emptyProgress(), unlocked: ['track-sl8'] })).includes(i), 'ANXIECIDE does not open it')
+  // the ARCHIVIST kill grants signal-sl8 (same id as the old fragment), so old fragment holders already own it
+  const earned = { ...emptyProgress(), unlocked: ['signal-sl8'] }
+  assert.ok(unlockedIndexes(TRACKS, unlockedOf(earned)).includes(i), 'the ARCHIVIST unlock puts it in the player')
+  assert.ok(applyUnlocks(earned, UNLOCKS, rel + 1e12, rel).progress.unlocked.includes('signal-sl8'), 'an old fragment unlock is kept')
 }
 }
