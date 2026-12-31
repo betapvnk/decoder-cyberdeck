@@ -84,20 +84,17 @@ function cardFrom(symbol: Fragment, era: OracleEra): SpreadCard {
 }
 
 export function composeTransmission(
-  past: Pick<SpreadCard, 'theme'>,
-  present: Pick<SpreadCard, 'theme'>,
-  future: Pick<SpreadCard, 'theme'>,
+  _past: Pick<SpreadCard, 'theme'>,
+  _present: Pick<SpreadCard, 'theme'>,
+  _future: Pick<SpreadCard, 'theme'>,
   question = '',
   variant = 0,
 ): string {
-  const p = past.theme
-  const n = present.theme
-  const f = future.theme
   const cores = [
-    `Your past still holds ${p}. The present is asking for ${n}. Ahead, ${f}.`,
-    `You've already met ${p}. Today leans toward ${n}. What's downloading next is ${f}.`,
-    `From ${p}, into ${n}, toward ${f} — the signal is kinder than the noise.`,
-    `If yesterday was about ${p}, today is about ${n}. Give tomorrow — ${f} — a little room to arrive.`,
+    'Use what you have learned, take care of one thing today, and stay open to what comes next.',
+    'Keep the lessons from your past, focus on the present, and give yourself time to see what happens next.',
+    'Your past has given you experience. Start with a small step today and adjust your plans as you go.',
+    'You have learned from earlier days. Be patient with yourself today and leave room for new possibilities.',
   ]
   const core = cores[Math.abs(variant) % cores.length]!
   const q = question.trim()

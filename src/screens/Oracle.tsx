@@ -509,7 +509,7 @@ export function Oracle() {
                   <p className="oracle-answer-line">{answer.line}</p>
                   <p className="oracle-answer-wrap">{answer.wrap}</p>
                   {textReveal >= 2 && live ? (
-                    <p className="oracle-atmosphere">{live.draws.PRESENT.meaning}</p>
+                    <p className="oracle-atmosphere">{getFragment(live.draws.PRESENT.id)?.meaning ?? live.draws.PRESENT.meaning}</p>
                   ) : null}
                 </section>
               ) : null}
