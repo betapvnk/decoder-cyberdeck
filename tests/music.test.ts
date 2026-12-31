@@ -294,7 +294,7 @@ console.log('music tests passed')
     { n: 6, title: 'New Invasion', slug: 'new-invasion', duration: 210, bpm: 94.8, day: null, lines: 92 },
     { n: 7, title: 'Alkahest', slug: 'alkahest', duration: 207, bpm: 112.1, day: null, lines: 52 },
     { n: 8, title: 'Rewrite the Lie', slug: 'rewrite-the-lie', duration: 252, bpm: 113.8, day: 2, lines: 52 },
-    { n: 9, title: 'The Wire Screams', slug: 'the-wire-screams', duration: 217, bpm: 114.3, day: 5, lines: 35 },
+    { n: 9, title: 'The Wire Screams', slug: 'the-wire-screams', duration: 217, bpm: 114.3, day: 5, lines: 37 },
     { n: 10, title: 'Pocketful of Thunder', slug: 'pocketful-of-thunder', duration: 290, bpm: 121.1, day: 10, lines: 67 },
     { n: 11, title: 'An Open Blessing', slug: 'an-open-blessing', duration: 240, bpm: 113.3, day: 21, lines: 74 },
   ]
