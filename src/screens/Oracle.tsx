@@ -19,7 +19,11 @@ import {
   usePersistentState,
 } from '../hooks/usePersistentState'
 import { logOraclePull, unlockTitle, useProgress } from '../hooks/useProgress'
-import { ORACLE_ECHOES } from '../data/album'
+import { ORACLE_ECHOES, TRACKS } from '../data/album'
+import { recordOracleRewards } from '../hooks/useOracleRewards'
+import { SignalRecovered } from '../components/SignalRecovered'
+import { useDeckRoute } from '../hooks/useDeckRoute'
+import { ARCHIVE_FOCUS_KEY } from '../lib/playlist'
 import { formatStreak, streakStatus } from '../lib/progress'
 import {
   consultDuration,
@@ -185,6 +189,16 @@ export function Oracle() {
   const [pending, setPending] = useState<Consult | null>(null)
   const [showSpread, setShowSpread] = useState(false)
   const timersRef = useRef<number[]>([])
+  const busyRef = useRef(false)
+  const finishedRef = useRef(new WeakSet<Consult>())
+  const [recovered, setRecovered] = useState<string[]>([])
+  const recoveredRef = useRef<HTMLDivElement>(null)
+  const { navigate } = useDeckRoute()
+
+  useEffect(() => {
+    if (!recovered.length) return
+    recoveredRef.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  }, [recovered, reduced])
   const aliveRef = useRef(true)
   const focusedFragment = focused ? getFragment(focused) : null
 
@@ -248,6 +262,7 @@ export function Oracle() {
   }
 
   const finishConsult = (result: Consult) => {
+    if (finishedRef.current.has(result)) return
     setCurrent(result)
     setShown(shownFrom(result))
     setResolved({ PAST: true, PRESENT: true, FUTURE: true })
@@ -260,7 +275,11 @@ export function Oracle() {
       if (prev.some((row) => row.id === result.id)) return prev
       return [result, ...prev].slice(0, STORAGE_CAPS.oracleHistory)
     })
+    if (finishedRef.current.has(result)) return
+    finishedRef.current.add(result)
     const logged = logOraclePull()
+    const songs = recordOracleRewards(result.question)
+    if (songs.length) setRecovered((prev) => [...prev, ...songs.filter((id) => !prev.includes(id))])
     setStreakNote(
       logged.checked || logged.completed
         ? [
@@ -271,6 +290,7 @@ export function Oracle() {
           ]
         : [],
     )
+    busyRef.current = false
     setBusy(false)
   }
 
@@ -304,7 +324,9 @@ export function Oracle() {
   }
 
   const consult = () => {
-    if (busy) return
+    if (busy || busyRef.current) return
+    busyRef.current = true
+    setRecovered([])
     clearTimers()
     setShowSpread(false)
     const result = makeConsult()
@@ -491,6 +513,39 @@ export function Oracle() {
                   ) : null}
                 </section>
               ) : null}
+              {textReveal >= 5 && !busy && recovered[0] ? (
+                <div ref={recoveredRef} className="oracle-recovered">
+                  <SignalRecovered
+                    className="is-oracle"
+                    title={`THE ORACLE WAS HOLDING ${(TRACKS.find((t) => t.id === recovered[0])?.title ?? unlockTitle(recovered[0]!)).toUpperCase()}`}
+                    label={unlockTitle(recovered[0])}
+                    text="It is yours now. Play it in ARCHIVE or TRANSMISSIONS."
+                    actions={
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              sessionStorage.setItem(ARCHIVE_FOCUS_KEY, recovered[0]!)
+                            } catch {
+                              /* ARCHIVE still opens without scrolling */
+                            }
+                            navigate('tools', 'archive')
+                          }}
+                        >
+                          OPEN ARCHIVE ▸
+                        </button>
+                        <button type="button" onClick={() => navigate('transmissions')}>
+                          OPEN TRANSMISSIONS
+                        </button>
+                        <button type="button" onClick={() => setRecovered((prev) => prev.slice(1))}>
+                          {recovered.length > 1 ? 'NEXT SONG' : 'KEEP READING'}
+                        </button>
+                      </>
+                    }
+                  />
+                </div>
+              ) : null}
               {textReveal >= 4 ? (
                 <Button
                   variant="ghost"
@@ -563,6 +618,8 @@ export function Oracle() {
                     setTextReveal(0)
                     setPending(null)
                     setBusy(false)
+                    busyRef.current = false
+                    setRecovered([])
                   }}
                 >
                   CLEAR

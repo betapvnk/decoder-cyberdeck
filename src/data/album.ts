@@ -129,10 +129,10 @@ export const UNLOCKS: readonly UnlockItem[] = [
   { id: 'signal-sl8', kind: 'track', title: 'TRANSMISSION 05 // DEMON YOU DENY', text: 'DEMON YOU DENY, an unmastered mXm demo. The ARCHIVIST was holding it in the UNDERGRID: beat the ARCHIVIST on SUBLEVEL 8. Play it here or in TRANSMISSIONS.', requirement: { type: 'game', label: 'DEFEAT THE ARCHIVIST // UNDERGRID SUBLEVEL 8' }, placeholder: false, audioUrl: 'audio/demon-you-deny.m4a' },
   { id: 'track-06', kind: 'track', title: 'TRANSMISSION 06 // NEW INVASION', text: 'NEW INVASION, an unmastered mXm demo. Free to play. Open TRANSMISSIONS to play it.', requirement: { type: 'free' }, placeholder: false, audioUrl: 'audio/new-invasion.m4a' },
   { id: 'track-07', kind: 'track', title: 'TRANSMISSION 07 // ALKAHEST', text: 'ALKAHEST, an unmastered mXm demo. Free to play. Open TRANSMISSIONS to play it.', requirement: { type: 'free' }, placeholder: false, audioUrl: 'audio/alkahest.m4a' },
-  { id: 'track-08', kind: 'track', title: 'TRANSMISSION 08 // REWRITE THE LIE', text: 'REWRITE THE LIE, an unmastered mXm demo. Unlocked at a 2-day streak. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 2 }, placeholder: false, audioUrl: 'audio/rewrite-the-lie.m4a' },
-  { id: 'track-09', kind: 'track', title: 'TRANSMISSION 09 // THE WIRE SCREAMS', text: 'THE WIRE SCREAMS, an unmastered mXm demo. Unlocked at a 5-day streak. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 5 }, placeholder: false, audioUrl: 'audio/the-wire-screams.m4a' },
-  { id: 'track-10', kind: 'track', title: 'TRANSMISSION 10 // POCKETFUL OF THUNDER', text: 'POCKETFUL OF THUNDER, an unmastered mXm demo. Unlocked at a 10-day streak. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 10 }, placeholder: false, audioUrl: 'audio/pocketful-of-thunder.m4a' },
-  { id: 'track-11', kind: 'track', title: 'TRANSMISSION 11 // AN OPEN BLESSING', text: 'AN OPEN BLESSING, an unmastered mXm demo. Unlocked at a 21-day streak. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 21 }, placeholder: false, audioUrl: 'audio/an-open-blessing.m4a' },
+  { id: 'track-08', kind: 'track', title: 'TRANSMISSION 08 // REWRITE THE LIE', text: 'REWRITE THE LIE, an unmastered mXm demo. Unlocked through a 2-day streak or the Oracle. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 2 }, placeholder: false, audioUrl: 'audio/rewrite-the-lie.m4a' },
+  { id: 'track-09', kind: 'track', title: 'TRANSMISSION 09 // THE WIRE SCREAMS', text: 'THE WIRE SCREAMS, an unmastered mXm demo. Unlocked through a 5-day streak or the Oracle. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 5 }, placeholder: false, audioUrl: 'audio/the-wire-screams.m4a' },
+  { id: 'track-10', kind: 'track', title: 'TRANSMISSION 10 // POCKETFUL OF THUNDER', text: 'POCKETFUL OF THUNDER, an unmastered mXm demo. Unlocked through a 10-day streak or the Oracle. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 10 }, placeholder: false, audioUrl: 'audio/pocketful-of-thunder.m4a' },
+  { id: 'track-11', kind: 'track', title: 'TRANSMISSION 11 // AN OPEN BLESSING', text: 'AN OPEN BLESSING, an unmastered mXm demo. Unlocked through a 21-day streak or the Oracle. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 21 }, placeholder: false, audioUrl: 'audio/an-open-blessing.m4a' },
   { id: 'track-title', kind: 'track', title: 'TITLE TRACK // DECODER', text: 'The transmission is live. Go listen. (PLACEHOLDER: add the streaming link as href.)', requirement: { type: 'release' }, placeholder: true },
 ]
 
@@ -674,7 +674,7 @@ export const TRACKS: readonly Track[] = [
     art: 'art/elara.webp',
     bpm: 113.8,
     beatOffset: 0,
-    hint: 'FINISH 2 DAYS · DAILY STREAK',
+    hint: 'STREAK 2 DAYS // OR ASK THE ORACLE',
     // Timed lines from the demo's embedded subtitle track (source was Opus in .m4a, re-encoded to AAC).
     lyrics: [
       { t: 35.984, text: '[Verse 1]' },
@@ -742,7 +742,7 @@ export const TRACKS: readonly Track[] = [
     art: 'art/elara.webp',
     bpm: 114.3,
     beatOffset: 0,
-    hint: 'FINISH 5 DAYS · DAILY STREAK',
+    hint: 'STREAK 5 DAYS // OR ASK THE ORACLE',
     // Timed lines from the demo's embedded subtitle track (source was Opus in .m4a, re-encoded to AAC).
     lyrics: [
       { t: 11.489, text: '[Intro]' },
@@ -795,7 +795,7 @@ export const TRACKS: readonly Track[] = [
     art: 'art/elara.webp',
     bpm: 121.1,
     beatOffset: 0,
-    hint: 'FINISH 10 DAYS · DAILY STREAK',
+    hint: 'STREAK 10 DAYS // OR ASK THE ORACLE',
     // Timed lines from the demo's embedded subtitle track (source was Opus in .m4a, re-encoded to AAC).
     lyrics: [
       { t: 17.234, text: '[Verse 1]' },
@@ -878,7 +878,7 @@ export const TRACKS: readonly Track[] = [
     art: 'art/elara.webp',
     bpm: 113.3,
     beatOffset: 0,
-    hint: 'FINISH 21 DAYS · DAILY STREAK',
+    hint: 'STREAK 21 DAYS // SOMETIMES THE ORACLE ANSWERS WITH A SONG',
     // Timed lines from the demo's embedded subtitle track (source was Opus in .m4a, re-encoded to AAC).
     lyrics: [
       { t: 13.803, text: '[verse 1]' },

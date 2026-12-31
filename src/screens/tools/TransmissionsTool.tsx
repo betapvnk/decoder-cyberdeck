@@ -187,7 +187,7 @@ export function TransmissionsTool() {
                       <img className="tx-thumb is-locked" src={artJpg(t.art)} alt="" />
                       <span className="tx-num">{trackLabel(TRACKS, i)}</span>
                       <span className="tx-row-name">
-                        [LOCKED] {transmissionName(TRACKS, i)}
+                        [LOCKED] <span className="tx-nowrap">{transmissionName(TRACKS, i)}</span>
                         <small>{t.hint}</small>
                       </span>
                     </button>

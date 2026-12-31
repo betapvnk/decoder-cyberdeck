@@ -10,6 +10,8 @@
  * Unit-tested in tests/oracleAnswer.test.ts.
  */
 
+import { matchSecrets } from './oracleRewards.ts'
+
 export type Topic = 'love' | 'work' | 'health' | 'creative' | 'people' | 'future' | 'self' | 'general'
 export type Kind = 'yesno' | 'should' | 'when' | 'who' | 'what' | 'where' | 'why' | 'how' | 'statement' | 'none'
 export type Tone = 'yes' | 'mixed' | 'no'
@@ -574,6 +576,8 @@ export function composeAnswer(question: string, opts: { seed?: number; day?: str
     default:
       wrap = pick(STATEMENT_WRAPS[lineTopic], seed, 12)
   }
+  const secret = matchSecrets(question)[0]
+  if (secret) return { echo, restate: shape.restate, line: secret.line, wrap: secret.wrap, kind: c.kind, topic: c.topic, tone }
   return { echo, restate: shape.restate, line, wrap, kind: c.kind, topic: c.topic, tone }
 }
 

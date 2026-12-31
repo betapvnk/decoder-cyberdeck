@@ -9,6 +9,7 @@ import { setSkin, useProgress } from '../../hooks/useProgress'
 import { Button } from '../../components/ui/Button'
 import { formatStreak, requirementLabel, streakStatus, type Progress } from '../../lib/progress'
 import { trackLabel } from '../../lib/playlist'
+import { dualUnlockHint } from '../../lib/oracleRewards'
 
 const SECTIONS: { kind: UnlockKind; label: string }[] = [
   { kind: 'track', label: 'TRACKS' },
@@ -148,7 +149,7 @@ export function ArchiveTool() {
                               : '???'}
                         </p>
                         <p className="archive-text">
-                          {requirementLabel(item)}
+                          {(item.requirement.type === 'streak' && dualUnlockHint(item.id, item.requirement.days)) || requirementLabel(item)}
                           {hint ? <span className="archive-prog"> · {hint}</span> : null}
                         </p>
                       </>

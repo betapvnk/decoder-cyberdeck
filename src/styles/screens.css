@@ -3505,3 +3505,60 @@ button.tx-row-btn {
 @media (prefers-reduced-motion: reduce) {
   .archive-item.is-focus { animation: none; }
 }
+
+/* ORACLE song recovery: the shared SIGNAL RECOVERED moment, set inside the reading */
+.oracle-recovered {
+  margin: 12px 0;
+  scroll-margin: 96px 0 88px;
+}
+.maze-levelup.maze-signalrec.is-oracle {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  gap: 10px;
+  padding: 16px 10px;
+  border: 1px solid var(--phosphor-dim);
+  outline: 1px solid color-mix(in srgb, var(--phosphor) 25%, transparent);
+  outline-offset: -4px;
+}
+.maze-signalrec.is-oracle .maze-levelup-title {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.maze-signalrec.is-oracle .maze-levelup-lv {
+  max-width: 100%;
+  box-sizing: border-box;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+.maze-signalrec.is-oracle .maze-levelup-sub {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.maze-signalrec.is-oracle .maze-signalrec-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+.maze-signalrec.is-oracle .maze-signalrec-actions button {
+  padding: 6px 8px;
+  letter-spacing: 0.05em;
+}
+.maze-signalrec.is-oracle .maze-signalrec-actions button:last-child {
+  grid-column: 1 / -1;
+}
+.road-stop-alt {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--phosphor-dim);
+}
+
+/* Locked transmissions: keep the number with its label on narrow phones */
+.tx-row.is-locked .tx-nowrap {
+  white-space: nowrap;
+}

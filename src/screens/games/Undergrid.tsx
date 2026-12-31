@@ -53,6 +53,7 @@ import {
   type WorldState,
 } from '../../lib/mazeWorld'
 import { grantUnlocks, unlockTitle } from '../../hooks/useProgress'
+import { SignalRecovered } from '../../components/SignalRecovered'
 import { MAZE_CHAR_KEY, MAZE_FLOOR_KEY, MAZE_WORLD_KEY, currentFloor, worldKey } from './mazeSave'
 import { phosphorRgba } from '../../lib/skin'
 import { ShardCounter } from '../../components/ShardCounter'
@@ -801,18 +802,13 @@ function FloorView({ floor, arrival, onTravel }: { floor: MazeFloor; arrival: Ki
           </button>
         ) : null}
         {signal ? (
-          <div key={signal.id} className="maze-levelup maze-signalrec" role="dialog" aria-label={signal.title} onClick={(e) => e.stopPropagation()}>
-            <span className="maze-signalrec-wave" aria-hidden="true">
-              {Array.from({ length: 24 }, (_, i) => (
-                <i key={i} style={{ animationDelay: `${-((i * 37) % 11) * 0.09}s` }} />
-              ))}
-            </span>
-            <span className="maze-levelup-title" data-text={signal.title}>
-              {signal.title}
-            </span>
-            {signal.unlock && unlockTitle(signal.unlock) !== signal.title ? <span className="maze-levelup-lv">{unlockTitle(signal.unlock)}</span> : null}
-            <span className="maze-levelup-sub">{signal.text}</span>
-            <span className="maze-signalrec-actions">
+          <SignalRecovered
+            key={signal.id}
+            title={signal.title}
+            label={signal.unlock && unlockTitle(signal.unlock) !== signal.title ? unlockTitle(signal.unlock) : null}
+            text={signal.text}
+            actions={
+              <>
               {signal.unlock ? (
               <button
                 type="button"
@@ -831,8 +827,9 @@ function FloorView({ floor, arrival, onTravel }: { floor: MazeFloor; arrival: Ki
               <button type="button" onClick={() => setSignal(null)}>
                 KEEP GOING
               </button>
-            </span>
-          </div>
+            </>
+            }
+          />
         ) : null}
       </div>
 

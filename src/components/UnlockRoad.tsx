@@ -1,4 +1,5 @@
 import { ROAD } from '../data/album'
+import { oracleUnlockHint } from '../lib/oracleRewards'
 import { useDeckRoute } from '../hooks/useDeckRoute'
 import { useProgress } from '../hooks/useProgress'
 import { roadStatus, streakStatus } from '../lib/progress'
@@ -57,6 +58,9 @@ export function UnlockRoad({ compact = false }: { compact?: boolean }) {
                 <span className="road-stop-title">
                   {s.reward} · {s.title}
                 </span>
+                {!s.reached && oracleUnlockHint(s.id) ? (
+                  <span className="road-stop-alt">◇ OR ASK THE ORACLE</span>
+                ) : null}
                 <span className="road-stop-state">
                   {s.reached ? 'UNLOCKED' : s.next ? `NEXT · ${plural(left)} TO GO` : `LOCKED · ${plural(left)} TO GO`}
                 </span>
