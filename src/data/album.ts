@@ -93,6 +93,8 @@ export type UnlockRequirement =
   | { type: 'drops'; count: number }
   /** Earned inside a game (e.g. an UNDERGRID boss), granted with grantUnlocks(). `label` says how. */
   | { type: 'game'; label: string }
+  /** Earned only in PULSE by reaching this BPM. */
+  | { type: 'pulse-bpm'; bpm: number }
 
 export type UnlockKind = 'track' | 'skin' | 'oracle' | 'message'
 
@@ -134,6 +136,7 @@ export const UNLOCKS: readonly UnlockItem[] = [
   { id: 'track-09', kind: 'track', title: 'TRANSMISSION 10 // THE WIRE SCREAMS', text: 'THE WIRE SCREAMS, an unmastered mXm demo. Unlocked through a 5-day streak or the Oracle. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 5 }, placeholder: false, audioUrl: 'audio/the-wire-screams.m4a' },
   { id: 'track-10', kind: 'track', title: 'TRANSMISSION 11 // POCKETFUL OF THUNDER', text: 'POCKETFUL OF THUNDER, an unmastered mXm demo. Unlocked through a 10-day streak or the Oracle. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 10 }, placeholder: false, audioUrl: 'audio/pocketful-of-thunder.m4a' },
   { id: 'track-11', kind: 'track', title: 'TRANSMISSION 12 // AN OPEN BLESSING', text: 'AN OPEN BLESSING, an unmastered mXm demo. Unlocked through a 21-day streak or the Oracle. Open TRANSMISSIONS to play it.', requirement: { type: 'streak', days: 21 }, placeholder: false, audioUrl: 'audio/an-open-blessing.m4a' },
+  { id: 'track-where-happiness-hides', kind: 'track', title: 'TRANSMISSION 13 // WHERE HAPPINESS HIDES', text: 'WHERE HAPPINESS HIDES, an unmastered mXm demo. Recovered in PULSE at 200 BPM. Play it here or in TRANSMISSIONS.', requirement: { type: 'pulse-bpm', bpm: 200 }, placeholder: false, audioUrl: 'audio/where-happiness-hides.m4a' },
   { id: 'track-title', kind: 'track', title: 'TITLE TRACK // DECODER', text: 'The transmission is live. Go listen. (PLACEHOLDER: add the streaming link as href.)', requirement: { type: 'release' }, placeholder: true },
 ]
 
@@ -1021,6 +1024,55 @@ export const TRACKS: readonly Track[] = [
       { t: 229.309, text: 'Decoder blinking.', stanza: true },
       { t: 233.218, text: 'Prayer marked delivered.' },
       { t: 236.888, text: 'It went through this time.' },
+    ],
+  },
+  {
+    id: 'track-where-happiness-hides',
+    slug: 'where-happiness-hides',
+    title: 'Where Happiness Hides',
+    artist: 'mXm',
+    album: 'DECODER',
+    durationSec: 230,
+    src: 'audio/where-happiness-hides.m4a',
+    art: 'art/elara.webp',
+    // Approximate BPM from onset-flux autocorrelation.
+    bpm: 105.3,
+    beatOffset: 0,
+    hint: 'REACH 200 BPM // PULSE',
+    // Timed lines from the demo's embedded subtitle track (source was Opus in .m4a, re-encoded to AAC).
+    lyrics: [
+      { t: 55.666, text: 'I know the reason you’re gone' },
+      { t: 60.237, text: 'I know why you burned it all down' },
+      { t: 64.507, text: 'But where did your soul go when it went on' },
+      { t: 69.609, text: 'A journey, or maybe stick around' },
+      { t: 73.941, text: 'When afterlifes onward' },
+      { t: 76.742, text: 'Where is your soul?' },
+      { t: 81.04, text: 'A hologram of a lost time', stanza: true },
+      { t: 84.475, text: 'Memories hold' },
+      { t: 86.239, text: 'Ever onward past the malice' },
+      { t: 90.2, text: 'Past the darkness, and lies' },
+      { t: 95.517, text: 'Through sadness we balance' },
+      { t: 99.259, text: 'Where happiness hides' },
+      { t: 110.449, text: 'We know nothing of the void', stanza: true },
+      { t: 114.966, text: 'In a soul it might be found' },
+      { t: 119.549, text: 'You’ve always put your faith in me' },
+      { t: 124.334, text: 'But I was never around' },
+      { t: 128.596, text: 'When afterlifes onward' },
+      { t: 131.365, text: 'Where is your soul?' },
+      { t: 135.677, text: 'A hologram of a lost time', stanza: true },
+      { t: 139.008, text: 'Memories hold' },
+      { t: 140.772, text: 'Ever onward past the malice' },
+      { t: 144.681, text: 'Past the darkness, and lies' },
+      { t: 149.917, text: 'Through sadness we balance' },
+      { t: 153.584, text: 'Where happiness hides' },
+      { t: 173.498, text: 'the needle in a vein', stanza: true },
+      { t: 178.208, text: 'Poison down the trails' },
+      { t: 182.585, text: 'Blaming myself in vain' },
+      { t: 186.63, text: 'something’s beyond the veil' },
+      { t: 192.704, text: 'Find your stone' },
+      { t: 201.498, text: 'Find the ashes' },
+      { t: 204.305, text: 'A stream of thoughts' },
+      { t: 206.706, text: 'Wake up' },
     ],
   },
 ]

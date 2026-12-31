@@ -22,6 +22,9 @@ import { drawHeart, drawPowerGlyph, drawPowerPickup, drawShard, drawShieldRing }
 import { beatPhase } from '../../lib/beat'
 import { getAudioElement, getPlayerState } from '../../lib/player'
 import { TRACKS } from '../../data/album'
+import { grantPulseUnlocks, resetPulseUnlocksForDebug, unlockTitle } from '../../hooks/useProgress'
+import { PULSE_BEST_KEY } from '../../lib/pulseRewards'
+import { ARCHIVE_FOCUS_KEY } from '../../lib/playlist'
 
 /**
  * PULSE: side-scrolling Flappy Bird style. A cyberpunk wireframe heart flaps through
@@ -29,7 +32,8 @@ import { TRACKS } from '../../data/album'
  * The heart-rate readout (BPM) is the score and drives difficulty. Three lives per run; a crash respawns just before the wall you hit.
  */
 
-const BEST_KEY = 'decoder:v1:pulse-best-bpm'
+const BEST_KEY = PULSE_BEST_KEY
+const REWARD_GUARD_MS = 900
 
 
 type Phase = 'ready' | 'play' | 'down' | 'over'
@@ -94,6 +98,11 @@ export function PulseGame() {
   heartRef.current = wallet.heart as HeartStyle
   const [runPicked, setRunPicked] = useState(0)
   const [runInfo, setRunInfo] = useState<RunInfo | null>(null)
+  const [reward, setReward] = useState<string | null>(null)
+  const [debug] = useState(() => window.location.search.includes('pulsedbg'))
+  const rewardShownAt = useRef(0)
+  const resumeRef = useRef<() => void>(() => {})
+  const debugRef = useRef<{ arm: () => void; trigger: () => boolean; reset: () => void } | null>(null)
   const tapRef = useRef<() => void>(() => {})
   const startBpmRef = useRef(pulseTuning.baseBpm)
   const syncingRef = useRef(false)
@@ -167,6 +176,7 @@ export function PulseGame() {
     let adrenalineAt = -1e9
     let joltAt = -1e9
     let deadAt = 0
+    let rewardPausedAt: number | null = null
     let rand = rng(1)
     // power-ups and SHARDS
     let power: PowerState = freshPower(true)
@@ -239,6 +249,7 @@ export function PulseGame() {
       setBpm(startBpmRef.current)
     }
     reset()
+    grantPulseUnlocks(readStored<unknown>(BEST_KEY, null))
 
     /** Pay the per-run SHARDS bonus once (game over, or leaving mid-run). */
     const finishRun = () => {
@@ -263,6 +274,44 @@ export function PulseGame() {
         if (nb !== b) writeStored(BEST_KEY, nb)
         return nb
       })
+    }
+
+    /** Save a newly reached PULSE reward at once and pause the run to show it. */
+    const checkReward = () => {
+      if (st !== 'play' || rewardPausedAt != null) return
+      const newly = grantPulseUnlocks(bpmNow)
+      if (!newly.length) return
+      const saved = readStored<number>(BEST_KEY, 0, (v): v is number => typeof v === 'number' && Number.isFinite(v))
+      const value = Math.max(Math.round(bpmNow), saved)
+      writeStored(BEST_KEY, value)
+      setBest((b) => Math.max(b, value))
+      const now = performance.now()
+      rewardPausedAt = now
+      rewardShownAt.current = now
+      setReward(newly[0]!)
+      powerChime()
+    }
+
+    resumeRef.current = () => {
+      if (rewardPausedAt == null) return
+      const now = performance.now()
+      if (now - rewardPausedAt < REWARD_GUARD_MS) return
+      const elapsed = now - rewardPausedAt
+      if (invulnUntil > rewardPausedAt) invulnUntil += elapsed
+      ecgAt += elapsed
+      adrenalineAt += elapsed
+      joltAt += elapsed
+      shieldBreakAt += elapsed
+      if (pickupFx) pickupFx.at += elapsed
+      for (const f of flashes) f.at += elapsed
+      for (const pp of pops) pp.at += elapsed
+      rewardPausedAt = null
+      last = now
+      // Give the player a moment to get their thumb back on the field.
+      vy = -pulseTuning.flapVelocity * 0.5
+      frozenUntil = now + 700
+      invulnUntil = Math.max(invulnUntil, now + 1400)
+      setReward(null)
     }
 
     /** Crash. Returns true if the heart was invulnerable (respawn grace). */
@@ -310,7 +359,7 @@ export function PulseGame() {
     }
 
     tapRef.current = () => {
-      if (syncingRef.current) return
+      if (syncingRef.current || rewardPausedAt != null) return
       const now = performance.now()
       primeSfx()
       if (st === 'down') {
@@ -348,7 +397,13 @@ export function PulseGame() {
     const loop = (now: number) => {
       const dt = Math.min(0.033, (now - last) / 1000)
       last = now
-      
+      if (rewardPausedAt != null) {
+        // Resize clears the canvas; drawing at the paused time keeps the frozen frame.
+        draw(rewardPausedAt)
+        raf = requestAnimationFrame(loop)
+        return
+      }
+
       if (st === 'play') {
         const d = difficultyFor(passed, H)
         const frozen = now < frozenUntil
@@ -386,7 +441,14 @@ export function PulseGame() {
               adrenalineAt = now
             }
             setBpm(next)
+            checkReward()
+            if (rewardPausedAt != null) break
           }
+        }
+        if (rewardPausedAt != null) {
+          draw(rewardPausedAt)
+          raf = requestAnimationFrame(loop)
+          return
         }
         // SHARDS and power-ups
         for (const p of pickups) {
@@ -687,6 +749,7 @@ export function PulseGame() {
     raf = requestAnimationFrame(loop)
 
     const onKey = (e: KeyboardEvent) => {
+      if (rewardPausedAt != null) return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
       if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'Enter') {
@@ -698,6 +761,34 @@ export function PulseGame() {
 
     // Debug hook for headless checks: open the page with ?pulsedbg
     if (window.location.search.includes('pulsedbg')) {
+      const debugStart = () => {
+        if (st !== 'play') {
+          reset()
+          st = 'play'
+          setPhase('play')
+          vy = -pulseTuning.flapVelocity
+        }
+      }
+      debugRef.current = {
+        arm: () => {
+          if (rewardPausedAt != null) return
+          debugStart()
+          setBpm(pulseTuning.bpmCap - pulseTuning.bpmPerWall)
+        },
+        trigger: () => {
+          if (rewardPausedAt != null) return false
+          debugStart()
+          setBpm(pulseTuning.bpmCap)
+          checkReward()
+          return rewardPausedAt != null
+        },
+        reset: () => {
+          if (rewardPausedAt != null) return
+          resetPulseUnlocksForDebug()
+          setBest(pulseTuning.baseBpm)
+          if (st === 'play') setBpm(startBpmRef.current)
+        },
+      }
       ;(window as unknown as { __pulse: unknown }).__pulse = {
         get s() {
           return {
@@ -712,7 +803,11 @@ export function PulseGame() {
           flashes.push({ text: POWER_LABEL[k], at: now })
           pickupFx = { kind: k, at: now, x: hx(), y }
         },
+        armReward: () => debugRef.current?.arm(),
+        triggerReward: () => debugRef.current?.trigger(),
+        resetReward: () => debugRef.current?.reset(),
         crash: () => {
+          if (rewardPausedAt != null) return
           invulnUntil = 0
           power = { ...power, shield: false }
           hit(null, true)
@@ -858,8 +953,61 @@ export function PulseGame() {
             </p>
           </div>
         ) : null}
+        {reward ? (
+          <div
+            className="pulse-reward-backdrop"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pulse-reward" role="dialog" aria-modal="true" aria-labelledby="pulse-reward-title" data-testid="pulse-reward">
+              <p className="pulse-reward-kicker">PULSE // MAX HEART RATE · PAUSED</p>
+              <svg className="pulse-reward-ecg" viewBox="0 0 280 40" aria-hidden="true">
+                <path d="M0 22 H62 L70 22 L77 14 L84 22 H105 L113 28 L122 3 L133 37 L143 17 L151 22 H192 L201 14 L210 22 H230 L237 28 L245 5 L253 35 L261 22 H280" />
+              </svg>
+              <p className="pulse-reward-title" id="pulse-reward-title" aria-label={`200 BPM // SIGNAL RECOVERED: ${TRACKS.find((t) => t.id === reward)?.title.toUpperCase()}`}>
+                200 BPM // SIGNAL RECOVERED:
+                <strong>{TRACKS.find((t) => t.id === reward)?.title.toUpperCase()}</strong>
+              </p>
+              <p className="pulse-reward-label">{unlockTitle(reward).split(' // ')[0]} · mXm</p>
+              <p className="pulse-reward-text">Saved to your ARCHIVE. Your run continues where you left it.</p>
+              <div className="pulse-reward-actions">
+                <button
+                  type="button"
+                  className="pulse-game-btn"
+                  onClick={() => {
+                    if (performance.now() - rewardShownAt.current < REWARD_GUARD_MS) return
+                    try {
+                      sessionStorage.setItem(ARCHIVE_FOCUS_KEY, reward)
+                    } catch {
+                      // storage blocked: ARCHIVE still opens, just without the scroll
+                    }
+                    navigate('tools', 'archive')
+                  }}
+                >
+                  OPEN ARCHIVE ▸
+                </button>
+                <button type="button" className="pulse-game-btn is-ghost" onClick={() => resumeRef.current()}>
+                  KEEP GOING ▸
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
         <video ref={sync.videoRef} className="pulse-game-video" muted playsInline aria-hidden="true" />
       </div>
+      {debug ? (
+        <div className="pulse-game-debug" aria-label="PULSE debug controls">
+          <button type="button" className="pulse-game-btn is-ghost" disabled={reward != null} onClick={() => debugRef.current?.arm()}>
+            DBG // ARM NEXT WALL (195 BPM)
+          </button>
+          <button type="button" className="pulse-game-btn is-ghost" disabled={reward != null} onClick={() => debugRef.current?.trigger()}>
+            DBG // UNLOCK 200 BPM
+          </button>
+          <button type="button" className="pulse-game-btn is-ghost" disabled={reward != null} onClick={() => debugRef.current?.reset()}>
+            DBG // RESET REWARD
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }

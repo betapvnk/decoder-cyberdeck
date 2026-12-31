@@ -1624,3 +1624,107 @@ button.maze-inv-item:not(:disabled) {
   .maze-descent-dir,
   .maze-signalrec-wave i { animation: none; }
 }
+
+/* PULSE: 200 BPM reward. The run is frozen behind this card. */
+.pulse-reward-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.78);
+  cursor: default;
+}
+.pulse-reward {
+  width: 100%;
+  max-width: 340px;
+  padding: 18px 14px;
+  text-align: center;
+  background: #000;
+  border: 1px solid var(--phosphor);
+  box-shadow: var(--glow-box);
+  color: var(--phosphor);
+  animation: pulse-reward-in 0.32s ease-out both;
+}
+.pulse-reward p {
+  margin: 6px 0;
+}
+.pulse-reward .pulse-reward-kicker,
+.pulse-reward .pulse-reward-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--phosphor);
+}
+.pulse-reward-ecg {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 10px 0;
+  overflow: visible;
+}
+.pulse-reward-ecg path {
+  fill: none;
+  stroke: var(--phosphor-bright);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px var(--phosphor));
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: pulse-reward-trace 1.8s linear both;
+}
+.pulse-reward .pulse-reward-title {
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  color: var(--phosphor);
+  text-shadow: var(--glow-text);
+}
+.pulse-reward-title strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 21px;
+  line-height: 1.2;
+  font-weight: normal;
+  letter-spacing: 0.08em;
+  text-wrap: balance;
+  color: var(--phosphor-bright);
+}
+.pulse-reward .pulse-reward-text {
+  margin: 12px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--phosphor);
+}
+.pulse-reward-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+.pulse-reward-actions button {
+  min-height: 46px;
+  font-family: inherit;
+}
+.pulse-reward-actions .is-ghost {
+  font-size: 12px;
+}
+.pulse-game-debug {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+@keyframes pulse-reward-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes pulse-reward-trace {
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-reward { animation: none; }
+  .pulse-reward-ecg path { animation: none; stroke-dashoffset: 0; }
+}

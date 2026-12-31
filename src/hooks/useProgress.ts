@@ -6,10 +6,11 @@ import {
 } from '../lib/progress'
 import { applySkin } from '../lib/skin'
 import { diffProgress } from '../lib/events'
+import { isPulseOnly, PULSE_BEST_KEY, pulseUnlocks } from '../lib/pulseRewards'
 import { savedGameUnlocks } from '../lib/mazeRewards'
 import { MAZE_CHAR_KEY, MAZE_WORLD_KEY } from '../screens/games/mazeSave'
 import { eventHelpers, getEvents, logEvent, logEvents } from './useEvents'
-import { STORAGE_KEYS, readStored, writeStored } from './usePersistentState'
+import { STORAGE_KEYS, clearStored, readStored, writeStored } from './usePersistentState'
 import { payDailyBonus } from './useWallet'
 
 /** Shared album-layer progress store (decoder:v1:progress), synced across tabs. */
@@ -49,6 +50,11 @@ function migrateGameUnlocks(): void {
     grantUnlocks(savedGameUnlocks(read(MAZE_CHAR_KEY), read(MAZE_WORLD_KEY), read(`${MAZE_WORLD_KEY}:sublevel-8`)))
   } catch {
     // storage blocked: UNDERGRID grants the same rewards when it loads
+  }
+  try {
+    grantPulseUnlocks(readStored<unknown>(PULSE_BEST_KEY, null))
+  } catch {
+    // storage blocked: PULSE grants the same rewards when it loads
   }
 }
 
@@ -192,10 +198,25 @@ export function unlockTitle(id: string): string {
 
 /** Grant ARCHIVE items earned outside the usual streak / signal / code paths (QR shards, field notes). */
 export function grantUnlocks(ids: readonly string[]): string[] {
-  const newly = ids.filter((id) => UNLOCKS.some((u) => u.id === id) && !state.unlocked.includes(id))
+  const newly = ids.filter((id) => UNLOCKS.some((u) => u.id === id) && !isPulseOnly(id, UNLOCKS) && !state.unlocked.includes(id))
   if (!newly.length) return []
   commit({ ...state, unlocked: [...state.unlocked, ...newly] })
   return newly
+}
+
+/** Grant PULSE rewards for a run's BPM, or for a best BPM saved before these rewards existed. */
+export function grantPulseUnlocks(bpm: unknown): string[] {
+  const newly = pulseUnlocks(bpm, UNLOCKS, state.unlocked)
+  if (!newly.length) return []
+  commit({ ...state, unlocked: [...state.unlocked, ...newly] })
+  return newly
+}
+
+/** Only called from PULSE's ?pulsedbg controls, so the reward can be tested again. */
+export function resetPulseUnlocksForDebug(): void {
+  clearStored(PULSE_BEST_KEY)
+  const unlocked = state.unlocked.filter((id) => !isPulseOnly(id, UNLOCKS))
+  if (unlocked.length !== state.unlocked.length) commit({ ...state, unlocked })
 }
 
 function subscribe(fn: () => void): () => void {

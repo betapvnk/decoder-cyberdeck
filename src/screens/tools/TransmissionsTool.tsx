@@ -192,7 +192,11 @@ export function TransmissionsTool() {
                       </span>
                     </button>
                     <span className="tx-row-dur">
-                      {UNLOCKS.some((u) => u.id === t.id && u.requirement.type === 'streak') ? (
+                      {UNLOCKS.some((u) => u.id === t.id && u.requirement.type === 'pulse-bpm') ? (
+                        <Button variant="ghost" compact onClick={() => navigate('games', null, 'pulse')}>
+                          PULSE
+                        </Button>
+                      ) : UNLOCKS.some((u) => u.id === t.id && u.requirement.type === 'streak') ? (
                         <Button variant="ghost" compact onClick={() => navigate('tools')}>
                           SIGNAL
                         </Button>

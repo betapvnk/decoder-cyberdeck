@@ -5,7 +5,8 @@
  *
  * Days are LOCAL calendar days ("YYYY-MM-DD" from the device clock).
  */
-import type { RoadStop, SkinId, UnlockItem } from '../data/album'
+import { UNLOCKS, type RoadStop, type SkinId, type UnlockItem } from '../data/album.ts'
+import { isPulseOnly } from './pulseRewards.ts'
 import { applyCipher, type CipherId } from './textCodec.ts'
 
 /** The three daily tasks. A day is COMPLETE when all three are done; only complete days count toward the streak. */
@@ -288,6 +289,8 @@ export function requirementMet(item: UnlockItem, p: Progress, ms: number, releas
       return false // only via the QR drop module
     case 'game':
       return false // only via grantUnlocks() from the game that awards it
+    case 'pulse-bpm':
+      return false // only via PULSE or migration of a saved PULSE best
   }
 }
 
@@ -319,6 +322,8 @@ export function requirementLabel(item: UnlockItem): string {
       return 'KEEP SCANNING QR CODES FOR BONUS DROPS'
     case 'game':
       return r.label
+    case 'pulse-bpm':
+      return `REACH ${r.bpm} BPM // PULSE`
   }
 }
 
@@ -411,7 +416,7 @@ export type RedeemResult =
 export async function redeemCode(p: Progress, code: string, table: Readonly<Record<string, string>>): Promise<RedeemResult> {
   const h = await hashCode(code)
   const itemId = table[h]
-  if (!itemId) return { status: 'unknown', progress: p }
+  if (!itemId || isPulseOnly(itemId, UNLOCKS)) return { status: 'unknown', progress: p }
   if (p.codes.includes(h) || p.unlocked.includes(itemId)) {
     return { status: 'already', itemId, progress: p.codes.includes(h) ? p : { ...p, codes: [...p.codes, h] } }
   }

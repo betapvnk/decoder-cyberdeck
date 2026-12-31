@@ -29,8 +29,8 @@ const now = Date.parse('2026-12-05T12:00:00-08:00')
 const unlockedOf = (p: ReturnType<typeof emptyProgress>) => applyUnlocks(p, UNLOCKS, now, rel).progress.unlocked
 
 // --- data sanity ---
-assert.deepEqual(TRACKS.map((t) => t.title), ['Empty Saint', 'Bolt in the Dark', 'Ghost Meets Machine', 'A Greater Simulation', 'Anxiecide', 'Demon You Deny', 'New Invasion', 'Alkahest', 'Rewrite the Lie', 'The Wire Screams', 'Pocketful of Thunder', 'An Open Blessing'])
-assert.deepEqual(TRACKS.map((t) => t.slug), ['empty-saint', 'bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation', 'anxiecide', 'demon-you-deny', 'new-invasion', 'alkahest', 'rewrite-the-lie', 'the-wire-screams', 'pocketful-of-thunder', 'an-open-blessing'])
+assert.deepEqual(TRACKS.map((t) => t.title), ['Empty Saint', 'Bolt in the Dark', 'Ghost Meets Machine', 'A Greater Simulation', 'Anxiecide', 'Demon You Deny', 'New Invasion', 'Alkahest', 'Rewrite the Lie', 'The Wire Screams', 'Pocketful of Thunder', 'An Open Blessing', 'Where Happiness Hides'])
+assert.deepEqual(TRACKS.map((t) => t.slug), ['empty-saint', 'bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation', 'anxiecide', 'demon-you-deny', 'new-invasion', 'alkahest', 'rewrite-the-lie', 'the-wire-screams', 'pocketful-of-thunder', 'an-open-blessing', 'where-happiness-hides'])
 for (const t of TRACKS) {
   assert.ok(UNLOCKS.some((u) => u.id === t.id && u.kind === 'track'), `${t.id} has an unlock`)
   assert.ok(t.lyrics.length > 20, `${t.slug} has lyrics`)
@@ -231,7 +231,7 @@ out.push('3 tracks in order, official A Greater Simulation lyrics, timed cues as
   assert.equal(t.lyrics.at(-1)!.text, 'Soul IP banned')
 
   // Existing internal ids stay stable, so saved unlocks and playback survive the renumbering.
-  const ids = ['track-empty-saint', 'track-01', 'track-02', 'track-03', 'track-sl8', 'signal-sl8', 'track-06', 'track-07', 'track-08', 'track-09', 'track-10', 'track-11']
+  const ids = ['track-empty-saint', 'track-01', 'track-02', 'track-03', 'track-sl8', 'signal-sl8', 'track-06', 'track-07', 'track-08', 'track-09', 'track-10', 'track-11', 'track-where-happiness-hides']
   assert.deepEqual(TRACKS.map((x) => x.id), ids)
   assert.equal(new Set(UNLOCKS.map((u) => u.id)).size, UNLOCKS.length)
   TRACKS.forEach((x, i) => {
