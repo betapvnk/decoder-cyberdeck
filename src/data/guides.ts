@@ -419,7 +419,7 @@ export const GUIDES: Record<GuideId, Guide> = {
     steps: [
       'Check the ALBUM line at the top for the time left until the album DECODER is out.',
       'UPTIME is how long you have had the deck open this visit. It ticks every second.',
-      'Read the streak line and the UNLOCK ROAD: it lists days 1, 3, 7, 14 and 30, what each one unlocks, a lock until you get there, and how many days to the NEXT one.',
+      'Read the streak line and the UNLOCK ROAD: it lists days 1, 2, 3, 5, 7, 10, 14, 21 and 30, what each one unlocks, a lock until you get there, and how many days to the NEXT one.',
       'Tap REPLAY INTRO any time to see the 3 welcome screens again.',
       'Read the stats: your streak, signals decoded, Oracle asks, secret codes and so on.',
       'The two bars show how many REWARDS and SONGS you have unlocked.',

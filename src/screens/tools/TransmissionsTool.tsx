@@ -4,7 +4,7 @@ import { SeekBar } from '../../components/SeekBar'
 import { Visualizer } from '../../components/Visualizer'
 import { Button } from '../../components/ui/Button'
 import { Segmented } from '../../components/ui/Segmented'
-import { TRACKS } from '../../data/album'
+import { TRACKS, UNLOCKS } from '../../data/album'
 import { useDeckRoute } from '../../hooks/useDeckRoute'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { useProgress } from '../../hooks/useProgress'
@@ -192,7 +192,7 @@ export function TransmissionsTool() {
                       </span>
                     </button>
                     <span className="tx-row-dur">
-                      {t.id === 'track-02' ? (
+                      {UNLOCKS.some((u) => u.id === t.id && u.requirement.type === 'streak') ? (
                         <Button variant="ghost" compact onClick={() => navigate('tools')}>
                           SIGNAL
                         </Button>

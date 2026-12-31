@@ -2,11 +2,26 @@
 import { existsSync } from 'node:fs'
 import { trackLabel, transmissionName } from '../src/lib/playlist.ts'
 import assert from 'node:assert/strict'
-import { TRACKS, UNLOCKS, CODE_UNLOCKS, RELEASE_DATE } from '../src/data/album.ts'
-import { applyUnlocks, emptyProgress, hashCode, redeemCode, solveSignal, dailySignal } from '../src/lib/progress.ts'
+import { TRACKS, UNLOCKS, CODE_UNLOCKS, RELEASE_DATE, ROAD } from '../src/data/album.ts'
+import { applyUnlocks, emptyProgress, sanitizeProgress, hashCode, redeemCode, solveSignal, dailySignal } from '../src/lib/progress.ts'
 import { SIGNALS, SIGNAL_KEYS } from '../src/data/album.ts'
 import { beatIndex, beatPhase, beatScale } from '../src/lib/beat.ts'
+import { shardCost } from '../src/lib/qrDrops.ts'
+import { savedGameUnlocks } from '../src/lib/mazeRewards.ts'
+import { FLOORS } from '../src/data/maze.ts'
 import { activeLine, formatClock, nextIndex, restoreIndex, timeAtClientX, unlockedIndexes, vizBars } from '../src/lib/playlist.ts'
+
+// Every shipped code still grants only the item it was mapped to.
+async function testNewTrackCodes(): Promise<string[]> {
+  const granted: string[] = []
+  for (const id of Object.values(CODE_UNLOCKS)) {
+    const table = { [await hashCode('test-code')]: id }
+    const r = await redeemCode(emptyProgress(), 'TEST-CODE', table)
+    assert.equal(r.status, 'unlocked')
+    granted.push(...r.progress.unlocked)
+  }
+  return granted
+}
 
 const out: string[] = []
 const rel = Date.parse(RELEASE_DATE)
@@ -14,8 +29,8 @@ const now = Date.parse('2026-12-05T12:00:00-08:00')
 const unlockedOf = (p: ReturnType<typeof emptyProgress>) => applyUnlocks(p, UNLOCKS, now, rel).progress.unlocked
 
 // --- data sanity ---
-assert.deepEqual(TRACKS.map((t) => t.title), ['Bolt in the Dark', 'Ghost Meets Machine', 'A Greater Simulation', 'Anxiecide', 'Demon You Deny'])
-assert.deepEqual(TRACKS.map((t) => t.slug), ['bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation', 'anxiecide', 'demon-you-deny'])
+assert.deepEqual(TRACKS.map((t) => t.title), ['Bolt in the Dark', 'Ghost Meets Machine', 'A Greater Simulation', 'Anxiecide', 'Demon You Deny', 'New Invasion', 'Alkahest', 'Rewrite the Lie', 'The Wire Screams', 'Pocketful of Thunder', 'An Open Blessing'])
+assert.deepEqual(TRACKS.map((t) => t.slug), ['bolt-in-the-dark', 'ghost-meets-machine', 'a-greater-simulation', 'anxiecide', 'demon-you-deny', 'new-invasion', 'alkahest', 'rewrite-the-lie', 'the-wire-screams', 'pocketful-of-thunder', 'an-open-blessing'])
 for (const t of TRACKS) {
   assert.ok(UNLOCKS.some((u) => u.id === t.id && u.kind === 'track'), `${t.id} has an unlock`)
   assert.ok(t.lyrics.length > 20, `${t.slug} has lyrics`)
@@ -90,16 +105,16 @@ out.push('3 tracks in order, official A Greater Simulation lyrics, timed cues as
 // --- unlock gating ---
 {
   let p = emptyProgress()
-  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0], 'fresh install: only Bolt in the Dark')
+  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0, 5, 6], 'fresh install: free tracks Bolt in the Dark, New Invasion and Alkahest')
   // Solving a signal alone no longer opens track 2: it opens when the first full day (3 tasks) is done
   const sig = dailySignal('2026-12-05', SIGNALS, SIGNAL_KEYS)
   p = solveSignal(p, sig, sig.plain).progress
   assert.equal(p.solved.length, 1)
-  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0], 'one signal is not a finished day')
+  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0, 5, 6], 'one signal is not a finished day')
   // Finishing day 1 (best streak 1) unlocks Ghost Meets Machine
   p = { ...p, streak: { ...p.streak, current: 1, best: 1, lastDay: '2026-12-05' } }
   p = applyUnlocks(p, UNLOCKS, rel - 1e9, rel).progress
-  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0, 1], 'day 1 unlocks track 2')
+  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(p)), [0, 1, 5, 6], 'day 1 unlocks track 2')
   // A Greater Simulation never unlocks by streak/signals/release, only by code
   const rich = { ...p, solved: Array.from({ length: 40 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`), streak: { ...p.streak, best: 99 } }
   assert.ok(!applyUnlocks(rich, UNLOCKS, rel + 1e9, rel).progress.unlocked.includes('track-03'))
@@ -108,7 +123,7 @@ out.push('3 tracks in order, official A Greater Simulation lyrics, timed cues as
   const table = { [await hashCode('test-0003')]: 'track-03' }
   const r = await redeemCode(p, 'TEST-0003', table)
   assert.equal(r.status, 'unlocked')
-  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(r.progress)), [0, 1, 2])
+  assert.deepEqual(unlockedIndexes(TRACKS, unlockedOf(r.progress)), [0, 1, 2, 5, 6])
   out.push('gating: fresh=[Bolt]; first signal → +Ghost; only a code → +A Greater Simulation')
 }
 
@@ -271,5 +286,73 @@ console.log('music tests passed')
   const earned = { ...emptyProgress(), unlocked: ['signal-sl8'] }
   assert.ok(unlockedIndexes(TRACKS, unlockedOf(earned)).includes(i), 'the ARCHIVIST unlock puts it in the player')
   assert.ok(applyUnlocks(earned, UNLOCKS, rel + 1e12, rel).progress.unlocked.includes('signal-sl8'), 'an old fragment unlock is kept')
+}
+
+// TRANSMISSIONS 06–11: two free demos and four daily-streak demos
+{
+  const added = [
+    { n: 6, title: 'New Invasion', slug: 'new-invasion', duration: 210, bpm: 94.8, day: null, lines: 92 },
+    { n: 7, title: 'Alkahest', slug: 'alkahest', duration: 207, bpm: 112.1, day: null, lines: 52 },
+    { n: 8, title: 'Rewrite the Lie', slug: 'rewrite-the-lie', duration: 252, bpm: 113.8, day: 2, lines: 52 },
+    { n: 9, title: 'The Wire Screams', slug: 'the-wire-screams', duration: 217, bpm: 114.3, day: 5, lines: 35 },
+    { n: 10, title: 'Pocketful of Thunder', slug: 'pocketful-of-thunder', duration: 290, bpm: 121.1, day: 10, lines: 67 },
+    { n: 11, title: 'An Open Blessing', slug: 'an-open-blessing', duration: 240, bpm: 113.3, day: 21, lines: 74 },
+  ]
+  const ids = added.map((a) => `track-${String(a.n).padStart(2, '0')}`)
+  for (const a of added) {
+    const id = `track-${String(a.n).padStart(2, '0')}`
+    const i = TRACKS.findIndex((t) => t.id === id)
+    assert.equal(i, a.n - 1)
+    const t = TRACKS[i]!
+    assert.equal(t.title, a.title)
+    assert.equal(t.slug, a.slug)
+    assert.equal(t.artist, 'mXm')
+    assert.equal(t.album, 'DECODER')
+    assert.equal(t.durationSec, a.duration)
+    assert.equal(t.bpm, a.bpm)
+    assert.equal(t.src, `audio/${a.slug}.m4a`)
+    assert.ok(existsSync(new URL(`../public/${t.src}`, import.meta.url)), `${a.slug} audio exists`)
+    const label = String(a.n).padStart(2, '0')
+    assert.equal(trackLabel(TRACKS, i), label)
+    assert.equal(transmissionName(TRACKS, i), `TRANSMISSION ${label}`)
+    const u = UNLOCKS.find((x) => x.id === id)!
+    assert.equal(u.kind, 'track')
+    assert.equal(u.title, `TRANSMISSION ${label} // ${a.title.toUpperCase()}`)
+    assert.equal(u.placeholder, false)
+    assert.equal(u.audioUrl, t.src)
+    assert.deepEqual(u.requirement, a.day == null ? { type: 'free' } : { type: 'streak', days: a.day })
+    assert.ok(!Object.values(CODE_UNLOCKS).includes(id), 'no code grants a new demo')
+    assert.equal(shardCost(u), null, 'no QR shards grant a new demo')
+    assert.equal(t.lyrics.length, a.lines)
+    assert.ok(t.lyrics.every((l) => l.text.trim() && l.t >= 0))
+    assert.ok(!t.lyrics.some((l) => /suno prompt|setup\.exe|fuck-you dressed as an earworm/i.test(l.text)), 'no prompts or writer notes')
+    assert.ok(t.lyrics.filter((l) => l.text.startsWith('[')).every((l) => l.text.length <= 24 && !/[–—:]/.test(l.text)), 'only short section labels remain')
+    if (a.day == null) {
+      assert.ok(unlockedIndexes(TRACKS, unlockedOf(emptyProgress())).includes(i), `${a.title} is free`)
+      assert.ok(!ROAD.some((s) => s.id === id))
+    } else {
+      assert.ok(ROAD.some((s) => s.id === id && s.days === a.day && s.title === a.title.toUpperCase()), `${a.title} is on the unlock road`)
+      const before = sanitizeProgress({ streak: { current: 0, best: a.day - 1 }, unlocked: ['track-03'] })
+      assert.ok(!unlockedOf(before).includes(id), `${a.title} stays locked before day ${a.day}`)
+      const reached = sanitizeProgress({ streak: { current: 0, best: a.day }, unlocked: ['track-03'] })
+      const loaded = applyUnlocks(reached, UNLOCKS, now, rel).progress
+      assert.ok(loaded.unlocked.includes(id) && loaded.unlocked.includes('track-03'), `${a.title}: old save past the day count unlocks and keeps its unlocks`)
+      assert.ok(unlockedIndexes(TRACKS, loaded.unlocked).includes(i))
+    }
+  }
+  const rich = { ...emptyProgress(), solved: Array.from({ length: 99 }, (_, k) => `signal-${k}`) }
+  const released = applyUnlocks(rich, UNLOCKS, rel + 1e12, rel).progress.unlocked
+  assert.deepEqual(ids.filter((id) => released.includes(id)), ['track-06', 'track-07'], 'signals and release day grant none of the streak demos')
+  const afterCodes = await testNewTrackCodes()
+  assert.deepEqual(ids.filter((id) => afterCodes.includes(id)), [])
+  const bosses = savedGameUnlocks({ awarded: ['kill:sublevel-7:warden', 'kill:sublevel-8:archivist'] }, null, null)
+  assert.deepEqual(bosses, ['track-sl8', 'signal-sl8'], 'bosses still grant only their own songs')
+  const floors = FLOORS.flatMap((f) => (f.reward?.unlock ? [f.reward.unlock] : []))
+  assert.ok(!floors.some((id) => ids.includes(id)), 'no game reward grants a new demo')
+  assert.equal(TRACKS.filter((t) => t.title === 'Ghost Meets Machine').length, 1, 'no duplicate Ghost Meets Machine')
+  const title = UNLOCKS.find((u) => u.id === 'track-title')!
+  assert.equal(title.title, 'TITLE TRACK // DECODER')
+  assert.equal(title.placeholder, true)
+  assert.deepEqual(title.requirement, { type: 'release' })
 }
 }

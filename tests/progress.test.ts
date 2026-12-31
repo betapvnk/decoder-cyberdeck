@@ -142,7 +142,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
 
 // --- unlock road ---
 {
-  assert.deepEqual(ROAD.map((r) => r.days), [1, 3, 7, 14, 30])
+  assert.deepEqual(ROAD.map((r) => r.days), [1, 2, 3, 5, 7, 10, 14, 21, 30])
   for (const stop of ROAD) {
     const item = UNLOCKS.find((u) => u.id === stop.id)
     assert.ok(item && item.requirement.type === 'streak' && item.requirement.days === stop.days, `${stop.id} is a ${stop.days}-day streak unlock`)
@@ -155,10 +155,10 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   p = applyUnlocks(p, UNLOCKS, at('2026-12-01T12:00:00'), at('2027-01-15T00:00:00')).progress
   assert.ok(p.unlocked.includes('track-02'), 'day 1 opens the second demo')
   road = roadStatus(p, ROAD, at('2026-12-01T12:00:00'))
-  assert.equal(road.stops[0]!.reached, true); assert.equal(road.next?.stop.days, 3); assert.equal(road.next?.inDays, 2)
+  assert.equal(road.stops[0]!.reached, true); assert.equal(road.next?.stop.days, 2); assert.equal(road.next?.inDays, 1)
   const all = roadStatus({ ...p, streak: { ...p.streak, best: 30, current: 30 } }, ROAD)
   assert.equal(all.next, null)
-  out.push('road: 1/3/7/14/30 map to real streak unlocks, NEXT line counts days, day 1 opens the 2nd demo')
+  out.push('road: 1/2/3/5/7/10/14/21/30 map to real streak unlocks, NEXT line counts days, day 1 opens the 2nd demo')
 }
 
 // --- deterministic daily signal ---
@@ -248,12 +248,12 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.equal(formatBannerClock(countdown(rel + 1, rel)), 'TRANSMISSION LIVE')
   const mile0 = nextStreakMilestone(0, UNLOCKS)
   assert.ok(mile0 && mile0.days === 1, 'first streak milestone is day 1')
-  assert.equal(nextStreakMilestone(1, UNLOCKS)?.days, 3)
+  assert.equal(nextStreakMilestone(1, UNLOCKS)?.days, 2)
   const mile6 = nextStreakMilestone(6, UNLOCKS)
   assert.ok(mile6 && mile6.days === 7, 'next after 6 is 7')
   assert.equal(nextStreakMilestone(30, UNLOCKS), null)
   const u = applyUnlocks(emptyProgress(), UNLOCKS, rel + 1000, rel)
-  assert.deepEqual(u.newly.sort(), ['track-01', 'track-title'])
+  assert.deepEqual(u.newly.sort(), ['track-01', 'track-06', 'track-07', 'track-title'])
   const s = sanitizeProgress({ streak: { current: 3, lastDay: 'bad' }, skin: 'neon', solved: ['2026-12-01', 5] })
   assert.equal(s.streak.lastDay, null)
   assert.equal(s.streak.best, 3)

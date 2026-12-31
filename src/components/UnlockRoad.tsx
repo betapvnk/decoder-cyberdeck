@@ -15,7 +15,7 @@ export function LockIcon({ size = 12 }: { size?: number }) {
 
 const plural = (n: number) => `${n} ${n === 1 ? 'DAY' : 'DAYS'}`
 
-/** The one unlock road: milestones at days 1, 3, 7, 14 and 30. Compact on TODAY, full in SYS. */
+/** The one unlock road: milestones at days 1, 2, 3, 5, 7, 10, 14, 21 and 30. Compact on TODAY, full in SYS. */
 export function UnlockRoad({ compact = false }: { compact?: boolean }) {
   const p = useProgress()
   const { navigate } = useDeckRoute()
