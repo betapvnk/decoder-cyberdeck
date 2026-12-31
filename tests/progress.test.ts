@@ -152,7 +152,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.equal(road.next?.stop.days, 1); assert.equal(road.next?.inDays, 1)
   assert.ok(road.stops.every((s) => !s.reached))
   p = finishDay(p, '2026-12-01').progress
-  p = applyUnlocks(p, UNLOCKS, at('2026-12-01T12:00:00'), at('2027-01-15T00:00:00')).progress
+  p = applyUnlocks(p, UNLOCKS, at('2026-12-01T12:00:00'), at('2027-01-22T00:00:00')).progress
   assert.ok(p.unlocked.includes('track-02'), 'day 1 opens the second demo')
   road = roadStatus(p, ROAD, at('2026-12-01T12:00:00'))
   assert.equal(road.stops[0]!.reached, true); assert.equal(road.next?.stop.days, 2); assert.equal(road.next?.inDays, 1)
@@ -241,7 +241,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
 
 // --- countdown + release unlock + sanitize ---
 {
-  const rel = at('2027-01-15T00:00:00')
+  const rel = at('2027-01-22T00:00:00')
   assert.equal(formatCountdown(countdown(rel - (23 * 86400 + 4 * 3600 + 11 * 60 + 9) * 1000, rel)), 'RELEASE IN 23D 04H 11M 09S')
   assert.equal(formatCountdown(countdown(rel + 1, rel)), 'TRANSMISSION LIVE')
   assert.equal(formatBannerClock(countdown(rel - (69 * 86400 + 5 * 3600 + 29 * 60 + 17) * 1000, rel)), '69D 05H 29M 17S')
@@ -303,7 +303,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
 // --- Empty Saint is free on fresh installs and existing saves ---
 {
   const now = at('2026-12-30T12:00:00')
-  const release = at('2027-01-15T00:00:00')
+  const release = at('2027-01-22T00:00:00')
   const fresh = applyUnlocks(emptyProgress(), UNLOCKS, now, release).progress
   assert.ok(fresh.unlocked.includes('track-empty-saint'))
   const old = sanitizeProgress({ v: 1, unlocked: ['track-01', 'track-03', 'track-sl8', 'skin-amber'], streak: { current: 0, best: 0 } })

@@ -19,8 +19,8 @@
  *  5. QR_RELICS         — flavour lines awarded as rare field-code drops. PLACEHOLDER.
  */
 
-/** Album release: Friday, January 15, 2027, midnight Pacific. */
-export const RELEASE_DATE = '2027-01-15T00:00:00-08:00'
+/** Album release: Friday, January 22, 2027, midnight Pacific. */
+export const RELEASE_DATE = '2027-01-22T00:00:00-08:00'
 export const RELEASE_IS_PLACEHOLDER = false
 export const ALBUM_TITLE = 'DECODER'
 

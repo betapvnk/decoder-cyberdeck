@@ -128,7 +128,7 @@ run('rare drop: deterministic 4%, guaranteed by reading 30', () => {
 
 run('streak route unchanged; either route grants each song only once', () => {
   const now = Date.parse('2026-12-30T12:00:00-08:00')
-  const rel = Date.parse('2027-01-15T00:00:00')
+  const rel = Date.parse('2027-01-22T00:00:00')
   for (const [id, days] of [['track-08', 2], ['track-09', 5], ['track-10', 10], ['track-11', 21]] as const) {
     assert.deepEqual(UNLOCKS.find((u) => u.id === id)?.requirement, { type: 'streak', days })
     assert.ok(ROAD.some((r) => r.id === id && r.days === days))
