@@ -354,7 +354,7 @@ export const SUBLEVEL_7: MazeFloor = {
     '15,16': 'The lift. Face EAST and tap USE.',
   },
   defaultHint: 'Static. The grid goes on.',
-  // the WARDEN's kill recovers ANXIECIDE (TRACK 04), once
+  // the WARDEN's kill recovers ANXIECIDE (TRANSMISSION 05), once
   reward: {
     foe: 'warden',
     unlock: 'track-sl8',
@@ -510,7 +510,7 @@ export const SUBLEVEL_8: MazeFloor = {
     { id: 'drone-e', x: 19, y: 9, kind: 'drone' },
     { id: 'archivist', x: 17, y: 11, kind: 'archivist' },
   ],
-  // the ARCHIVIST's kill recovers DEMON YOU DENY (TRANSMISSION 05), once
+  // the ARCHIVIST's kill recovers DEMON YOU DENY (TRANSMISSION 06), once
   reward: {
     foe: 'archivist',
     unlock: 'signal-sl8',

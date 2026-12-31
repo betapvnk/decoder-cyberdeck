@@ -253,7 +253,7 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.ok(mile6 && mile6.days === 7, 'next after 6 is 7')
   assert.equal(nextStreakMilestone(30, UNLOCKS), null)
   const u = applyUnlocks(emptyProgress(), UNLOCKS, rel + 1000, rel)
-  assert.deepEqual(u.newly.sort(), ['track-01', 'track-06', 'track-07', 'track-title'])
+  assert.deepEqual(u.newly.sort(), ['track-01', 'track-06', 'track-07', 'track-empty-saint', 'track-title'])
   const s = sanitizeProgress({ streak: { current: 3, lastDay: 'bad' }, skin: 'neon', solved: ['2026-12-01', 5] })
   assert.equal(s.streak.lastDay, null)
   assert.equal(s.streak.best, 3)
@@ -298,6 +298,23 @@ out.push('local-day rollover at midnight (America/Los_Angeles), UTC-vs-local, DS
   assert.equal(listenDelta({ prevTime: null, nextTime: 5, wallSec: 5, playing: true, seeking: false }), 0)
   assert.equal(listenDelta({ prevTime: 10, nextTime: 10.4, wallSec: 0.4, playing: false, seeking: false }), 0)
   out.push('play task: 30s real playback earns it, listenSec persists across recordTask, day rolls over, seek vs lock-screen deltas')
+}
+
+// --- Empty Saint is free on fresh installs and existing saves ---
+{
+  const now = at('2026-12-30T12:00:00')
+  const release = at('2027-01-15T00:00:00')
+  const fresh = applyUnlocks(emptyProgress(), UNLOCKS, now, release).progress
+  assert.ok(fresh.unlocked.includes('track-empty-saint'))
+  const old = sanitizeProgress({ v: 1, unlocked: ['track-01', 'track-03', 'track-sl8', 'skin-amber'], streak: { current: 0, best: 0 } })
+  const loaded = applyUnlocks(old, UNLOCKS, now, release).progress
+  assert.ok(loaded.unlocked.includes('track-empty-saint'))
+  assert.ok(old.unlocked.every((id) => loaded.unlocked.includes(id)))
+  assert.ok(!loaded.unlocked.includes('track-02') && !loaded.unlocked.includes('signal-sl8'), 'earned tracks stay locked')
+  const again = applyUnlocks(loaded, UNLOCKS, now, release)
+  assert.equal(again.newly.length, 0, 'free track is granted once')
+  assert.equal(again.progress.unlocked.filter((id) => id === 'track-empty-saint').length, 1)
+  out.push('Empty Saint: free for new installs and existing saves')
 }
 
 console.log(out.map((l) => `✓ ${l}`).join('\n'))

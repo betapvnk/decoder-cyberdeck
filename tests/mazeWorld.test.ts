@@ -299,7 +299,7 @@ assert.deepEqual(bad.pos, F.start, 'position inside a wall is dropped')
 assert.deepEqual(bad.weapons, ['pistol'])
 assert.deepEqual(bad.opened, ['b07'])
 
-// ── ANXIECIDE (TRANSMISSION 04): the WARDEN's kill recovers it, once; the ARCHIVIST holds DEMON YOU DENY (TRANSMISSION 05)
+// ── ANXIECIDE (TRANSMISSION 05): the WARDEN's kill recovers it, once; the ARCHIVIST holds DEMON YOU DENY (TRANSMISSION 06)
 {
   const sig = (ev: { t: string }[]) => ev.filter((e) => e.t === 'signal') as { t: 'signal'; unlock: string | null; title: string; text: string }[]
   const w0 = newWorld(F)
