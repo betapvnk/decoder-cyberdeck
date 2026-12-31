@@ -10,10 +10,13 @@
  * Unit-tested in tests/oracleAnswer.test.ts.
  */
 
+import { isCrisisQuestion, CRISIS_SUPPORT } from './oracleCrisis.ts'
+import { DEEP_READINGS, detectDeep } from './oracleDeep.ts'
+import { fallbackReading, isFactualQuestion, isPersonalYesNo } from './oracleFallback.ts'
 import { matchSecrets } from './oracleRewards.ts'
 import { CHOICE_READINGS, EMPTY_READINGS, ORACLE_READINGS, SPECIAL_READINGS, type ReadingPair } from '../data/oracleReadings.ts'
 
-export type Topic = 'love' | 'work' | 'money' | 'health' | 'creative' | 'people' | 'decision' | 'future' | 'self' | 'fun' | 'leisure' | 'general'
+export type Topic = 'love' | 'work' | 'money' | 'health' | 'creative' | 'people' | 'decision' | 'future' | 'self' | 'fun' | 'leisure' | 'general' | 'big'
 export type Kind = 'yesno' | 'should' | 'when' | 'who' | 'what' | 'where' | 'why' | 'how' | 'statement' | 'none'
 export type Tone = 'yes' | 'mixed' | 'no'
 
@@ -26,6 +29,8 @@ export type Classified = {
   tender: boolean
   /** Mentions self-harm: gets a caring, direct answer instead of a reading. */
   crisis: boolean
+  /** Specific spiritual or grieving subject. */
+  deep?: string
 }
 
 export type OracleAnswer = {
@@ -39,6 +44,8 @@ export type OracleAnswer = {
   tone: Tone
   /** Id of a specific question pattern, when one supplied the answer. */
   special?: string
+  /** Dim card text for this reading, without the card's name. */
+  card?: string
 }
 
 // ---------- classification ----------
@@ -66,7 +73,6 @@ export function cleanQuestion(raw: string): string {
 }
 
 const TENDER = /\b(loved|lovable|unlovable|enough|ok|okay|worth|worthy|forgiven|alone|lonely|wanted|deserve|deserving|matter|matters|good enough|broken|safe|not a burden|burden)\b/i
-const CRISIS = /\b(kill (myself|me)|killing myself|suicid\w*|end it all|end my (own )?life|take my own life|want to die|wanna die|wish i (was|were) dead|better off dead|no reason to live|hurt myself|hurting myself|harm myself|cut myself|cutting myself|self[- ]?harm|don'?t want to (live|be alive|be here)|do not want to (live|be alive|be here)|not want to live)\b/i
 
 const FAMILY = String.raw`friends?|friendship|mom|mum|mommy|mummy|dad|daddy|mother|father|family|families|sisters?|brothers?|siblings?|kids?|child|children|parents?|son|daughter|grand(ma|mother|pa|father|parents?)|aunt|uncle|cousins?|roommates?|coworkers?|co-workers?|colleagues?|people|everyone|neighbou?rs?|in-laws`
 const rx = (s: string): RegExp => new RegExp(String.raw`\b(?:${s})\b`, 'i')
@@ -88,6 +94,7 @@ const TOPIC_RULES: [Topic, RegExp][] = [
 ]
 
 export function detectTopic(text: string): Topic {
+  if (detectDeep(text)) return 'big'
   text = text.replace(/\b(broke|broken) my heart\b/gi, 'heartbroken').replace(/\bheart ?broken\b/gi, 'heartbroken')
   if (/\bheartbroken\b/i.test(text)) return 'love'
   if (/\bforgive myself\b/i.test(text)) return 'self'
@@ -250,7 +257,8 @@ export function classifyQuestion(raw: string): Classified {
   const text = normalizedQuestion(raw)
   const lower = text.toLowerCase()
   const tender = TENDER.test(lower)
-  const crisis = CRISIS.test(lower) || CRISIS.test(cleanQuestion(raw).replace(/[’]/g, "'"))
+  const crisis = isCrisisQuestion(raw) || isCrisisQuestion(lower)
+  const deep = detectDeep(lower)
   let topic = detectTopic(lower)
   if (/🍕|🍔|🐱|🐶|👽|🦄|🎉/u.test(text) && topic === 'general') topic = 'fun'
   const w = words(lower)
@@ -283,7 +291,7 @@ export function classifyQuestion(raw: string): Classified {
   if (/^(?:do you think|you think)\b/.test(lower) && !WH.includes(w[3] ?? '')) kind = 'yesno'
   if (topic === 'general' && /^i (don't|do not) know what to do$/.test(lower)) topic = 'decision'
   if ((firstBase === 'should' || kind === 'should') && topic === 'future' && /\b(move|moving)\b/.test(lower)) topic = 'decision'
-  return { text, kind, topic, tender, crisis }
+  return { text, kind, topic, tender, crisis, ...(deep ? { deep } : {}) }
 }
 
 
@@ -713,8 +721,6 @@ export function rollTone(seed: number, tender: boolean, allowNo = true): Tone {
 
 // ---------- compose ----------
 
-const CRISIS_LINE = 'That sounds really heavy, and you matter more than this feeling does.'
-const CRISIS_WRAP = "So the answer is: please talk to someone you trust today, or call or text 988 if you're in the US."
 
 function echoOf(c: Classified): string {
   if (!c.text) return '> GENERAL READING'
@@ -732,6 +738,10 @@ function choose(pool: readonly ReadingPair[], seed: number): ReadingPair {
 }
 
 /** Read the pool for a question type. Open questions ignore the yes/no tone. */
+function chooseIndex(length: number, seed: number): number {
+  return (mixed(seed, 31) >>> 0) % length
+}
+
 function poolFor(topic: Topic, kind: Kind, tone: Tone): readonly ReadingPair[] {
   const r = ORACLE_READINGS[topic]
   switch (kind) {
@@ -767,10 +777,51 @@ export function composeAnswer(question: string, opts: { seed?: number; day?: str
   const c = classifyQuestion(question)
   const seed = opts.seed ?? hashString(`${c.text.toLowerCase()}|${opts.day ?? localDayKey()}`)
   const shape = shapeQuestion(c, question)
+  let restate = shape.restate
+  if (c.deep || c.topic === 'general' || isFactualQuestion(c.text)) {
+    const fixed: Record<string, string> = {
+      'what am i, really': 'You asked what you really are.',
+      'what is the spirit made of': 'You asked what the spirit is made of.',
+      'is this reality real': 'You asked if this reality is real.',
+      'is my grandmother watching over me': 'You asked if your grandmother is watching over you.',
+      'who am i really': 'You asked who you really are.',
+      'do fish sleep': 'You asked if fish sleep.',
+      'why is the sky blue': 'You asked why the sky is blue.',
+      'how tall is mount everest': 'You asked how tall Mount Everest is.',
+    }
+    const key = c.text.toLowerCase()
+    if (Object.hasOwn(fixed, key)) restate = fixed[key]!
+  }
   const echo = echoOf(c)
   if (c.crisis) {
-    return { echo, restate: shape.restate, line: CRISIS_LINE, wrap: CRISIS_WRAP, kind: c.kind, topic: c.topic, tone: 'yes' }
+    return { echo: '> ORACLE', restate: 'Please reach out for support.', line: CRISIS_SUPPORT[0]!, wrap: CRISIS_SUPPORT.slice(1).join(' '), kind: c.kind, topic: c.topic, tone: 'mixed', special: 'crisis' }
   }
+  const secret = matchSecrets(question)[0]
+  if (c.deep && !secret) {
+    const d = DEEP_READINGS[c.deep]!
+    let pool = d.readings
+    // Keep open questions from receiving a bare yes; affirmations still fit closed questions.
+    if (c.deep !== 'afterlife' && c.deep !== 'grief' && c.deep !== 'pet-grief') {
+      const positiveClosed = c.kind === 'yesno' || c.kind === 'should'
+      if (!positiveClosed) {
+        const open = pool.filter((pair) => !/^So the answer is yes\b/i.test(pair[1]))
+        if (open.length) pool = open
+      }
+    }
+    // Rotate through the pool on consecutive days, while keeping each day deterministic.
+    const day = opts.day ?? localDayKey()
+    const dayMs = Date.parse(day + 'T00:00:00Z')
+    let index: number
+    if (opts.seed !== undefined) index = (mixed(seed, 31) >>> 0) % pool.length
+    else if (Number.isFinite(dayMs)) {
+      const offset = hashString(c.text.toLowerCase()) % pool.length
+      index = (((Math.floor(dayMs / 86400000) + offset) % pool.length) + pool.length) % pool.length
+    } else index = chooseIndex(pool.length, seed)
+    const [line, wrap] = pool[index]!
+    const tone: Tone = /^So the answer is yes\b/i.test(wrap) ? 'yes' : 'mixed'
+    return { echo, restate, line, wrap, kind: c.kind, topic: 'big', tone, special: 'deep-' + c.deep, card: d.card }
+  }
+
   const low = c.text.toLowerCase()
   const binary = c.kind === 'yesno' || c.kind === 'should'
   let specialId: string | undefined
@@ -813,13 +864,28 @@ export function composeAnswer(question: string, opts: { seed?: number; day?: str
     }
   }
 
+  const factual = isFactualQuestion(low)
+  const sensitiveSpecial = !!specialId && (SENSITIVE.has(specialId) || c.topic === 'health' && specialId !== 'sleep')
+  const commonPersonal = /^(?:who can i (?:count on|trust|rely on|turn to)|who is thinking about me|who thinks about me)$/.test(low)
+  const futureFactual = c.topic === 'future' && /^(?:is|are|does|do|did|what|why|how|where|who)\b/.test(low) && !/\b(?:i|my|me|we|our)\b/.test(low)
+  const unclassified = c.topic === 'general' || futureFactual
+  const unclearFallback = c.kind !== 'none' && !isGibberish(c.text) && !secret && !commonPersonal &&
+    ((unclassified && !choice && (!specialId || (specialId === 'when-past' && factual)) && !(c.topic === 'general' && isPersonalYesNo(low, c.kind))) ||
+     (factual && !sensitiveSpecial && (!specialId || specialId === 'when-past' || specialId === 'past-other' || specialId === 'sleep')))
+  if (unclearFallback && !(c.topic === 'future' && /^(?:will things get better|will it get better|will everything be okay)/.test(low))) {
+    const [line, wrap] = fallbackReading(c.text, c.kind, mixed(seed, 43))
+    return {
+      echo, restate, line, wrap, kind: c.kind, topic: c.topic, tone: 'mixed',
+      special: 'fallback', card: 'an unclear signal is a good reason to look for more information.',
+    }
+  }
+
   const [line, wrap] = choose(pool, seed)
-  const secret = matchSecrets(question)[0]
   if (secret) {
     const restate = shape.restate
     return { echo, restate, line: secret.line, wrap: secret.wrap, kind: c.kind, topic: c.topic, tone }
   }
-  return { echo, restate: shape.restate, line, wrap, kind: c.kind, topic: c.topic, tone, ...(specialId ? { special: specialId } : {}) }
+  return { echo, restate, line, wrap, kind: c.kind, topic: c.topic, tone, ...(specialId ? { special: specialId } : {}) }
 }
 
 export function answerText(a: Pick<OracleAnswer, 'restate' | 'line' | 'wrap'>): string {

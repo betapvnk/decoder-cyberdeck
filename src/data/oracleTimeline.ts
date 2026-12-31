@@ -1,3 +1,4 @@
+import { deepTimeline } from '../lib/oracleDeep.ts'
 /** Complete, hand-written time spreads. Each set is written to agree with one kind of verdict. */
 import type { Topic } from '../lib/oracleAnswer.ts'
 
@@ -97,6 +98,13 @@ export const TOPIC_TIMELINES: Record<Topic, Partial<Record<SpreadBranch, Timelin
     no: { past: "You have been thinking about this possibility and what it would mean for you.", present: "At the moment, the situation does not seem likely to go in that direction.", future: "This is unlikely to happen as you expect, but other options remain open.", transmission: "Not every possibility works out. Prepare an alternative and keep your attention on what you can influence." },
     open: { past: "Your recent experiences have led you to think about this question.", present: "Right now, focus on one small thing you can do about it.", future: "Taking a small practical step should help you understand the situation better.", transmission: "Break this question down into smaller parts. Start with the part you can act on today." },
     reflect: { past: "Several smaller experiences may have built up to the situation you are asking about.", present: "Stepping back now can help you notice a pattern you might otherwise miss.", future: "Writing things down and looking back over them can help you understand what is going on.", transmission: "Understanding why something happens often takes a little distance. Note what you have observed and look for common themes." },
+  },
+  big: {
+    yes: { ...deepTimeline('afterlife')! },
+    conditional: { ...deepTimeline('connection')!, future: "Your connection with the world can deepen if you stay attentive to the people and things around you." },
+    wait: { ...deepTimeline('consciousness')! },
+    no: { ...deepTimeline('reality')! },
+    open: { ...deepTimeline('soul')! },
   },
 }
 

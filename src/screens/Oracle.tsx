@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CRISIS_SUPPORT, isCrisisQuestion } from '../lib/oracleCrisis'
 import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { OracleGlyph } from '../components/OracleGlyph'
@@ -188,6 +189,7 @@ export function Oracle() {
   const [textReveal, setTextReveal] = useState(history[0] ? 5 : 0)
   const [pending, setPending] = useState<Consult | null>(null)
   const [showSpread, setShowSpread] = useState(false)
+  const [support, setSupport] = useState(false)
   const timersRef = useRef<number[]>([])
   const busyRef = useRef(false)
   const finishedRef = useRef(new WeakSet<Consult>())
@@ -326,6 +328,25 @@ export function Oracle() {
 
   const consult = () => {
     if (busy || busyRef.current) return
+    if (isCrisisQuestion(question)) {
+      // Support is immediate and is not saved, logged, or counted as a reading.
+      clearTimers()
+      setSupport(true)
+      setRecovered([])
+      setStreakNote([])
+      setShowSpread(false)
+      setCurrent(null)
+      setPending(null)
+      setShown(null)
+      setResolved({ ...EMPTY_RESOLVED })
+      setFlickerEra(null)
+      setStatusLines([])
+      setStatusPartial('')
+      setTextReveal(0)
+      setQuestion('')
+      return
+    }
+    setSupport(false)
     busyRef.current = true
     setRecovered([])
     clearTimers()
@@ -378,7 +399,10 @@ export function Oracle() {
     })
   }
 
-  const live = current ?? pending
+  const savedLive = current ?? pending
+  const oldCrisis = !!savedLive && isCrisisQuestion(savedLive.question)
+  const showSupport = support || oldCrisis
+  const live = showSupport ? null : savedLive
   const transmission = live && textReveal >= 4 ? consultTransmission(live) : null
   const vibe = live && textReveal >= 5 ? consultVibe(live) : null
   const answer = live ? consultAnswer(live) : null
@@ -451,7 +475,7 @@ export function Oracle() {
             autoComplete="off"
             maxLength={120}
           />
-          <div className="oracle-slots">
+          {!showSupport && <div className="oracle-slots">
             {SAMPLE_ORACLE_ERAS.map((era) => {
               const scanning = consulting && !resolved[era]
               const id = resolved[era] ? shown?.[era] : undefined
@@ -482,7 +506,7 @@ export function Oracle() {
                 </article>
               )
             })}
-          </div>
+          </div>}
           <Button className="oracle-consult" onClick={consult} disabled={busy}>
             {busy ? 'ASKING…' : 'ASK THE ORACLE'}
           </Button>
@@ -501,6 +525,20 @@ export function Oracle() {
               ) : null}
             </div>
           ) : null}
+          {showSupport ? (
+            <div className="oracle-reading oracle-support" role="status" aria-live="polite">
+              <section className="oracle-answer is-in">
+                <p className="oracle-answer-echo">&gt; ORACLE</p>
+                {CRISIS_SUPPORT.map((line) => (
+                  <p key={line} className="oracle-answer-line">{line}</p>
+                ))}
+                <div className="oracle-support-actions">
+                  <a href="tel:988">Call 988</a>
+                  <a href="sms:988">Text 988</a>
+                </div>
+              </section>
+            </div>
+          ) : null}
           {live && textReveal > 0 ? (
             <div className="oracle-reading">
               {answer ? (
@@ -510,7 +548,7 @@ export function Oracle() {
                   <p className="oracle-answer-line">{answer.line}</p>
                   <p className="oracle-answer-wrap">{answer.wrap}</p>
                   {textReveal >= 2 && live ? (
-                    <p className="oracle-atmosphere">{getFragment(live.draws.PRESENT.id)?.meaning ?? live.draws.PRESENT.meaning}</p>
+                    <p className="oracle-atmosphere">{live.draws.PRESENT.meaning || getFragment(live.draws.PRESENT.id)?.meaning}</p>
                   ) : null}
                 </section>
               ) : null}
@@ -631,10 +669,10 @@ export function Oracle() {
                   <li key={h.id}>
                     <span className="log-time">{h.t}</span>
                     <span>
-                      {h.question ? `${h.question} → ${shortWrap(consultAnswer(h).wrap)}` : `General reading → ${shortWrap(consultAnswer(h).wrap)}`}
-                      <span className="oracle-history-cards">
+                      {isCrisisQuestion(h.question) ? 'Support message → reach out to someone you trust or call or text 988' : h.question ? `${h.question} → ${shortWrap(consultAnswer(h).wrap)}` : `General reading → ${shortWrap(consultAnswer(h).wrap)}`}
+                      {!isCrisisQuestion(h.question) && <span className="oracle-history-cards">
                         {SAMPLE_ORACLE_ERAS.map((era) => h.draws[era].name).join(' · ')}
-                      </span>
+                      </span>}
                     </span>
                   </li>
                 ))}

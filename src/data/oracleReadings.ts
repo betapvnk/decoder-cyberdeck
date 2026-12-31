@@ -1,3 +1,4 @@
+import { DEEP_READINGS } from '../lib/oracleDeep.ts'
 /** Hand-written Oracle readings. Each evocative line is paired with its own answer. */
 import type { Kind, Tone, Topic } from '../lib/oracleAnswer.ts'
 
@@ -16,6 +17,12 @@ export type TopicReadings = {
   where: readonly ReadingPair[]
   why: readonly ReadingPair[]
   statement: readonly ReadingPair[]
+}
+
+const BIG_POOL: readonly ReadingPair[] = DEEP_READINGS.soul!.readings
+const BIG_READINGS: TopicReadings = {
+  yes: BIG_POOL, mixed: BIG_POOL, no: BIG_POOL, when: BIG_POOL, who: BIG_POOL,
+  action: BIG_POOL, where: BIG_POOL, why: BIG_POOL, statement: BIG_POOL,
 }
 
 export const ORACLE_READINGS: Record<Topic, TopicReadings> = {
@@ -458,6 +465,7 @@ export const ORACLE_READINGS: Record<Topic, TopicReadings> = {
       ['The rain has stopped, and the neighborhood is starting to wake up.', 'So the answer is: get some fresh air, play a song you love, and give yourself one easy win today.'],
     ],
   },
+  big: BIG_READINGS,
 }
 
 export type SpecialReading = {

@@ -22,6 +22,7 @@ import { hashText } from '../lib/hashText'
 import { evaluate } from '../lib/calc'
 import { pickConsultStatus } from '../lib/oracleConsult'
 import { formatTerminalSpread, hashSpread, pullSpread } from '../lib/oracleSpread'
+import { CRISIS_SUPPORT, isCrisisQuestion } from '../lib/oracleCrisis'
 import { formatStamp, formatUptime, getUptimeMs } from '../lib/session'
 import { isShelved } from '../data/features'
 import { ALBUM_TITLE, TRACKS, UNLOCKS } from '../data/album'
@@ -464,6 +465,10 @@ export function Terminal() {
         return
       }
       case 'oracle': {
+        if (isCrisisQuestion(args)) {
+          enqueue(['ORACLE', ...CRISIS_SUPPORT])
+          return
+        }
         const spread = pullSpread(args)
         const seed = hashSpread([
           spread.cards.PAST.id,

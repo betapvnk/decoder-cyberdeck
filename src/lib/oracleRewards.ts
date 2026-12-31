@@ -1,3 +1,4 @@
+import { isCrisisQuestion } from './oracleCrisis.ts'
 /**
  * Oracle rewards: a second way to unlock the four streak demos. Pure and deterministic:
  * the rare drop depends only on the install id and the completed-reading number.
@@ -110,6 +111,7 @@ export function completeOracleReading(
   question: string,
   unlocked: readonly string[],
 ): { state: OracleRewardState; newly: string[] } {
+  if (isCrisisQuestion(question)) return { state: prev, newly: [] }
   const total = prev.count + 1
   const candidates = matchSecrets(question).map((s) => s.unlock)
   for (const m of ORACLE_MILESTONES) if (total >= m.readings) candidates.push(m.unlock)

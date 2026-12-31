@@ -1,5 +1,6 @@
 import { completeOracleReading, restoreOracleRewards, type OracleRewardState } from '../lib/oracleRewards'
 import { STORAGE_KEYS, readStored, writeStored } from './usePersistentState'
+import { isCrisisQuestion } from '../lib/oracleCrisis'
 import { getProgress, grantUnlocks } from './useProgress'
 
 const KEY = 'decoder:v1:oracle-rewards'
@@ -33,6 +34,7 @@ export function initOracleRewards(): void {
 
 /** Count one fully completed Oracle reading and grant what it unlocks. */
 export function recordOracleRewards(question: string): string[] {
+  if (isCrisisQuestion(question)) return []
   const r = completeOracleReading(load(), question, getProgress().unlocked)
   memory = r.state
   writeStored(KEY, r.state)

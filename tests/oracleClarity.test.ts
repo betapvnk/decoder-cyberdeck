@@ -1,3 +1,4 @@
+import { DEEP_READINGS } from '../src/lib/oracleDeep.ts'
 /* Oracle clarity tests: every reading is complete, clear, and fits the question. */
 import assert from 'node:assert/strict'
 import {
@@ -100,7 +101,9 @@ console.log('✓ clear readings: questions are restated grammatically')
 
 // Every generated line and answer belongs to one hand-written pair.
 const allPairs: ReadingPair[] = [...CHOICE_READINGS, ...EMPTY_READINGS]
+for (const d of Object.values(DEEP_READINGS)) allPairs.push(...d.readings)
 for (const [topic, pools] of Object.entries(ORACLE_READINGS)) {
+  if (topic === 'big') continue // Checked through the specific spiritual subjects above.
   for (const [name, pool] of Object.entries(pools)) {
     assert.ok(Array.isArray(pool) && pool.length > 0, `${topic}.${name}`)
     for (const pair of pool as readonly ReadingPair[]) {
@@ -141,7 +144,7 @@ for (const q of questions) {
   for (let seed = 0; seed < 40; seed += 1) {
     const a = composeAnswer(q, { seed: seed * 2654435761, day: days[0] })
     checkClean([a.echo, a.restate, a.line, a.wrap], JSON.stringify(q))
-    if (!/zophiel|kill myself/i.test(q)) {
+    if (!/zophiel|kill myself/i.test(q) && a.special !== 'fallback') {
       assert.ok(pairSet.has(`${a.line}\n${a.wrap}`), `${q}: line and answer must be a written pair`)
     }
   }

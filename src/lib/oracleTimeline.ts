@@ -2,6 +2,8 @@
 import { SPECIAL_TIMELINES, TOPIC_TIMELINES, type SpreadBranch, type Timeline } from '../data/oracleTimeline.ts'
 import { classifyQuestion, composeAnswer, type OracleAnswer } from './oracleAnswer.ts'
 import { matchSecrets } from './oracleRewards.ts'
+import { deepTimeline } from './oracleDeep.ts'
+import { fallbackTimeline } from './oracleFallback.ts'
 
 export type SpreadDirection = SpreadBranch | 'special'
 
@@ -49,6 +51,11 @@ export function spreadBranch(answer: OracleAnswer): SpreadBranch {
 export function composeTimeline(question: string, answer: OracleAnswer = composeAnswer(question)): Timeline & { branch: SpreadDirection } {
   const c = classifyQuestion(question)
   if (c.crisis) return { ...SPECIAL_TIMELINES.crisis, branch: 'special' }
+  if (answer.special?.startsWith('deep-')) {
+    const deep = deepTimeline(answer.special.slice(5))
+    if (deep) return { ...deep, branch: 'special' }
+  }
+  if (answer.special === 'fallback') return { ...fallbackTimeline(c.text), branch: 'special' }
   if (matchSecrets(question).length) return { ...SPECIAL_TIMELINES.secret, branch: 'special' }
 
   const branch = spreadBranch(answer)

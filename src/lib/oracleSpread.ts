@@ -12,6 +12,7 @@ import {
 } from '../data/fragments.ts'
 import { classifyQuestion, composeAnswer, type OracleAnswer } from './oracleAnswer.ts'
 import { composeTimeline } from './oracleTimeline.ts'
+import { CRISIS_SUPPORT, isCrisisQuestion } from './oracleCrisis.ts'
 
 export type SpreadCard = {
   era: OracleEra
@@ -131,10 +132,20 @@ function buildSpread(past: Fragment, present: Fragment, future: Fragment, questi
     PRESENT: { ...cardFrom(present, 'PRESENT'), reading: timeline.present },
     FUTURE: { ...cardFrom(future, 'FUTURE'), reading: timeline.future },
   }
+  if (answer.card) {
+    for (const card of Object.values(cards)) {
+      const name = card.name.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase()).replace(/^The /, 'The ')
+      card.meaning = name + ': ' + answer.card
+    }
+  }
   const seed = hashSpread([past.id, present.id, future.id, question.trim()])
   let vibe = composeVibeCheck(seed)
   if (classifyQuestion(question).crisis) {
     vibe = { ...vibe, do: 'talk to someone you trust', dont: 'face this moment alone' }
+  } else if (answer.special && /^deep-(grief|pet-grief|dying|mortality)$/.test(answer.special)) {
+    vibe = { ...vibe, do: 'be gentle with yourself', dont: 'rush your feelings' }
+  } else if (answer.topic === 'big') {
+    vibe = { ...vibe, do: 'listen to your own beliefs', dont: 'dismiss what brings someone else meaning' }
   } else if (answer.special === 'pet-health') {
     vibe = { ...vibe, do: 'spend a gentle moment with your pet', dont: 'ignore changes that a vet should check' }
   } else if (answer.topic === 'health') {
@@ -164,6 +175,7 @@ export function pullSpread(question = '', rand: () => number = Math.random, answ
 }
 
 export function formatTerminalSpread(spread: OracleSpread): string[] {
+  if (isCrisisQuestion(spread.question)) return ['ORACLE', ...CRISIS_SUPPORT]
   const answer = spread.answer ?? composeAnswer(spread.question)
   const lines = ['ORACLE PULL', answer.echo, `  ${answer.restate}`, `  ${answer.line}`, `  ${answer.wrap}`, '']
   for (const era of SAMPLE_ORACLE_ERAS) {
