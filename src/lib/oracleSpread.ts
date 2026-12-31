@@ -9,8 +9,9 @@ import {
   type Fragment,
   type FragmentId,
   type OracleEra,
-} from '../data/fragments'
-import { composeAnswer } from './oracleAnswer'
+} from '../data/fragments.ts'
+import { classifyQuestion, composeAnswer, type OracleAnswer } from './oracleAnswer.ts'
+import { composeTimeline } from './oracleTimeline.ts'
 
 export type SpreadCard = {
   era: OracleEra
@@ -35,6 +36,7 @@ export type OracleSpread = {
   question: string
   transmission: string
   vibe: VibeCheck
+  answer?: OracleAnswer
 }
 
 const ERA_FIELD: Record<OracleEra, 'past' | 'present' | 'future'> = {
@@ -83,23 +85,16 @@ function cardFrom(symbol: Fragment, era: OracleEra): SpreadCard {
   }
 }
 
+/** Summarize the spread in relation to the question and its verdict. */
 export function composeTransmission(
   _past: Pick<SpreadCard, 'theme'>,
   _present: Pick<SpreadCard, 'theme'>,
   _future: Pick<SpreadCard, 'theme'>,
   question = '',
-  variant = 0,
+  _variant = 0,
+  answer?: OracleAnswer,
 ): string {
-  const cores = [
-    'Use what you have learned, take care of one thing today, and stay open to what comes next.',
-    'Keep the lessons from your past, focus on the present, and give yourself time to see what happens next.',
-    'Your past has given you experience. Start with a small step today and adjust your plans as you go.',
-    'You have learned from earlier days. Be patient with yourself today and leave room for new possibilities.',
-  ]
-  const core = cores[Math.abs(variant) % cores.length]!
-  const q = question.trim()
-  if (!q) return core
-  return `About "${q}": ${core}`
+  return composeTimeline(question, answer ?? composeAnswer(question)).transmission
 }
 
 export function composeVibeCheck(seed: number): VibeCheck {
@@ -128,49 +123,48 @@ export function formatVibeTip(vibe: VibeCheck): string {
 }
 
 
+function buildSpread(past: Fragment, present: Fragment, future: Fragment, question: string, given?: OracleAnswer): OracleSpread {
+  const answer = given ?? composeAnswer(question)
+  const timeline = composeTimeline(question, answer)
+  const cards = {
+    PAST: { ...cardFrom(past, 'PAST'), reading: timeline.past },
+    PRESENT: { ...cardFrom(present, 'PRESENT'), reading: timeline.present },
+    FUTURE: { ...cardFrom(future, 'FUTURE'), reading: timeline.future },
+  }
+  const seed = hashSpread([past.id, present.id, future.id, question.trim()])
+  let vibe = composeVibeCheck(seed)
+  if (classifyQuestion(question).crisis) {
+    vibe = { ...vibe, do: 'talk to someone you trust', dont: 'face this moment alone' }
+  } else if (answer.special === 'pet-health') {
+    vibe = { ...vibe, do: 'spend a gentle moment with your pet', dont: 'ignore changes that a vet should check' }
+  } else if (answer.topic === 'health') {
+    vibe = { ...vibe, do: 'give yourself time to rest', dont: 'replace professional advice with a fortune' }
+  } else if (answer.topic === 'money') {
+    vibe = { ...vibe, do: 'write down your main expenses this week', dont: 'rush into a money decision' }
+  }
+  return { cards, question: question.trim(), transmission: timeline.transmission, vibe, answer }
+}
+
 export function spreadFromIds(
   ids: Record<OracleEra, FragmentId>,
   question = '',
+  answer?: OracleAnswer,
 ): OracleSpread | null {
   const past = getFragment(ids.PAST)
   const present = getFragment(ids.PRESENT)
   const future = getFragment(ids.FUTURE)
   if (!past || !present || !future) return null
-  const cards = {
-    PAST: cardFrom(past, 'PAST'),
-    PRESENT: cardFrom(present, 'PRESENT'),
-    FUTURE: cardFrom(future, 'FUTURE'),
-  }
-  const seed = hashSpread([past.id, present.id, future.id, question.trim()])
-  return {
-    cards,
-    question: question.trim(),
-    transmission: composeTransmission(cards.PAST, cards.PRESENT, cards.FUTURE, question, seed),
-    vibe: composeVibeCheck(seed),
-  }
+  return buildSpread(past, present, future, question, answer)
 }
 
-export function pullSpread(question = '', rand: () => number = Math.random): OracleSpread {
+export function pullSpread(question = '', rand: () => number = Math.random, answer?: OracleAnswer): OracleSpread {
   const [past, present, future] = pickUnique(3, rand)
-  if (!past || !present || !future) {
-    throw new Error('oracle book is empty')
-  }
-  const cards = {
-    PAST: cardFrom(past, 'PAST'),
-    PRESENT: cardFrom(present, 'PRESENT'),
-    FUTURE: cardFrom(future, 'FUTURE'),
-  }
-  const seed = hashSpread([past.id, present.id, future.id, question.trim()])
-  return {
-    cards,
-    question: question.trim(),
-    transmission: composeTransmission(cards.PAST, cards.PRESENT, cards.FUTURE, question, seed),
-    vibe: composeVibeCheck(seed),
-  }
+  if (!past || !present || !future) throw new Error('oracle book is empty')
+  return buildSpread(past, present, future, question, answer)
 }
 
 export function formatTerminalSpread(spread: OracleSpread): string[] {
-  const answer = composeAnswer(spread.question)
+  const answer = spread.answer ?? composeAnswer(spread.question)
   const lines = ['ORACLE PULL', answer.echo, `  ${answer.restate}`, `  ${answer.line}`, `  ${answer.wrap}`, '']
   for (const era of SAMPLE_ORACLE_ERAS) {
     const card = spread.cards[era]

@@ -225,7 +225,8 @@ export function Oracle() {
   }, [])
 
   const makeConsult = (): Consult => {
-    const spread = pullSpread(question)
+    const dailyAnswer = composeAnswer(question.trim())
+    const spread = pullSpread(question, Math.random, dailyAnswer)
     return {
       id: consultSeq++,
       t: formatClock(),
@@ -257,7 +258,7 @@ export function Oracle() {
       },
       transmission: spread.transmission,
       vibe: spread.vibe,
-      answer: storedAnswer(composeAnswer(spread.question)),
+      answer: storedAnswer(dailyAnswer),
     }
   }
 

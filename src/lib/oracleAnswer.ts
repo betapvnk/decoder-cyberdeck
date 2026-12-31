@@ -37,6 +37,8 @@ export type OracleAnswer = {
   kind: Kind
   topic: Topic
   tone: Tone
+  /** Id of a specific question pattern, when one supplied the answer. */
+  special?: string
 }
 
 // ---------- classification ----------
@@ -771,6 +773,7 @@ export function composeAnswer(question: string, opts: { seed?: number; day?: str
   }
   const low = c.text.toLowerCase()
   const binary = c.kind === 'yesno' || c.kind === 'should'
+  let specialId: string | undefined
   let tone: Tone = binary ? rollTone(seed, c.tender && (c.topic === 'self' || c.topic === 'love'), binary) : 'yes'
   let pool: readonly ReadingPair[] = poolFor(c.topic, c.kind, tone)
 
@@ -805,6 +808,7 @@ export function composeAnswer(question: string, opts: { seed?: number; day?: str
       if (!special.match.test(low)) continue
       pool = special.readings
       tone = special.tone
+      specialId = special.id
       break
     }
   }
@@ -815,7 +819,7 @@ export function composeAnswer(question: string, opts: { seed?: number; day?: str
     const restate = shape.restate
     return { echo, restate, line: secret.line, wrap: secret.wrap, kind: c.kind, topic: c.topic, tone }
   }
-  return { echo, restate: shape.restate, line, wrap, kind: c.kind, topic: c.topic, tone }
+  return { echo, restate: shape.restate, line, wrap, kind: c.kind, topic: c.topic, tone, ...(specialId ? { special: specialId } : {}) }
 }
 
 export function answerText(a: Pick<OracleAnswer, 'restate' | 'line' | 'wrap'>): string {
