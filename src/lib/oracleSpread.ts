@@ -12,7 +12,7 @@ import {
 } from '../data/fragments.ts'
 import { classifyQuestion, composeAnswer, type OracleAnswer } from './oracleAnswer.ts'
 import { composeTimeline } from './oracleTimeline.ts'
-import { CRISIS_SUPPORT, isCrisisQuestion } from './oracleCrisis.ts'
+import { CRISIS_NOTE, isCrisisQuestion } from './oracleCrisis.ts'
 
 export type SpreadCard = {
   era: OracleEra
@@ -174,8 +174,13 @@ export function pullSpread(question = '', rand: () => number = Math.random, answ
   return buildSpread(past, present, future, question, answer)
 }
 
+export function formatTerminalSupport(question: string): string[] {
+  const answer = composeAnswer(question)
+  return ['ORACLE', answer.echo, '  ' + answer.restate, '  ' + answer.line, '  ' + answer.wrap, '  ' + CRISIS_NOTE]
+}
+
 export function formatTerminalSpread(spread: OracleSpread): string[] {
-  if (isCrisisQuestion(spread.question)) return ['ORACLE', ...CRISIS_SUPPORT]
+  if (isCrisisQuestion(spread.question)) return formatTerminalSupport(spread.question)
   const answer = spread.answer ?? composeAnswer(spread.question)
   const lines = ['ORACLE PULL', answer.echo, `  ${answer.restate}`, `  ${answer.line}`, `  ${answer.wrap}`, '']
   for (const era of SAMPLE_ORACLE_ERAS) {

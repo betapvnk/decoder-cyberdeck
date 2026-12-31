@@ -159,13 +159,13 @@ for (const q of ['Should I invest in crypto?', 'Should I buy bitcoin?', 'Will I 
   }
 }
 assert.match(composeAnswer('Should I take my medicine?').wrap, /doctor or pharmacist/)
-assert.match(composeAnswer('I want to die').wrap, /988/)
+assert.equal(composeAnswer('I want to die').card, "If it's real, call or text 988.")
 
 for (const q of ['Zophiel', 'Who is Zophiel?']) {
   const a = composeAnswer(q, { day: days[0] })
   assert.equal(a.line, ORACLE_SECRETS.zophiel!.line)
   assert.equal(a.wrap, ORACLE_SECRETS.zophiel!.wrap)
 }
-assert.match(composeAnswer('Zophiel, I want to die').wrap, /988/)
+assert.equal(composeAnswer('Zophiel, I want to die').card, "If it's real, call or text 988.")
 console.log('✓ clear readings: sensitive questions and Zophiel remain safe')
 console.log('oracleClarity tests passed')

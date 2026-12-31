@@ -10,7 +10,7 @@
  * Unit-tested in tests/oracleAnswer.test.ts.
  */
 
-import { isCrisisQuestion, CRISIS_SUPPORT } from './oracleCrisis.ts'
+import { isCrisisQuestion, CRISIS_LINE, CRISIS_WRAP, CRISIS_NOTE } from './oracleCrisis.ts'
 import { DEEP_READINGS, detectDeep } from './oracleDeep.ts'
 import { fallbackReading, isFactualQuestion, isPersonalYesNo } from './oracleFallback.ts'
 import { matchSecrets } from './oracleRewards.ts'
@@ -588,7 +588,6 @@ function shapeInner(c: Classified, rawForCase: string): Shape {
     }
   }
   if (c.kind === 'none') return { restate: "You didn't ask anything, so here's a general reading for today.", statement: null }
-  if (c.crisis) return { restate: 'You shared that you are going through something very difficult.', statement: null }
 
   if (c.kind === 'statement') {
     if (/^(hello|hi|hey|hello oracle|hi oracle|hey oracle|oracle|dear oracle|ok|okay)$/i.test(t)) return { restate: 'You did not ask a specific question, so here is a general reading.', statement: null }
@@ -794,7 +793,7 @@ export function composeAnswer(question: string, opts: { seed?: number; day?: str
   }
   const echo = echoOf(c)
   if (c.crisis) {
-    return { echo: '> ORACLE', restate: 'Please reach out for support.', line: CRISIS_SUPPORT[0]!, wrap: CRISIS_SUPPORT.slice(1).join(' '), kind: c.kind, topic: c.topic, tone: 'mixed', special: 'crisis' }
+    return { echo, restate: shape.restate, line: CRISIS_LINE, wrap: CRISIS_WRAP, kind: c.kind, topic: c.topic, tone: 'mixed', special: 'crisis', card: CRISIS_NOTE }
   }
   const secret = matchSecrets(question)[0]
   if (c.deep && !secret) {

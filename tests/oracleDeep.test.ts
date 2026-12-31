@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { classifyQuestion, composeAnswer } from '../src/lib/oracleAnswer.ts'
 import { DEEP_READINGS } from '../src/lib/oracleDeep.ts'
-import { CRISIS_SUPPORT } from '../src/lib/oracleCrisis.ts'
+import { CRISIS_LINE, CRISIS_NOTE, CRISIS_WRAP } from '../src/lib/oracleCrisis.ts'
 import { completeOracleReading, type OracleRewardState } from '../src/lib/oracleRewards.ts'
 import { formatTerminalSpread, pullSpread, spreadFromIds } from '../src/lib/oracleSpread.ts'
 import { questionKeywords } from '../src/lib/oracleFallback.ts'
@@ -87,10 +87,12 @@ for (const q of crisis) {
   assert.equal(classifyQuestion(q).crisis, true, q)
   const a = composeAnswer(q, { day })
   assert.equal(a.special, 'crisis', q)
-  assert.match(a.line + ' ' + a.wrap, /988/)
-  assert.doesNotMatch(a.wrap, /So the answer is/)
+  assert.ok(a.restate.length > 0, q)
+  assert.equal(a.line, CRISIS_LINE, q)
+  assert.equal(a.wrap, CRISIS_WRAP, q)
+  assert.equal(a.card, CRISIS_NOTE, q)
   const terminal = formatTerminalSpread(pullSpread(q, () => 0.5)).join('\n')
-  assert.equal(terminal, ['ORACLE', ...CRISIS_SUPPORT].join('\n'))
+  assert.equal(terminal, ['ORACLE', a.echo, '  ' + a.restate, '  ' + CRISIS_LINE, '  ' + CRISIS_WRAP, '  ' + CRISIS_NOTE].join('\n'))
   for (const count of [0, 4, 14, 29]) {
     const state: OracleRewardState = { v: 1, count, installId: 'crisis-test', earned: [] }
     const result = completeOracleReading(state, q, [])
@@ -108,9 +110,18 @@ const guard = ui.indexOf('if (isCrisisQuestion(question))')
 const make = ui.indexOf('const result = makeConsult()')
 assert.ok(guard >= 0 && make > guard)
 const supportBranch = ui.slice(guard, ui.indexOf('busyRef.current = true', guard))
-assert.match(supportBranch, /setSupport\(true\)/)
+assert.match(supportBranch, /setSupport\(question\.trim\(\)\)/)
 assert.match(supportBranch, /return/)
 assert.doesNotMatch(supportBranch, /makeConsult|recordOracleRewards|logOraclePull|setHistory/)
+
+assert.equal(composeAnswer('I want to die', { day }).restate, 'You said you want to die.')
+assert.match(composeAnswer('Should I kill myself?', { day }).restate, /^You asked if you should kill yourself/)
+const supportUi = ui.slice(ui.indexOf('{showSupport ? ('), ui.indexOf('{live && textReveal > 0 ? ('))
+assert.match(supportUi, /oracle-atmosphere/)
+assert.match(supportUi, /href="tel:988"/)
+assert.match(supportUi, /href="sms:988"/)
+assert.doesNotMatch(supportUi, /oracle-spread-toggle|oracle-read-block|SignalRecovered/)
+assert.match(ui, /oldCrisis && savedLive \? composeAnswer\(savedLive\.question\)/)
 
 const fallback = [
   'Is the moon made of cheese?', 'What is 2+2?', 'Do cats dream?', 'Do fish sleep?',

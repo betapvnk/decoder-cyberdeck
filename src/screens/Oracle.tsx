@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CRISIS_SUPPORT, isCrisisQuestion } from '../lib/oracleCrisis'
+import { CRISIS_NOTE, isCrisisQuestion } from '../lib/oracleCrisis'
 import { GuideButton } from '../components/GuideButton'
 import { GuidePanel } from '../components/GuidePanel'
 import { OracleGlyph } from '../components/OracleGlyph'
@@ -189,7 +189,7 @@ export function Oracle() {
   const [textReveal, setTextReveal] = useState(history[0] ? 5 : 0)
   const [pending, setPending] = useState<Consult | null>(null)
   const [showSpread, setShowSpread] = useState(false)
-  const [support, setSupport] = useState(false)
+  const [support, setSupport] = useState<string | null>(null)
   const timersRef = useRef<number[]>([])
   const busyRef = useRef(false)
   const finishedRef = useRef(new WeakSet<Consult>())
@@ -331,7 +331,7 @@ export function Oracle() {
     if (isCrisisQuestion(question)) {
       // Support is immediate and is not saved, logged, or counted as a reading.
       clearTimers()
-      setSupport(true)
+      setSupport(question.trim())
       setRecovered([])
       setStreakNote([])
       setShowSpread(false)
@@ -346,7 +346,7 @@ export function Oracle() {
       setQuestion('')
       return
     }
-    setSupport(false)
+    setSupport(null)
     busyRef.current = true
     setRecovered([])
     clearTimers()
@@ -401,7 +401,8 @@ export function Oracle() {
 
   const savedLive = current ?? pending
   const oldCrisis = !!savedLive && isCrisisQuestion(savedLive.question)
-  const showSupport = support || oldCrisis
+  const showSupport = support !== null || oldCrisis
+  const supportAnswer = support !== null ? composeAnswer(support) : oldCrisis && savedLive ? composeAnswer(savedLive.question) : null
   const live = showSupport ? null : savedLive
   const transmission = live && textReveal >= 4 ? consultTransmission(live) : null
   const vibe = live && textReveal >= 5 ? consultVibe(live) : null
@@ -527,16 +528,20 @@ export function Oracle() {
           ) : null}
           {showSupport ? (
             <div className="oracle-reading oracle-support" role="status" aria-live="polite">
-              <section className="oracle-answer is-in">
-                <p className="oracle-answer-echo">&gt; ORACLE</p>
-                {CRISIS_SUPPORT.map((line) => (
-                  <p key={line} className="oracle-answer-line">{line}</p>
-                ))}
-                <div className="oracle-support-actions">
-                  <a href="tel:988">Call 988</a>
-                  <a href="sms:988">Text 988</a>
-                </div>
-              </section>
+              {supportAnswer ? (
+                <section className="oracle-answer is-in">
+                  <p className="oracle-answer-echo">{supportAnswer.echo}</p>
+                  <p className="oracle-answer-restate">{supportAnswer.restate}</p>
+                  <p className="oracle-answer-line">{supportAnswer.line}</p>
+                  <p className="oracle-answer-wrap">{supportAnswer.wrap}</p>
+                  <p className="oracle-atmosphere">
+                    {CRISIS_NOTE}{' '}
+                    <a className="oracle-support-link" href="tel:988">Call 988</a>
+                    {' · '}
+                    <a className="oracle-support-link" href="sms:988">Text 988</a>
+                  </p>
+                </section>
+              ) : null}
             </div>
           ) : null}
           {live && textReveal > 0 ? (
@@ -669,7 +674,7 @@ export function Oracle() {
                   <li key={h.id}>
                     <span className="log-time">{h.t}</span>
                     <span>
-                      {isCrisisQuestion(h.question) ? 'Support message → reach out to someone you trust or call or text 988' : h.question ? `${h.question} → ${shortWrap(consultAnswer(h).wrap)}` : `General reading → ${shortWrap(consultAnswer(h).wrap)}`}
+                      {isCrisisQuestion(h.question) ? (h.question + ' → ' + shortWrap(composeAnswer(h.question).wrap) + ' · ' + CRISIS_NOTE) : h.question ? `${h.question} → ${shortWrap(consultAnswer(h).wrap)}` : `General reading → ${shortWrap(consultAnswer(h).wrap)}`}
                       {!isCrisisQuestion(h.question) && <span className="oracle-history-cards">
                         {SAMPLE_ORACLE_ERAS.map((era) => h.draws[era].name).join(' · ')}
                       </span>}

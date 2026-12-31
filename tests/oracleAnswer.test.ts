@@ -122,7 +122,8 @@ console.log('✓ same question on the same day gives the same reading')
 
 // ---- crisis ----
 const dark = composeAnswer('should I kill myself', { day: DAY })
-assert.match(dark.wrap, /988/)
+assert.equal(dark.wrap, 'So the answer is: your signal is needed on this one.')
+assert.equal(dark.card, "If it's real, call or text 988.")
 console.log('✓ self-harm wording gets a caring reply with 988')
 
 // ---- history storage ----

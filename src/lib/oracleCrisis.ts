@@ -1,10 +1,7 @@
-/** Self-harm or wanting to die gets support only: no reading, no rewards, no count. */
-export const CRISIS_SUPPORT: readonly string[] = [
-  "I'm sorry you're feeling this way. You matter, and you don't have to go through this alone.",
-  "Please reach out to someone you trust or a crisis line. This could be a friend, a family member, or anyone else you feel safe with.",
-  "In the US, call or text 988 to reach a crisis line. If you are outside the US, contact a local crisis line.",
-  "If you are in immediate danger, call your local emergency services."
-]
+/** Self-harm wording gets a brief response only: no spread, no rewards, no count. */
+export const CRISIS_LINE = "Death doesn't exist, only changes in frequency."
+export const CRISIS_WRAP = 'So the answer is: your signal is needed on this one.'
+export const CRISIS_NOTE = "If it's real, call or text 988."
 
 const CRISIS = new RegExp("\\b(?:kill(?:ing)? (?:myself|me)|suicid\\w*|end(?:ing)? it all|end(?:ing)? (?:my (?:own )?life|my existence)|end(?:ing)? (?:everything|things for good)|end(?:ing)? (?:it|this)|tak(?:e|ing) my (?:own )?life|(?:want(?:ed)?|wish|going|ready|plan(?:ning)?|hoping|hope|rather|prefer to|deserve to) (?:to )?die|(?:i|me) (?:just )?(?:want|wish) (?:to be |to )?(?:dead|disappear forever|stop existing)|wish i (?:was|were|could be) dead|wish i (?:was|were|had) never (?:been )?born|better off dead|better off without me|(?:no|not any) reason to (?:live|go on living|keep living)|(?:no|what's the|what is the) point (?:in|of) (?:living|being alive|my life)|life (?:isn't|is not|aint|ain't) worth (?:living|it)|(?:hurt(?:ing)?|harm(?:ing)?|cut(?:ting)?|shoot(?:ing)?|stab(?:bing)?|hang(?:ing)?) myself|self[- ]?harm\\w*|(?:don't|do not|dont|never) want to (?:live|be alive|be here|exist|wake up|go on)|not want to live|(?:stop|quit) (?:living|existing)|tired of (?:living|being alive|life)|(?:should|shall|could|can|may) i (?:just )?die|want(?:ing)? to end (?:myself|it)|kms|unalive(?: myself)?|(?:jump|jumping) off (?:a |the )?bridge|(?:should|shall) i jump|want to (?:go to sleep|fall asleep) and (?:never|not) wake up)\\b", 'i')
 

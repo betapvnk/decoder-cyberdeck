@@ -3480,19 +3480,13 @@ button.tx-row-btn {
   line-height: 1.45;
 }
 
-.oracle-support-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.oracle-support-actions a {
-  color: var(--phosphor-bright, var(--phosphor));
-  border: 1px solid var(--phosphor-dim);
-  padding: 8px 14px;
+.oracle-support-link {
+  color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
+  white-space: nowrap;
+  display: inline-block;
+  padding: 4px 0;
 }
 
 .oracle-spread-toggle {

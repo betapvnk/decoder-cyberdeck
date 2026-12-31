@@ -114,7 +114,7 @@ assert.match(secret.transmission, /Zophiel/)
 assert.ok(formatTerminalSpread(secret).join('\n').includes(secret.transmission))
 
 const crisis = pullSpread('I want to die', () => 0.5)
-assert.match(crisis.cards.PRESENT.reading, /988/)
+assert.match(crisis.transmission + " " + crisis.cards.FUTURE.reading, /988/)
 assert.equal(new Set(Object.values(crisis.cards).map((c) => c.id)).size, 3)
 assert.equal(CORE_FRAGMENTS.length, 12)
 

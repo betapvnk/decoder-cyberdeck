@@ -30,7 +30,8 @@ run('secret word: case-insensitive whole word, punctuation allowed', () => {
   assert.match(a.wrap, /^So the answer is/)
   assert.notEqual(composeAnswer('Who is Azophiel?', { day: '2026-12-30' }).line, a.line)
   const crisis = composeAnswer('Zophiel, I want to kill myself', { day: '2026-12-30' })
-  assert.match(answerText(crisis), /you matter/i)
+  assert.equal(crisis.line, "Death doesn't exist, only changes in frequency.")
+  assert.equal(crisis.card, "If it's real, call or text 988.")
 
   const r = completeOracleReading(fresh(), 'Zophiel?', [])
   assert.ok(r.newly.includes('track-09'))
